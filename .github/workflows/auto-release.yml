@@ -191,11 +191,30 @@ jobs:
           java-version: 21
 
       - name: Set up Android SDK, NDK 27 and CMake 3.22.1
-        uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            ndk;27.0.12077973
-            cmake;3.22.1
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT" -maxdepth 4 -name sdkmanager -type f | head -n 1)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT" >&2
+            ls -la "$SDK_ROOT" || true
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          if [[ ! -d "$SDK_ROOT/ndk/27.0.12077973" ]]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "ndk;27.0.12077973"
+          fi
+          if [[ ! -d "$SDK_ROOT/cmake/3.22.1" ]]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "cmake;3.22.1"
+          fi
+          if [[ ! -d "$SDK_ROOT/platforms/android-37" ]]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37" || true
+          fi
+          ls -la "$SDK_ROOT/ndk" "$SDK_ROOT/cmake" "$SDK_ROOT/platforms" || true
 
       - name: Set up Rust toolchain for SEA-G2P
         uses: dtolnay/rust-toolchain@stable
