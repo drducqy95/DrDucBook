@@ -37,6 +37,12 @@ object FeatureFlags {
     val ebookFixedLayout: Boolean
         get() = enabled(PreferKey.featureEbookFixedLayout, true)
 
+    val rustNativeCore: Boolean
+        get() = enabled(PreferKey.featureRustNativeCore, true)
+
+    val rustQuickTranslator: Boolean
+        get() = enabled(PreferKey.featureRustQuickTranslator, true)
+
     private fun enabled(key: String, defaultValue: Boolean): Boolean =
         appCtx.getPrefBoolean(key, defaultValue)
 }

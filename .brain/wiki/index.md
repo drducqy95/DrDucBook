@@ -1,19 +1,19 @@
 # 📚 Trinity Wiki Index
 
-_Auto-generated at 2026-11-10T08:43:34. Do not edit manually._
+_Auto-generated at 2026-12-08T16:48:45. Do not edit manually._
 
-**Total Pages:** 104
+**Total Pages:** 106
 
 ## Categories
 
 | Category | Pages | Description |
 |---|---|---|
-| entities | 22 | Modules, services, components |
-| decisions | 39 | Architecture decision records |
+| entities | 23 | Modules, services, components |
+| decisions | 40 | Architecture decision records |
 | patterns | 27 | Reusable code/design patterns |
 | insights | 16 | Lessons learned, tips, gotchas |
 
-## Entities (22)
+## Entities (23)
 
 | Page | Status | Updated | Tags |
 |---|---|---|---|
@@ -28,6 +28,7 @@ _Auto-generated at 2026-11-10T08:43:34. Do not edit manually._
 | [Manga Translation and UI Repair](.brain\wiki\entities\manga-translation-and-ui-repair.md) | active | 2026-11-01 | manga, translation, ui, auto |
 | [Manga Translation Bubble Engine](.brain\wiki\entities\manga-translation-bubble-engine.md) | active | 2026-11-02 | manga, translation, bubble-engine, auto |
 | [Milestone P185 DrDucBook MiniRBT NER and Relationship Graph](.brain\wiki\entities\milestone-p185-drducbook-minirbt-ner-and-relationship-graph.md) | active | 2026-11-06 | p185, ner, minirbt, story-memory, auto |
+| [Milestone P204: DrDucBook Rust Native Core & Kotlin Modularization](.brain\wiki\entities\milestone-p204-drducbook-rust-native-core-kotlin-modularization.md) | active | 2026-12-08 | p204, rust, native-core, refactor, drducbook |
 | [Milestone P79 - Quick Translator Quality and Speed Optimization for First 10 Chapters](.brain\wiki\entities\milestone-p79-quick-translator-quality-and-speed-optimization-for-first-10-chapters.md) | active | 2026-10-14 | p79, quick-translator, optimization, xianxia |
 | [Milestone P80 QuickTranslator Optimization, Mojibake Fix, Compact UI & Source Health Consistency](.brain\wiki\entities\milestone-p80-quicktranslator-optimization-mojibake-fix-compact-ui-source-health-consistency.md) | active | 2026-10-14 | milestone, p80, auto |
 | [Milestone P81 Multilingual TTS and Explore UI](.brain\wiki\entities\milestone-p81-multilingual-tts-and-explore-ui.md) | active | 2026-10-16 | p81, tts, explore-ui, vbook, qt, auto |
@@ -40,7 +41,7 @@ _Auto-generated at 2026-11-10T08:43:34. Do not edit manually._
 | [Qwen 2.5 0.5B Story MNN Engine](.brain\wiki\entities\qwen-25-05b-story-mnn-engine.md) | active | 2026-11-07 | qwen, story-memory, translation, auto |
 | [Universal Dataset Authoring Studio Suite](.brain\wiki\entities\universal-dataset-authoring-studio-suite.md) | active | 2026-11-09 | dataset-authoring, studio, qt2025, epub3, m193 |
 
-## Decisions (39)
+## Decisions (40)
 
 | Page | Status | Updated | Tags |
 |---|---|---|---|
@@ -70,7 +71,7 @@ _Auto-generated at 2026-11-10T08:43:34. Do not edit manually._
 | [ML Kit Dynamic Dictionary & Pure Grammar Architecture](.brain\wiki\decisions\ml-kit-dynamic-dictionary-pure-grammar-architecture.md) | active | 2026-10-07 | mlkit, quickdict, grammar, architecture, auto |
 | [Optimize QT Quality & Speed (6 Chapters), Fix Mojibake, Compact Blocks & Source Health Accuracy](.brain\wiki\decisions\optimize-qt-speed-fix-mojibake-compact-blocks-source-health-accuracy.md) | active | 2026-10-14 | qt, i18n, ui, sourcehealth, architecture, xianxia |
 | [P197-Dataset-NER-LuatNhan-Skill](.brain\wiki\decisions\p197-dataset-ner-luatnhan-skill.md) | active | 2026-11-10 | dataset, ner, luatnhan, skill, auto |
-| [P198-Studio-Mobile-Cloud-QuickNER-QuickREL](.brain\wiki\decisions\p198-studio-mobile-cloud-quickner-quickrel.md) | active | 2026-11-10 | studio, mobile, cloud, ner, rel, auto |
+| [P198-Studio-HuggingFace-Space-Owner-Guest-Mobile-QuickNER-QuickREL](.brain\wiki\decisions\p198-studio-mobile-cloud-quickner-quickrel.md) | active | 2026-11-10 | studio, huggingface, owner-guest, auth, mobile, ner, rel, dataset-sync |
 | [Pure ONNX Piper Engine with Phonetic Harmonization](.brain\wiki\decisions\pure-onnx-piper-engine-with-phonetic-harmonization.md) | active | 2026-10-16 | tts, piper, onnx, harmonization, architecture, auto |
 | [QT Quality and Speed Optimization Across 10 Chapters](.brain\wiki\decisions\qt-quality-and-speed-optimization-across-10-chapters.md) | active | 2026-10-14 | quick-translator, quality, benchmark, xianxia |
 | [QT2025 Tripartite Convert and Zero-Pollution SFT Isolation](.brain\wiki\decisions\qt2025-tripartite-convert-and-zero-pollution-sft-isolation.md) | active | 2026-11-09 | dataset, qt2025, zero-pollution, sft, m193 |
@@ -80,6 +81,7 @@ _Auto-generated at 2026-11-10T08:43:34. Do not edit manually._
 | [Restore Classic QuickTranslator Algorithm and Pure TXT Dictionaries](.brain\wiki\decisions\restore-classic-quicktranslator-algorithm-and-pure-txt-dictionaries.md) | active | 2026-10-14 | quick-translator, classic-qt, fmm, pure-txt-dictionaries, architecture |
 | [Session Secret HTTP Basic Auth for Localhost WebDAV](.brain\wiki\decisions\session-secret-http-basic-auth-for-localhost-webdav.md) | active | 2026-09-12 | webdav, security, auth, p34, auto |
 | [Structured Markdown Ingestion vs Fragile JSON for Small LLMs](.brain\wiki\decisions\structured-markdown-ingestion-vs-fragile-json-for-small-llms.md) | active | 2026-11-07 | qwen-v2, architecture, decision, summary-ingestion |
+| [Unified 16KB-Aligned Coarse-Grained Rust Native Core (libdrduc_native.so)](.brain\wiki\decisions\unified-16kb-aligned-coarse-grained-rust-native-core-libdrduc-nativeso.md) | active | 2026-12-08 | architecture, plan, rust, jni, 16kb-page-size, quick-translator, dfa |
 | [Use Gemini 3.5 Transcribe for Video Auto Subtitles and Password Masking for HF Token](.brain\wiki\decisions\use-gemini-35-transcribe-for-video-auto-subtitles-and-password-masking-for-hf-token.md) | active | 2026-11-03 | p171, gemini-stt, security, auto |
 | [Use Gomobile AAR for Local WebDAV Proxy](.brain\wiki\decisions\use-gomobile-aar-for-local-webdav-proxy.md) | active | 2026-09-12 | webdav, gomobile, architecture, p34, auto |
 | [Use Post Upsert and Pre-Approved Tool Policy](.brain\wiki\decisions\use-post-upsert-and-pre-approved-tool-policy.md) | active | 2026-10-04 | p59, architecture, decision, auto |

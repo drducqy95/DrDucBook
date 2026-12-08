@@ -466,6 +466,8 @@ object PreferKey {
     const val featureSourceDailyHealth = "featureSourceDailyHealth"
     const val featureMediaDownload = "featureMediaDownload"
     const val featureEbookFixedLayout = "featureEbookFixedLayout"
+    const val featureRustNativeCore = "featureRustNativeCore"
+    const val featureRustQuickTranslator = "featureRustQuickTranslator"
 
     // Media player
     const val mediaPlayerAutoPlay = "mediaPlayerAutoPlay"

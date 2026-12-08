@@ -43,5 +43,6 @@ include ':app'
 include ':modules:book'
 include ':modules:rhino'
 include ':modules:vieneu-tts'
+include ':modules:native-core'
 include ':baselineprofile'
 project(':baselineprofile').projectDir = file('baselineProfile')

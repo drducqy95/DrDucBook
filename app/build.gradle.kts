@@ -293,6 +293,7 @@ ksp {
 
 dependencies {
     implementation(project(":modules:vieneu-tts"))
+    implementation(project(":modules:native-core"))
     implementation(libs.androidx.profileinstaller)
     "baselineProfile"(project(":baselineprofile"))
     coreLibraryDesugaring(libs.desugar)

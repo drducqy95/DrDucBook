@@ -61,6 +61,8 @@ debug_dump.db
 /app/src/main/cpp/local-ai/third_party/llama.cpp/
 /modules/vieneu-tts/src/main/cpp/third_party/audio.cpp/
 /modules/vieneu-tts/src/main/jniLibs/
+/modules/native-core/src/main/jniLibs/
+/native/drduc-rust/target/
 *.gguf
 .env
 .env.*

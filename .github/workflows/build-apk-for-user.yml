@@ -60,10 +60,10 @@ jobs:
             yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37" || true
           fi
 
-      - name: Set up Rust toolchain for SEA-G2P
+      - name: Set up Rust toolchain (SEA-G2P & DrDuc Native Core)
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
       - name: Cache cargo-ndk binary
         uses: actions/cache@v4
@@ -89,6 +89,22 @@ jobs:
           sed -i 's/\r$//' scripts/setup-native-runtimes.sh
           chmod +x scripts/setup-native-runtimes.sh
           bash scripts/setup-native-runtimes.sh "$GITHUB_WORKSPACE"
+
+      - name: Cache DrDuc Rust native core
+        id: drduc-rust-cache
+        uses: actions/cache@v4
+        with:
+          path: modules/native-core/src/main/jniLibs
+          key: drduc-rust-core-${{ runner.os }}-${{ hashFiles('native/drduc-rust/**', 'scripts/setup-drduc-rust-core.sh') }}
+
+      - name: Build and test DrDuc Rust native core (3-ABI, 16KB align)
+        if: steps.drduc-rust-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
+        run: |
+          sed -i 's/\r$//' scripts/setup-drduc-rust-core.sh
+          chmod +x scripts/setup-drduc-rust-core.sh
+          bash scripts/setup-drduc-rust-core.sh "$GITHUB_WORKSPACE"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

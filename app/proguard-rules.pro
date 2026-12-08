@@ -221,3 +221,7 @@ cn.hutool.core.util.**{*;}
 # VBook DRM Crypto runtime (protects JNI bindings from R8 stripping - ref: ERR_0006)
 -keep class com.reader.crypto.** { *; }
 
+# Unified DrDuc Rust Native Core (protects JNI bindings from R8 stripping - ref: ERR_0006)
+-keep class io.legado.app.nativecore.** { *; }
+-keep interface io.legado.app.nativecore.** { *; }
+

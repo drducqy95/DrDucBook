@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-11-10T18:30:00+07:00",
-    "overall_progress_percent": 100,
-    "current_phase": "PHASE 1: PLANNING",
-    "status": "PLANNING_COMPLETE_AWAITING_APPROVAL",
+    "last_updated": "2026-12-08T17:07:00+07:00",
+    "overall_progress_percent": 99,
+    "current_phase": "PHASE 2: EXECUTION (/code)",
+    "status": "BLOCKED_LOCAL_RUST_TOOLCHAIN",
     "database_version": 114,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "T201: Kế Hoạch Thu Gọn UI, Cách Ly Cuộn Mục Lục, Khóa Khung Hình E-Reader & Tối Ưu Đa Nền Tảng"
+    "current_task": "T204.1: Phase 01 - Hạ Tầng Rust Native Core, 3-ABI, 16KB Page Alignment & CI"
   },
   "milestones": [
     {
@@ -5558,11 +5558,51 @@
         }
       ],
       "plan_path": "plans/261110-2115-authentic-epub-pagination-delete-paras-clean-titles/plan.md"
+    },
+    {
+      "id": "P204",
+      "name": "Chuyển Hóa Rust Native Core (libdrduc_native.so) & Tái Cấu Trúc Tối Ưu Toàn Diện DrDucBook",
+      "status": "IN_PROGRESS",
+      "progress": 12,
+      "tasks": [
+        {
+          "id": "T204.1",
+          "name": "Phase 01: Hạ Tầng Rust Native Core (libdrduc_native.so), 3-ABI, 16KB Page Alignment, R8 @Keep & GitHub Actions CI",
+          "status": "BLOCKED",
+          "note": "Kotlin/Gradle/Cargo/CI/duplicate-libaudiocpp cleanup completed and verified (:modules:native-core:testDebugUnitTest & :app:compileAppDebugKotlin PASS); local cargo test & cargo-ndk 3-ABI build blocked by missing Windows SDK kernel32.lib in VS2022 and sandbox TLS proxy in rustup."
+        },
+        {
+          "id": "T204.2",
+          "name": "Phase 02: Crypto, CENC MP4 Mmap Decryptor (AES-128-CTR 1-Call JNI) & DeepSeek PoW (Keccak-f[1600] 23/24-Round Cascade)",
+          "status": "PENDING"
+        },
+        {
+          "id": "T204.3",
+          "name": "Phase 03: Audio DSP (80-Mel realfft SIMD), PCM Encoder & NLP/TTS Tokenizers (ZeroTTS BPE, BERT WordPiece UTF-16, VieNeu Rules)",
+          "status": "PENDING"
+        },
+        {
+          "id": "T204.4",
+          "name": "Phase 04: Engine QuickTranslator Zero-Heap (QTDCT001 DirectByteBuffer/mmap, Double-Array Trie, T2S, LuatNhan, DFA Polish & Golden Parity Suite)",
+          "status": "PENDING"
+        },
+        {
+          "id": "T204.5",
+          "name": "Phase 05: Giải Nén DictZip Zero-Alloc (miniz_oxide 4-Chunk LRU) & Lọc Replace Rules Đa Mẫu (Hybrid Aho-Corasick + DFA + Kotlin @js: Fallback)",
+          "status": "PENDING"
+        },
+        {
+          "id": "T204.6",
+          "name": "Phase 06: Tái Cấu Trúc God Classes Kotlin (QuickTranslationRepository, ReadBookViewModel, AiToolRepository, TranslateChapterUseCase) & Benchmark Release",
+          "status": "PENDING"
+        }
+      ],
+      "plan_path": "plans/261208-1635-rust-native-core-and-kotlin-architecture-optimization/plan.md"
     }
   ],
-  "current_milestone": "P203",
-  "active_milestone": "P203",
-  "current_phase": "PHASE 3: REFLECTION (/finish)",
-  "last_updated": "2026-11-10T17:22:45.856391+00:00",
-  "current_plan_path": "plans/261110-2115-authentic-epub-pagination-delete-paras-clean-titles/plan.md"
+  "current_milestone": "P204",
+  "active_milestone": "P204",
+  "current_phase": "PHASE 2: EXECUTION (/code)",
+  "last_updated": "2026-12-08T17:07:00+07:00",
+  "current_plan_path": "plans/261208-1635-rust-native-core-and-kotlin-architecture-optimization/plan.md"
 }

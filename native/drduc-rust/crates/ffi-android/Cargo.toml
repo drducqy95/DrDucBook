@@ -1,0 +1,16 @@
+[package]
+name = "drduc_native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "drduc_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = { workspace = true }
+media-crypto = { path = "../media-crypto" }
+audio-nlp = { path = "../audio-nlp" }
+qt-engine = { path = "../qt-engine" }
+text-rules = { path = "../text-rules" }
