@@ -129,7 +129,7 @@ jobs:
 
           FULL_VERSION_NAME="${CURRENT_VERSION}${VERSION_SUFFIX_NAME}"
           if [[ "$IS_RELEASE" == "true" ]]; then
-            FULL_VERSION_NAME="${CURRENT_VERSION}.${COMMIT_COUNT}"
+            FULL_VERSION_NAME="${MAJOR}.${MINOR}.${COMMIT_COUNT}"
           fi
 
           case "${INPUT_BUILD_TYPE:-release}" in
@@ -356,7 +356,7 @@ jobs:
 
   create_release:
     needs: [ prepare, build ]
-    if: inputs.publish && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && contains(needs.prepare.outputs.build_types, 'release') && (github.event_name == 'push' || inputs.publish == true) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -421,7 +421,7 @@ jobs:
 
       - name: Create Tag
         run: |
-          TAG="${{ needs.prepare.outputs.versionL }}"
+          TAG="v${{ needs.prepare.outputs.versionL }}"
           if ! git tag -l "$TAG" | grep -qx "$TAG"; then
             git tag "$TAG"
             git push origin "$TAG"
@@ -432,10 +432,11 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ needs.prepare.outputs.versionL }}
-          name: ${{ needs.prepare.outputs.is_release == 'true' && format('Release {0}', needs.prepare.outputs.versionL) || format('Pre-release {0}', needs.prepare.outputs.versionL) }}
+          tag_name: v${{ needs.prepare.outputs.versionL }}
+          name: ${{ needs.prepare.outputs.is_release == 'true' && format('DrDucBook v{0}', needs.prepare.outputs.versionL) || format('Pre-release v{0}', needs.prepare.outputs.versionL) }}
           body: ${{ steps.get_commits.outputs.release_body }}
           prerelease: ${{ needs.prepare.outputs.is_release != 'true' }}
+          fail_on_unmatched_files: false
           files: |
             artifacts/drducbook-${{ needs.prepare.outputs.versionL }}*.apk
             artifacts/mapping.txt
