@@ -68,14 +68,20 @@ jobs:
       commit_number: ${{ steps.set-ver.outputs.commit_number }}
       latest_tag: ${{ steps.set-ver.outputs.last_tag }}
       is_release: ${{ steps.set-ver.outputs.is_release }}
+      build_types: ${{ steps.set-ver.outputs.build_types }}
+      should_run_tests: ${{ steps.set-ver.outputs.should_run_tests }}
     steps:
       - uses: actions/checkout@v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 
-      - name: Compute version and build metadata
+      - name: Compute version and build matrix
         id: set-ver
+        env:
+          INPUT_BUILD_TYPE: ${{ github.event.inputs.build_type }}
+          INPUT_RUN_TESTS: ${{ github.event.inputs.run_tests }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
         run: |
           COMMIT_COUNT=$(git rev-list --count HEAD)
           COMMIT_NUMBER_VAL=$((22641 + COMMIT_COUNT))
@@ -104,7 +110,7 @@ jobs:
             if [[ -z "$LAST_TAG_FOR_LOG" ]]; then
               LAST_TAG_FOR_LOG=$(git tag --sort=-committerdate | head -n 2 | tail -n 1 || true)
             fi
-          elif [[ ("${{ github.event_name }}" == "push" || "${{ inputs.publish }}" == "true") && "${{ github.ref }}" == "refs/heads/main" ]]; then
+          elif [[ ("${{ github.event_name }}" == "push" || "${INPUT_PUBLISH}" == "true") && "${{ github.ref }}" == "refs/heads/main" ]]; then
             LAST_MATCHING_TAG=$(git tag --list "$CURRENT_VERSION-beta.*" --sort=-committerdate | head -n 1 || true)
             if [[ $LAST_MATCHING_TAG =~ [0-9]+\.[0-9]+\.[0-9]+-beta\.([0-9]+) ]]; then
               LAST_BUILD_NUM="${BASH_REMATCH[1]}"
@@ -126,18 +132,37 @@ jobs:
             FULL_VERSION_NAME="${CURRENT_VERSION}.${COMMIT_COUNT}"
           fi
 
+          case "${INPUT_BUILD_TYPE:-release}" in
+            both)
+              BUILD_TYPES='["release","debug"]'
+              ;;
+            debug)
+              BUILD_TYPES='["debug"]'
+              ;;
+            *)
+              BUILD_TYPES='["release"]'
+              ;;
+          esac
+
+          SHOULD_RUN_TESTS="true"
+          if [[ "${INPUT_RUN_TESTS:-true}" == "false" ]]; then
+            SHOULD_RUN_TESTS="false"
+          fi
+
           echo "current_version=$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
           echo "full_version_name=$FULL_VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "build_number=$NEW_BUILD_NUM" >> "$GITHUB_OUTPUT"
           echo "commit_number=$COMMIT_NUMBER_VAL" >> "$GITHUB_OUTPUT"
           echo "last_tag=$LAST_TAG_FOR_LOG" >> "$GITHUB_OUTPUT"
           echo "is_release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "build_types=$BUILD_TYPES" >> "$GITHUB_OUTPUT"
+          echo "should_run_tests=$SHOULD_RUN_TESTS" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
     strategy:
       matrix:
-        type: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_type == 'both') && fromJson('["release", "debug"]') || (github.event_name == 'workflow_dispatch' && inputs.build_type == 'debug') && fromJson('["debug"]') || fromJson('["release"]') }}
+        type: ${{ fromJson(needs.prepare.outputs.build_types) }}
       fail-fast: false
     runs-on: ubuntu-latest
     env:
@@ -204,17 +229,26 @@ jobs:
           bash scripts/setup-native-runtimes.sh "$GITHUB_WORKSPACE"
 
       - name: Configure release signing (if secret provided)
-        if: ${{ secrets.SIGNING_KEY != '' }}
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         shell: bash
         run: |
-          echo "${{ secrets.SIGNING_KEY }}" | base64 -d > "$GITHUB_WORKSPACE/app/my-release-key.jks"
-          {
-            echo ""
-            echo "RELEASE_STORE_FILE=my-release-key.jks"
-            echo "RELEASE_STORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}"
-            echo "RELEASE_KEY_ALIAS=${{ secrets.KEY_ALIAS }}"
-            echo "RELEASE_KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}"
-          } >> "$GITHUB_WORKSPACE/gradle.properties"
+          if [[ -n "${SIGNING_KEY:-}" ]]; then
+            echo "$SIGNING_KEY" | base64 -d > "$GITHUB_WORKSPACE/app/my-release-key.jks"
+            {
+              echo ""
+              echo "RELEASE_STORE_FILE=my-release-key.jks"
+              echo "RELEASE_STORE_PASSWORD=${KEYSTORE_PASSWORD}"
+              echo "RELEASE_KEY_ALIAS=${KEY_ALIAS}"
+              echo "RELEASE_KEY_PASSWORD=${KEY_PASSWORD}"
+            } >> "$GITHUB_WORKSPACE/gradle.properties"
+            echo "Release signing configured from GitHub Secrets."
+          else
+            echo "SIGNING_KEY secret not set; falling back to debug keystore signing."
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -223,24 +257,24 @@ jobs:
         run: sed -i '/maven.aliyun.com/d' settings.gradle
 
       - name: Run Unit Tests
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
+        if: ${{ needs.prepare.outputs.should_run_tests == 'true' }}
         continue-on-error: true
         run: |
           chmod +x gradlew
           ./gradlew :app:testAppDebugUnitTest --no-configuration-cache --no-daemon
 
       - name: Upload Unit Test Report
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.run_tests == true) }}
+        if: ${{ always() && needs.prepare.outputs.should_run_tests == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-report-${{ env.type }}
+          name: unit-test-report-${{ matrix.type }}
           if-no-files-found: ignore
           path: app/build/reports/tests/testAppDebugUnitTest
 
-      - name: Build ${{ env.type }} APK
+      - name: Build APK
         run: |
           chmod +x gradlew
-          TYPE_CAP=$(echo "${{ env.type }}" | awk '{print toupper(substr($0,1,1))substr($0,2)}')
+          TYPE_CAP=$(echo "${{ matrix.type }}" | awk '{print toupper(substr($0,1,1))substr($0,2)}')
           echo "Building assembleApp${TYPE_CAP} (versionName=$APP_VERSION_NAME, commitNumber=$COMMIT_NUMBER)"
           ./gradlew ":app:assembleApp${TYPE_CAP}" --no-configuration-cache --no-daemon
         env:
@@ -249,7 +283,7 @@ jobs:
 
       - name: Check Build Output
         run: |
-          APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${{ env.product }}/${{ env.type }}"
+          APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}"
           echo "Checking APK output directory: $APK_PATH"
           ls -lh "$APK_PATH" || true
           if [ -z "$(find "$APK_PATH" -name "*.apk" -print -quit)" ]; then
@@ -268,30 +302,30 @@ jobs:
       - name: Upload universal APK
         uses: actions/upload-artifact@v4
         with:
-          name: universal-apk-${{ env.type }}
+          name: universal-apk-${{ matrix.type }}
           if-no-files-found: error
-          path: app/build/outputs/apk/${{ env.product }}/${{ env.type }}/*universal*.apk
+          path: app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}/*universal*.apk
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v4
         with:
-          name: arm64-v8a-apk-${{ env.type }}
+          name: arm64-v8a-apk-${{ matrix.type }}
           if-no-files-found: error
-          path: app/build/outputs/apk/${{ env.product }}/${{ env.type }}/*arm64-v8a*.apk
+          path: app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}/*arm64-v8a*.apk
 
       - name: Upload armeabi-v7a APK
         uses: actions/upload-artifact@v4
         with:
-          name: armeabi-v7a-apk-${{ env.type }}
+          name: armeabi-v7a-apk-${{ matrix.type }}
           if-no-files-found: error
-          path: app/build/outputs/apk/${{ env.product }}/${{ env.type }}/*armeabi-v7a*.apk
+          path: app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}/*armeabi-v7a*.apk
 
       - name: Upload x86_64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: x86_64-apk-${{ env.type }}
+          name: x86_64-apk-${{ matrix.type }}
           if-no-files-found: error
-          path: app/build/outputs/apk/${{ env.product }}/${{ env.type }}/*x86_64*.apk
+          path: app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}/*x86_64*.apk
 
       - name: Upload Mapping Files
         if: matrix.type == 'release'
