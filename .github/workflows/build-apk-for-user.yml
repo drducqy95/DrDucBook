@@ -35,13 +35,12 @@ jobs:
           distribution: 'temurin'
           java-version: 21
 
-      - name: Install Android NDK 27 and CMake 3.22.1
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "ndk;27.0.12077973" \
-            "cmake;3.22.1" \
-            "platforms;android-37"
+      - name: Set up Android SDK, NDK 27 and CMake 3.22.1
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            ndk;27.0.12077973
+            cmake;3.22.1
 
       - name: Set up Rust toolchain for SEA-G2P
         uses: dtolnay/rust-toolchain@stable
