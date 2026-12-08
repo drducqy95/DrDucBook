@@ -1,4 +1,5 @@
-//! Cryptography & binary media parsing engines (Phase 02: CENC MP4 + DeepSeek PoW).
+pub mod cenc_mp4;
+pub mod deepseek_pow;
 
 pub fn crate_ready() -> bool {
     true

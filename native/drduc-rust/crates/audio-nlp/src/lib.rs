@@ -1,4 +1,8 @@
-//! Audio DSP (Mel-80, PCM normalization) & NLP/TTS tokenizers (Phase 03).
+pub mod bpe;
+pub mod mel_dsp;
+pub mod pcm_norm;
+pub mod vieneu_rules;
+pub mod wordpiece;
 
 pub fn crate_ready() -> bool {
     true

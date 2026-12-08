@@ -1,5 +1,7 @@
 package io.legado.app.model.tts
 
+import io.legado.app.constant.FeatureFlags
+import io.legado.app.nativecore.DrDucNativeBridge
 import java.util.Locale
 
 /**
@@ -51,6 +53,19 @@ object VieNeuPhonemizer {
                 }
             }
         }
+
+        if (FeatureFlags.isRustNativeActive()) {
+            val nativeRuleResult = DrDucNativeBridge.vieNeuPhonemizeRuleBased(text)
+            if (!nativeRuleResult.isNullOrBlank()) {
+                return nativeRuleResult.replace('ˌ', 'ˈ')
+            }
+        }
+
+        return phonemizeRuleBasedKotlin(text)
+    }
+
+    internal fun phonemizeRuleBasedKotlin(text: String): String {
+        if (text.isBlank()) return ""
 
         // 1. Normalize emotion tags
         var s = text

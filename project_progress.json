@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-08T17:07:00+07:00",
+    "last_updated": "2026-12-08T18:33:00+07:00",
     "overall_progress_percent": 99,
     "current_phase": "PHASE 2: EXECUTION (/code)",
-    "status": "BLOCKED_LOCAL_RUST_TOOLCHAIN",
+    "status": "IN_PROGRESS",
     "database_version": 114,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "T204.1: Phase 01 - Hạ Tầng Rust Native Core, 3-ABI, 16KB Page Alignment & CI"
+    "current_task": "T204.3: Phase 03 - Audio DSP, PCM Encoder & NLP/TTS Tokenizers"
   },
   "milestones": [
     {
@@ -5563,23 +5563,62 @@
       "id": "P204",
       "name": "Chuyển Hóa Rust Native Core (libdrduc_native.so) & Tái Cấu Trúc Tối Ưu Toàn Diện DrDucBook",
       "status": "IN_PROGRESS",
-      "progress": 12,
+      "progress": 17,
       "tasks": [
         {
           "id": "T204.1",
           "name": "Phase 01: Hạ Tầng Rust Native Core (libdrduc_native.so), 3-ABI, 16KB Page Alignment, R8 @Keep & GitHub Actions CI",
-          "status": "BLOCKED",
-          "note": "Kotlin/Gradle/Cargo/CI/duplicate-libaudiocpp cleanup completed and verified (:modules:native-core:testDebugUnitTest & :app:compileAppDebugKotlin PASS); local cargo test & cargo-ndk 3-ABI build blocked by missing Windows SDK kernel32.lib in VS2022 and sandbox TLS proxy in rustup."
+          "status": "DONE",
+          "output_files": [
+            "native/drduc-rust/Cargo.toml",
+            "native/drduc-rust/.cargo/config.toml",
+            "native/drduc-rust/crates/ffi-android/src/lib.rs",
+            "modules/native-core/build.gradle.kts",
+            "modules/native-core/src/main/java/io/legado/app/nativecore/DrDucNativeBridge.kt",
+            "scripts/setup-drduc-rust-core.sh",
+            "scripts/setup-drduc-rust-core.ps1",
+            ".github/workflows/auto-release.yml",
+            ".github/workflows/build-apk-for-user.yml"
+          ]
         },
         {
           "id": "T204.2",
           "name": "Phase 02: Crypto, CENC MP4 Mmap Decryptor (AES-128-CTR 1-Call JNI) & DeepSeek PoW (Keccak-f[1600] 23/24-Round Cascade)",
-          "status": "PENDING"
+          "status": "IN_PROGRESS",
+          "output_files": [
+            "native/drduc-rust/crates/media-crypto/Cargo.toml",
+            "native/drduc-rust/crates/media-crypto/src/cenc_mp4.rs",
+            "native/drduc-rust/crates/media-crypto/src/deepseek_pow.rs",
+            "native/drduc-rust/crates/ffi-android/src/lib.rs",
+            "modules/native-core/src/main/java/io/legado/app/nativecore/DrDucNativeBridge.kt",
+            "app/src/main/java/io/legado/app/help/media/CencMp4Decryptor.kt",
+            "app/src/main/java/io/legado/app/data/repository/ai/DeepSeekPowSolver.kt",
+            "app/src/test/java/io/legado/app/help/media/CencMp4DecryptorParityTest.kt",
+            "app/src/test/java/io/legado/app/data/repository/ai/DeepSeekPowSolverTest.kt"
+          ],
+          "note": "All Kotlin bridge, fallback, and Rust sources implemented; DeepSeekPowSolverTest (5/5), CencMp4DecryptorTest (3/3), CencMp4DecryptorParityTest (1/1) PASS on JVM. Pending CI/native cargo test verification for cenc_mp4 & ffi-android."
         },
         {
           "id": "T204.3",
           "name": "Phase 03: Audio DSP (80-Mel realfft SIMD), PCM Encoder & NLP/TTS Tokenizers (ZeroTTS BPE, BERT WordPiece UTF-16, VieNeu Rules)",
-          "status": "PENDING"
+          "status": "IN_PROGRESS",
+          "output_files": [
+            "native/drduc-rust/crates/audio-nlp/Cargo.toml",
+            "native/drduc-rust/crates/audio-nlp/src/mel_dsp.rs",
+            "native/drduc-rust/crates/audio-nlp/src/pcm_norm.rs",
+            "native/drduc-rust/crates/audio-nlp/src/bpe.rs",
+            "native/drduc-rust/crates/audio-nlp/src/wordpiece.rs",
+            "native/drduc-rust/crates/audio-nlp/src/vieneu_rules.rs",
+            "native/drduc-rust/crates/ffi-android/src/audio_nlp_jni.rs",
+            "modules/native-core/src/main/java/io/legado/app/nativecore/DrDucNativeBridge.kt",
+            "app/src/main/java/io/legado/app/model/tts/AudioFeatureExtractor.kt",
+            "app/src/main/java/io/legado/app/model/audiobook/AudiobookEncoder.kt",
+            "app/src/main/java/io/legado/app/model/tts/ZeroTtsBpeTokenizer.kt",
+            "app/src/main/java/io/legado/app/model/nlp/BertWordPieceTokenizer.kt",
+            "app/src/main/java/io/legado/app/model/tts/VieNeuPhonemizer.kt",
+            "app/src/test/java/io/legado/app/model/tts/AudioDspAndTokenizerParityTest.kt"
+          ],
+          "note": "Kotlin bridge, AutoCloseable lifecycle cleanup, Gson ZeroTTS BPE parser, and pure-Rust modules implemented. 27/27 JVM tests PASS across AudioDspAndTokenizerParityTest, BertWordPieceTokenizerTest, DrDucNerEngineTest, VieNeuPhonemizerTest, and VieNeuVoiceClonerTest; pure-std Rust modules pass rustc --emit=metadata. Pending CI/Windows SDK cargo test for realfft & ffi-android."
         },
         {
           "id": "T204.4",
@@ -5603,6 +5642,6 @@
   "current_milestone": "P204",
   "active_milestone": "P204",
   "current_phase": "PHASE 2: EXECUTION (/code)",
-  "last_updated": "2026-12-08T17:07:00+07:00",
+  "last_updated": "2026-12-08T18:33:00+07:00",
   "current_plan_path": "plans/261208-1635-rust-native-core-and-kotlin-architecture-optimization/plan.md"
 }

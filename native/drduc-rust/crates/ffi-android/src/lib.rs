@@ -1,8 +1,11 @@
+mod audio_nlp_jni;
+
 use std::panic::{self, AssertUnwindSafe};
+use std::path::Path;
 
 use jni::JNIEnv;
-use jni::objects::JClass;
-use jni::sys::jstring;
+use jni::objects::{JClass, JString};
+use jni::sys::{jboolean, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 
 const NATIVE_VERSION: &str = concat!("drduc_native/", env!("CARGO_PKG_VERSION"));
 
@@ -14,13 +17,18 @@ where
     panic::catch_unwind(AssertUnwindSafe(f)).unwrap_or(fallback)
 }
 
+fn read_jstring(env: &mut JNIEnv, value: &JString) -> Option<String> {
+    env.get_string(value)
+        .ok()
+        .map(|s| s.to_string_lossy().into_owned())
+}
+
 #[no_mangle]
 pub extern "system" fn Java_io_legado_app_nativecore_DrDucNativeBridge_nativePingVersion(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
 ) -> jstring {
     let result = ffi_guard(None, || {
-        // Touch each workspace crate so symbols and sanity checks stay wired from Phase 01 onward.
         let ready = media_crypto::crate_ready()
             && audio_nlp::crate_ready()
             && qt_engine::crate_ready()
@@ -37,6 +45,57 @@ pub extern "system" fn Java_io_legado_app_nativecore_DrDucNativeBridge_nativePin
         Some(s) => s.into_raw(),
         None => std::ptr::null_mut(),
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_legado_app_nativecore_DrDucNativeBridge_nativeDecryptCencMp4File(
+    mut env: JNIEnv,
+    _class: JClass,
+    input_path: JString,
+    output_path: JString,
+    drm_keys_spec: JString,
+) -> jboolean {
+    ffi_guard(JNI_FALSE, || {
+        let Some(in_str) = read_jstring(&mut env, &input_path) else {
+            return JNI_FALSE;
+        };
+        let Some(out_str) = read_jstring(&mut env, &output_path) else {
+            return JNI_FALSE;
+        };
+        let Some(keys_str) = read_jstring(&mut env, &drm_keys_spec) else {
+            return JNI_FALSE;
+        };
+
+        if media_crypto::cenc_mp4::decrypt_cenc_mp4_file(
+            Path::new(&in_str),
+            Path::new(&out_str),
+            &keys_str,
+        ) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_legado_app_nativecore_DrDucNativeBridge_nativeSolveDeepSeekPow(
+    mut env: JNIEnv,
+    _class: JClass,
+    challenge_hex: JString,
+    salt: JString,
+    expire_at: jlong,
+    difficulty: jint,
+) -> jlong {
+    ffi_guard(-1i64, || {
+        let Some(challenge) = read_jstring(&mut env, &challenge_hex) else {
+            return -1;
+        };
+        let Some(salt_str) = read_jstring(&mut env, &salt) else {
+            return -1;
+        };
+        media_crypto::deepseek_pow::solve_deepseek_pow(&challenge, &salt_str, expire_at, difficulty)
+    })
 }
 
 #[cfg(test)]

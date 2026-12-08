@@ -2,6 +2,8 @@ package io.legado.app.data.repository.ai
 
 import android.util.Base64
 import com.google.gson.JsonObject
+import io.legado.app.constant.FeatureFlags
+import io.legado.app.nativecore.DrDucNativeBridge
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -75,6 +77,32 @@ object DeepSeekPowSolver {
     suspend fun solve(challenge: DeepSeekPowChallenge): DeepSeekPowResponse = withContext(Dispatchers.Default) {
         val targetHex = challenge.challenge.trim().lowercase()
         require(targetHex.length == 64) { "Invalid challenge hex string length: ${targetHex.length}" }
+
+        if (isRustNativeEnabled()) {
+            val nativeAnswer = DrDucNativeBridge.solveDeepSeekPow(
+                challengeHex = targetHex,
+                salt = challenge.salt,
+                expireAt = challenge.expireAt,
+                difficulty = challenge.difficulty,
+            )
+            if (nativeAnswer >= 0L) {
+                return@withContext DeepSeekPowResponse(
+                    algorithm = challenge.algorithm.ifBlank { "DeepSeekHashV1" },
+                    challenge = challenge.challenge,
+                    salt = challenge.salt,
+                    answer = nativeAnswer,
+                    signature = challenge.signature,
+                    targetPath = challenge.targetPath.ifBlank { "/api/v0/chat/completion" }
+                )
+            }
+        }
+
+        solveInKotlin(challenge)
+    }
+
+    internal suspend fun solveInKotlin(challenge: DeepSeekPowChallenge): DeepSeekPowResponse = withContext(Dispatchers.Default) {
+        val targetHex = challenge.challenge.trim().lowercase()
+        require(targetHex.length == 64) { "Invalid challenge hex string length: ${targetHex.length}" }
         val targetLongs = hexTo4Longs(targetHex)
         val prefix = "${challenge.salt}_${challenge.expireAt}_"
         val prefixBytes = prefix.toByteArray(StandardCharsets.UTF_8)
@@ -144,6 +172,11 @@ object DeepSeekPowSolver {
             signature = challenge.signature,
             targetPath = challenge.targetPath.ifBlank { "/api/v0/chat/completion" }
         )
+    }
+
+    private fun isRustNativeEnabled(): Boolean {
+        return runCatching { FeatureFlags.rustNativeCore }.getOrDefault(true) &&
+            DrDucNativeBridge.isAvailable
     }
 
     suspend fun solveAndEncode(challenge: DeepSeekPowChallenge): String {
@@ -371,9 +404,7 @@ object DeepSeekPowSolver {
 
     private fun encodeBase64(data: ByteArray): String {
         return runCatching {
-            Base64.encodeToString(data, Base64.NO_WRAP)
-        }.getOrElse {
-            java.util.Base64.getEncoder().encodeToString(data)
-        }
+            Base64.encodeToString(data, Base64.NO_WRAP)?.takeIf { it.isNotEmpty() || data.isEmpty() }
+        }.getOrNull() ?: java.util.Base64.getEncoder().encodeToString(data)
     }
 }

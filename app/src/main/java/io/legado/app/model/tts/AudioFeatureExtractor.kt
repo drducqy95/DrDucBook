@@ -1,5 +1,7 @@
 package io.legado.app.model.tts
 
+import io.legado.app.constant.FeatureFlags
+import io.legado.app.nativecore.DrDucNativeBridge
 import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -99,6 +101,16 @@ object AudioFeatureExtractor {
      * Computes 80-channel Log-Mel Spectrogram suitable for speaker_encoder.onnx [1, num_frames, 80].
      */
     fun computeMelSpectrogram(samples: FloatArray, sampleRate: Int = 16000): MelSpectrogramResult {
+        if (FeatureFlags.isRustNativeActive()) {
+            val nativeMel = DrDucNativeBridge.computeMelSpectrogram(samples, sampleRate)
+            if (nativeMel != null && nativeMel.isNotEmpty() && nativeMel.size % N_MELS == 0) {
+                return MelSpectrogramResult(nativeMel, nativeMel.size / N_MELS, N_MELS)
+            }
+        }
+        return computeMelSpectrogramKotlin(samples, sampleRate)
+    }
+
+    internal fun computeMelSpectrogramKotlin(samples: FloatArray, sampleRate: Int = 16000): MelSpectrogramResult {
         if (samples.isEmpty()) {
             return MelSpectrogramResult(FloatArray(N_MELS), 1, N_MELS)
         }

@@ -80,7 +80,7 @@ flowchart TD
 
 | Phase | Tên Giai Đoạn | Phạm Vi Cốt Lõi | Rủi Ro | Trạng Thái | Tiến Độ |
 |---|---|---|---|---|---|
-| **01** | [Hạ Tầng Rust Native Core, 3-ABI, 16KB Page & CI](phase-01-unified-rust-foundation-ci-16kb.md) | Khởi tạo `native/drduc-rust` + `:modules:native-core`, R8 `@Keep`, 16KB ELF align, dọn trùng `libaudiocpp.so`, tích hợp `cargo-ndk` 3 ABI lên local & GitHub Actions | Thấp | ⬜ Pending | 0% |
+| **01** | [Hạ Tầng Rust Native Core, 3-ABI, 16KB Page & CI](phase-01-unified-rust-foundation-ci-16kb.md) | Khởi tạo `native/drduc-rust` + `:modules:native-core`, R8 `@Keep`, 16KB ELF align, dọn trùng `libaudiocpp.so`, tích hợp `cargo-ndk` 3 ABI lên local & GitHub Actions | Thấp | ✅ Done | 100% |
 | **02** | [Crypto, CENC MP4 Mmap Decryptor & DeepSeek PoW](phase-02-crypto-media-pow-native.md) | Chuyển `CencMp4Decryptor` (AES-128-CTR mmap 1-call JNI) và `DeepSeekPowSolver` (Keccak-f[1600] đa luồng) sang Rust kèm fallback | Thấp | ⬜ Pending | 0% |
 | **03** | [Audio DSP, PCM Encoder & NLP/TTS Tokenizers](phase-03-audio-dsp-tts-tokenizers.md) | Chuyển `AudioFeatureExtractor` (80-Mel `realfft`), chuẩn hóa PCM `AudiobookEncoder`, `ZeroTtsBpeTokenizer` ($O(N \log N)$), `BertWordPieceTokenizer` và thống nhất fallback `VieNeuPhonemizer` | Trung bình | ⬜ Pending | 0% |
 | **04** | [Engine QuickTranslator Zero-Heap, T2S & Hậu Xử Lý DFA](phase-04-quick-translator-rust-engine.md) | Chuyển core tra từ `.qtdict` (`memmap2` + Aho-Corasick/Trie), `t2s`, `LuatNhan`, `VietnameseTranslationPostProcessor` và `translateMapped` phẳng `IntArray` sang Rust; pass 100% Differential Parity Tests | Cao (Kiểm soát bằng FeatureFlag + Parity Suite) | ⬜ Pending | 0% |

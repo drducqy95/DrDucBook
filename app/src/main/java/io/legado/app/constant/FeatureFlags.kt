@@ -1,5 +1,6 @@
 package io.legado.app.constant
 
+import io.legado.app.nativecore.DrDucNativeBridge
 import io.legado.app.utils.getPrefBoolean
 import splitties.init.appCtx
 
@@ -42,6 +43,9 @@ object FeatureFlags {
 
     val rustQuickTranslator: Boolean
         get() = enabled(PreferKey.featureRustQuickTranslator, true)
+
+    fun isRustNativeActive(): Boolean =
+        runCatching { rustNativeCore }.getOrDefault(true) && DrDucNativeBridge.isAvailable
 
     private fun enabled(key: String, defaultValue: Boolean): Boolean =
         appCtx.getPrefBoolean(key, defaultValue)

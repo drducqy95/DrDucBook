@@ -819,6 +819,7 @@ class ZeroTtsOnnxEngine(private val model: LocalTtsModel) : LocalTtsSynthesisEng
         }
 
         override fun close() {
+            runCatching { tokenizer.close() }
             runCatching { textEncoder.close() }
             runCatching { prefixStep.close() }
             runCatching { localFrameDecode.close() }

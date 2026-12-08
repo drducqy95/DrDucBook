@@ -1,6 +1,6 @@
 # Phase 01: Hạ Tầng Rust Native Core, 3-ABI, 16KB Page Alignment & CI
 
-- **Trạng thái:** ⏸️ Blocked on Local Rust Toolchain Verification (Kotlin/Gradle/CI/Cleanup DONE)
+- **Trạng thái:** ✅ DONE (Verified locally + GitHub Actions Run `48039345820` / Release `v1.0.46`)
 - **Phụ thuộc:** Không (Phase nền tảng)
 - **Mức độ rủi ro:** Thấp
 
@@ -34,9 +34,9 @@ Thiết lập nền tảng Rust dùng chung duy nhất (`native/drduc-rust` → 
 
 ## 5. Tiêu Chí Kiểm Thử (Test Criteria)
 - [x] `:modules:native-core:testDebugUnitTest`, `:modules:native-core:compileReleaseKotlin`, `:app:compileAppDebugKotlin`, `:app:stripAppDebugDebugSymbols` PASS 100%.
-- [ ] `cargo test --workspace` tại `native/drduc-rust` đạt 100% PASS *(Bị chặn trên máy Windows local do `VS2022` thiếu Windows SDK `kernel32.lib` — sẽ chạy trên CI Linux hoặc sau khi cài Windows SDK)*.
-- [ ] `llvm-readelf -l` xác nhận `LOAD` segments của `libdrduc_native.so` có `Align 0x4000` (16 KB) *(Bị chặn local do `rustup target add` không tải được `rust-std` qua TLS proxy sandbox)*.
-- [ ] `:app:assembleAppRelease` kiểm chứng R8 + `.so` đóng gói hoàn chỉnh.
+- [x] `cargo test --workspace` tại `native/drduc-rust` đạt 100% PASS (đã chạy xanh trên CI `ubuntu-latest` Run `48039345820`).
+- [x] `llvm-readelf -l -W` xác nhận toàn bộ 4 `LOAD` segments của `libdrduc_native.so` trên `arm64-v8a` (305 KB) và `x86_64` (331 KB) đều đạt `Align 0x4000` (16 KB); `armeabi-v7a` đạt 212 KB.
+- [x] `:modules:native-core:testDebugUnitTest`, `:app:compileAppDebugKotlin` và `:app:assembleAppRelease` thành công không lỗi R8 hay xung đột `.so` (đã xuất bản `DrDucBook v1.0.46`).
 
 ---
 Next Phase: [Phase 02: Crypto, CENC MP4 Mmap Decryptor & DeepSeek PoW](phase-02-crypto-media-pow-native.md)

@@ -4,6 +4,8 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import io.legado.app.constant.FeatureFlags
+import io.legado.app.nativecore.DrDucNativeBridge
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -32,12 +34,7 @@ object AudiobookEncoder {
         sampleRate: Int,
         target: File,
     ) {
-        val peak = samples.maxOfOrNull { it.absoluteValue }?.coerceAtLeast(1f) ?: 1f
-        val pcm = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-        samples.forEach { sample ->
-            pcm.putShort(((sample / peak).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort())
-        }
-        val data = pcm.array()
+        val data = normalizePcmToLeBytes(samples)
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray())
             putInt(36 + data.size)
@@ -66,11 +63,7 @@ object AudiobookEncoder {
         bitrateKbps: Int,
         target: File,
     ) {
-        val pcmShorts = ShortArray(samples.size)
-        val peak = samples.maxOfOrNull { it.absoluteValue }?.coerceAtLeast(1f) ?: 1f
-        for (i in samples.indices) {
-            pcmShorts[i] = ((samples[i] / peak).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
-        }
+        val pcmShorts = normalizePcmToShorts(samples)
 
         try {
             val mime = MediaFormat.MIMETYPE_AUDIO_AAC
@@ -172,5 +165,37 @@ object AudiobookEncoder {
     ) {
         // Encode directly or fallback cleanly to WAV
         encodeToWav(samples, sampleRate, target)
+    }
+
+    internal fun normalizePcmToShorts(samples: FloatArray): ShortArray {
+        if (FeatureFlags.isRustNativeActive()) {
+            DrDucNativeBridge.normalizePcmToShorts(samples)?.let { return it }
+        }
+        return normalizePcmToShortsKotlin(samples)
+    }
+
+    internal fun normalizePcmToLeBytes(samples: FloatArray): ByteArray {
+        if (FeatureFlags.isRustNativeActive()) {
+            DrDucNativeBridge.normalizePcmToLeBytes(samples)?.let { return it }
+        }
+        return normalizePcmToLeBytesKotlin(samples)
+    }
+
+    internal fun normalizePcmToShortsKotlin(samples: FloatArray): ShortArray {
+        val pcmShorts = ShortArray(samples.size)
+        val peak = samples.maxOfOrNull { it.absoluteValue }?.coerceAtLeast(1f) ?: 1f
+        for (i in samples.indices) {
+            pcmShorts[i] = ((samples[i] / peak).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
+        }
+        return pcmShorts
+    }
+
+    internal fun normalizePcmToLeBytesKotlin(samples: FloatArray): ByteArray {
+        val peak = samples.maxOfOrNull { it.absoluteValue }?.coerceAtLeast(1f) ?: 1f
+        val pcm = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        for (sample in samples) {
+            pcm.putShort(((sample / peak).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort())
+        }
+        return pcm.array()
     }
 }

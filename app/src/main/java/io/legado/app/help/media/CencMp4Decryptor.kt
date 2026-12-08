@@ -2,9 +2,11 @@ package io.legado.app.help.media
 
 import android.content.Context
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.FeatureFlags
 import io.legado.app.domain.model.MediaProtocol
 import io.legado.app.domain.model.ResolvedMediaVariant
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.nativecore.DrDucNativeBridge
 import io.legado.app.utils.MD5Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -206,6 +208,23 @@ object CencMp4Decryptor {
     }
 
     fun decryptFile(inputFile: File, outputFile: File, drmKeys: String): Boolean {
+        if (!inputFile.isFile || inputFile.length() <= 0L || drmKeys.isBlank()) return false
+
+        if (isRustNativeEnabled()) {
+            val nativeOk = DrDucNativeBridge.decryptCencMp4File(
+                inputPath = inputFile.absolutePath,
+                outputPath = outputFile.absolutePath,
+                drmKeysSpec = drmKeys,
+            )
+            if (nativeOk && outputFile.isFile && outputFile.length() > 0L) {
+                return true
+            }
+        }
+
+        return decryptFileKotlin(inputFile, outputFile, drmKeys)
+    }
+
+    internal fun decryptFileKotlin(inputFile: File, outputFile: File, drmKeys: String): Boolean {
         Files.copy(inputFile.toPath(), outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
 
         RandomAccessFile(outputFile, "rw").use { raf ->
@@ -217,6 +236,11 @@ object CencMp4Decryptor {
             buffer.force()
             return result
         }
+    }
+
+    private fun isRustNativeEnabled(): Boolean {
+        return runCatching { FeatureFlags.rustNativeCore }.getOrDefault(true) &&
+            DrDucNativeBridge.isAvailable
     }
 
     private fun decryptMappedBuffer(buffer: MappedByteBuffer, drmKeys: String): Boolean {
@@ -267,40 +291,22 @@ object CencMp4Decryptor {
             return false // Track is not CENC encrypted
         }
 
-        // Parse default KID and IV size from tenc if present
+        // Parse default KID and IV size from tenc if present (stsd child or sinf -> schi -> tenc)
         var defaultKidHex: String? = null
         var defaultIvSize = 8
-        val stsdEnd = stsdOffset + buffer.getInt(stsdOffset)
-        val tencOffset = findBox(buffer, stsdOffset + 8, stsdEnd.coerceAtMost(stblEnd), "tenc")
-        if (tencOffset > 0) {
-            val ivSize = buffer.get(tencOffset + 11).toInt() and 0xFF
-            if (ivSize == 8 || ivSize == 16) {
-                defaultIvSize = ivSize
-            }
-            val kidBytes = ByteArray(16)
-            buffer.position(tencOffset + 12)
-            buffer.get(kidBytes)
-            defaultKidHex = bytesToHex(kidBytes)
-        }
-
-        val key = extractKey(drmKeys, defaultKidHex)
-        if (key == null || key.size != 16) {
-            AppLog.put("CencMp4Decryptor: Invalid ClearKey key length for keys=$drmKeys")
-            return false
-        }
-
-        // Change encv -> original 4CC (from sinf -> frma, usually hvc1/avc1)
-        // and enca -> original 4CC (usually mp4a)
+        val stsdEnd = (stsdOffset + buffer.getInt(stsdOffset)).coerceAtMost(stblEnd)
         val stsdCount = buffer.getInt(stsdOffset + 12)
         var entryOffset = stsdOffset + 16
         for (i in 0 until stsdCount) {
             val entrySize = buffer.getInt(entryOffset)
-            if (entrySize <= 0) break
+            if (entrySize <= 0 || entryOffset + entrySize > stsdEnd) break
             val fmt = readTag(buffer, entryOffset + 4)
             if ("encv" == fmt || "enca" == fmt) {
-                val sinfOffset = findBox(buffer, entryOffset + 8, entryOffset + entrySize, "sinf")
+                val fixedBodyOffset = if (fmt == "encv") entryOffset + 86 else entryOffset + 36
+                val sinfOffset = findBoxOrFallback(buffer, fixedBodyOffset, entryOffset + 8, entryOffset + entrySize, "sinf")
                 if (sinfOffset > 0) {
-                    val frmaOffset = findBox(buffer, sinfOffset + 8, sinfOffset + buffer.getInt(sinfOffset), "frma")
+                    val sinfEnd = (sinfOffset + buffer.getInt(sinfOffset)).coerceAtMost(entryOffset + entrySize)
+                    val frmaOffset = findBox(buffer, sinfOffset + 8, sinfEnd, "frma")
                     if (frmaOffset > 0) {
                         val origFmt = ByteArray(4)
                         buffer.position(frmaOffset + 8)
@@ -309,9 +315,44 @@ object CencMp4Decryptor {
                         buffer.put(origFmt)
                         AppLog.put("CencMp4Decryptor: Restored format $fmt -> ${String(origFmt, Charsets.ISO_8859_1)}")
                     }
+                    val schiOffset = findBox(buffer, sinfOffset + 8, sinfEnd, "schi")
+                    if (schiOffset > 0) {
+                        val schiEnd = (schiOffset + buffer.getInt(schiOffset)).coerceAtMost(sinfEnd)
+                        val tencInSchi = findBox(buffer, schiOffset + 8, schiEnd, "tenc")
+                        if (tencInSchi > 0 && schiEnd >= tencInSchi + 32) {
+                            val ivSize = buffer.get(tencInSchi + 15).toInt() and 0xFF
+                            if (ivSize == 8 || ivSize == 16) {
+                                defaultIvSize = ivSize
+                            }
+                            val kidBytes = ByteArray(16)
+                            buffer.position(tencInSchi + 16)
+                            buffer.get(kidBytes)
+                            defaultKidHex = bytesToHex(kidBytes)
+                        }
+                    }
                 }
             }
             entryOffset += entrySize
+        }
+
+        if (defaultKidHex == null) {
+            val tencOffset = findBox(buffer, stsdOffset + 8, stsdEnd, "tenc")
+            if (tencOffset > 0 && stsdEnd >= tencOffset + 28) {
+                val ivSize = buffer.get(tencOffset + 11).toInt() and 0xFF
+                if (ivSize == 8 || ivSize == 16) {
+                    defaultIvSize = ivSize
+                }
+                val kidBytes = ByteArray(16)
+                buffer.position(tencOffset + 12)
+                buffer.get(kidBytes)
+                defaultKidHex = bytesToHex(kidBytes)
+            }
+        }
+
+        val key = extractKey(drmKeys, defaultKidHex)
+        if (key == null || key.size != 16) {
+            AppLog.put("CencMp4Decryptor: Invalid ClearKey key length for keys=$drmKeys")
+            return false
         }
 
         // Parse chunk offsets
@@ -396,6 +437,7 @@ object CencMp4Decryptor {
                 sampleBuf = ByteArray(sSize + 4096)
             }
 
+            cipher.init(Cipher.DECRYPT_MODE, keySpec, IvParameterSpec(iv))
             if (hasSubSamples) {
                 val subCount = buffer.getShort(sencPos).toInt() and 0xFFFF
                 sencPos += 2
@@ -409,17 +451,17 @@ object CencMp4Decryptor {
                         if (sampleBuf.size < encBytes) sampleBuf = ByteArray(encBytes + 4096)
                         buffer.position(subOffset)
                         buffer.get(sampleBuf, 0, encBytes)
-                        cipher.init(Cipher.DECRYPT_MODE, keySpec, IvParameterSpec(iv))
-                        cipher.doFinal(sampleBuf, 0, encBytes, sampleBuf, 0)
-                        buffer.position(subOffset)
-                        buffer.put(sampleBuf, 0, encBytes)
+                        val written = cipher.update(sampleBuf, 0, encBytes, sampleBuf, 0)
+                        if (written > 0) {
+                            buffer.position(subOffset)
+                            buffer.put(sampleBuf, 0, written)
+                        }
                         subOffset += encBytes
                     }
                 }
             } else {
                 buffer.position(sOffset)
                 buffer.get(sampleBuf, 0, sSize)
-                cipher.init(Cipher.DECRYPT_MODE, keySpec, IvParameterSpec(iv))
                 cipher.doFinal(sampleBuf, 0, sSize, sampleBuf, 0)
                 buffer.position(sOffset)
                 buffer.put(sampleBuf, 0, sSize)
@@ -428,6 +470,20 @@ object CencMp4Decryptor {
 
         AppLog.put("CencMp4Decryptor: Successfully decrypted $totalSamples samples for track")
         return true
+    }
+
+    private fun findBoxOrFallback(
+        buffer: ByteBuffer,
+        primaryStart: Int,
+        fallbackStart: Int,
+        end: Int,
+        tag: String,
+    ): Int {
+        if (primaryStart < end - 8) {
+            val found = findBox(buffer, primaryStart, end, tag)
+            if (found >= 0) return found
+        }
+        return findBox(buffer, fallbackStart, end, tag)
     }
 
     private fun findBox(buffer: ByteBuffer, start: Int, end: Int, tag: String): Int {

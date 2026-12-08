@@ -102,4 +102,22 @@ class DeepSeekPowSolverTest {
         assertEquals("/api/v0/chat/completion", json.get("target_path").asString)
         org.junit.Assert.assertFalse("JSON must not contain camelCase targetPath", json.has("targetPath"))
     }
+
+    @Test
+    fun fallbackModes23Pad01And24Pad06MatchKotlin() = runBlocking {
+        val salt = "fallback_parity"
+        val expireAt = 1783681627999L
+
+        val noncePass2 = 317L
+        val hashPass2 = DeepSeekPowSolver.computeHash("${salt}_${expireAt}_$noncePass2", startRound = 1, padByte = 0x01)
+        val c2 = DeepSeekPowChallenge(challenge = hashPass2, salt = salt, difficulty = 1000, expireAt = expireAt, signature = "s2")
+        assertEquals(noncePass2, DeepSeekPowSolver.solve(c2).answer)
+        assertEquals(noncePass2, DeepSeekPowSolver.solveInKotlin(c2).answer)
+
+        val noncePass3 = 912L
+        val hashPass3 = DeepSeekPowSolver.computeHash("${salt}_${expireAt}_$noncePass3", startRound = 0, padByte = 0x06)
+        val c3 = DeepSeekPowChallenge(challenge = hashPass3, salt = salt, difficulty = 1000, expireAt = expireAt, signature = "s3")
+        assertEquals(noncePass3, DeepSeekPowSolver.solve(c3).answer)
+        assertEquals(noncePass3, DeepSeekPowSolver.solveInKotlin(c3).answer)
+    }
 }

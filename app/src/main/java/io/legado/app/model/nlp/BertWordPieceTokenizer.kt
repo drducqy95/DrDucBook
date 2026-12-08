@@ -1,7 +1,10 @@
 package io.legado.app.model.nlp
 
+import io.legado.app.constant.FeatureFlags
+import io.legado.app.nativecore.DrDucNativeBridge
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicLong
 
 data class BertEncodedInput(
     val inputIds: LongArray,
@@ -20,7 +23,10 @@ data class BertEncodedInput(
 class BertWordPieceTokenizer private constructor(
     private val vocab: Map<String, Long>,
     private val invVocab: Map<Long, String>,
-) {
+    nativeHandle: Long = 0L,
+) : AutoCloseable {
+
+    private val nativeHandleRef = AtomicLong(nativeHandle)
 
     val padId: Long = vocab["[PAD]"] ?: 0L
     val unkId: Long = vocab["[UNK]"] ?: 100L
@@ -33,6 +39,21 @@ class BertWordPieceTokenizer private constructor(
      * [CLS] text [SEP]
      */
     fun encode(text: String, maxSeqLen: Int = 512): BertEncodedInput {
+        val handle = nativeHandleRef.get()
+        if (handle > 0L && FeatureFlags.isRustNativeActive()) {
+            DrDucNativeBridge.bertEncode(
+                handle = handle,
+                promptUtf8 = null,
+                textUtf8 = text.toByteArray(Charsets.UTF_8),
+                maxSeqLen = maxSeqLen,
+            )?.let { packed ->
+                unpackNativeEncoded(packed, prompt = "", text = text)?.let { return it }
+            }
+        }
+        return encodeKotlin(text, maxSeqLen)
+    }
+
+    internal fun encodeKotlin(text: String, maxSeqLen: Int = 512): BertEncodedInput {
         val textTokensWithOffsets = tokenizeStringWithOffsets(text)
         val maxTextTokens = (maxSeqLen - 2).coerceAtLeast(0) // Dành chỗ cho [CLS] và [SEP]
         val truncated = if (textTokensWithOffsets.size > maxTextTokens) {
@@ -77,6 +98,21 @@ class BertWordPieceTokenizer private constructor(
      * [CLS] prompt [SEP] text [SEP]
      */
     fun encodePair(prompt: String, text: String, maxSeqLen: Int = 512): BertEncodedInput {
+        val handle = nativeHandleRef.get()
+        if (handle > 0L && FeatureFlags.isRustNativeActive()) {
+            DrDucNativeBridge.bertEncode(
+                handle = handle,
+                promptUtf8 = prompt.toByteArray(Charsets.UTF_8),
+                textUtf8 = text.toByteArray(Charsets.UTF_8),
+                maxSeqLen = maxSeqLen,
+            )?.let { packed ->
+                unpackNativeEncoded(packed, prompt = prompt, text = text)?.let { return it }
+            }
+        }
+        return encodePairKotlin(prompt, text, maxSeqLen)
+    }
+
+    internal fun encodePairKotlin(prompt: String, text: String, maxSeqLen: Int = 512): BertEncodedInput {
         val promptTokens = tokenizeString(prompt)
         val textTokensWithOffsets = tokenizeStringWithOffsets(text)
 
@@ -188,6 +224,45 @@ class BertWordPieceTokenizer private constructor(
             ub == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS
     }
 
+    private fun unpackNativeEncoded(
+        packed: LongArray,
+        prompt: String,
+        text: String,
+    ): BertEncodedInput? {
+        if (packed.size < 3) return null
+        val promptLen = packed[0].toInt()
+        val seqLen = packed[1].toInt()
+        if (seqLen < 0 || packed.size < 3 + seqLen * 2) return null
+        val inputIds = packed.copyOfRange(2, 2 + seqLen)
+        val tokenTypeIds = packed.copyOfRange(2 + seqLen, 2 + seqLen * 2)
+        val offsetCount = packed[2 + seqLen * 2].toInt()
+        val offBase = 3 + seqLen * 2
+        if (offsetCount < 0 || packed.size < offBase + offsetCount * 2) return null
+        val textOffsets = ArrayList<Pair<Int, Int>>(offsetCount)
+        for (idx in 0 until offsetCount) {
+            val s = packed[offBase + idx * 2].toInt()
+            val e = packed[offBase + idx * 2 + 1].toInt()
+            textOffsets.add(Pair(s, e))
+        }
+        val attentionMask = LongArray(seqLen) { 1L }
+        return BertEncodedInput(
+            inputIds = inputIds,
+            tokenTypeIds = tokenTypeIds,
+            attentionMask = attentionMask,
+            textTokenOffsets = textOffsets,
+            promptLength = promptLen,
+            prompt = prompt,
+            text = text,
+        )
+    }
+
+    override fun close() {
+        val handle = nativeHandleRef.getAndSet(0L)
+        if (handle > 0L) {
+            DrDucNativeBridge.bertFreeTokenizer(handle)
+        }
+    }
+
     companion object {
         fun load(vocabFile: File): BertWordPieceTokenizer {
             require(vocabFile.isFile) { "Vocab file not found: ${vocabFile.absolutePath}" }
@@ -195,9 +270,10 @@ class BertWordPieceTokenizer private constructor(
         }
 
         fun load(inputStream: InputStream): BertWordPieceTokenizer {
+            val vocabBytes = inputStream.readBytes()
             val vocabMap = mutableMapOf<String, Long>()
             val invMap = mutableMapOf<Long, String>()
-            inputStream.bufferedReader().useLines { lines ->
+            vocabBytes.inputStream().bufferedReader().useLines { lines ->
                 var index = 0L
                 for (line in lines) {
                     val token = line.trim()
@@ -208,7 +284,12 @@ class BertWordPieceTokenizer private constructor(
                     index++
                 }
             }
-            return BertWordPieceTokenizer(vocabMap, invMap)
+            val handle = if (FeatureFlags.isRustNativeActive()) {
+                DrDucNativeBridge.bertCreateTokenizer(vocabBytes)
+            } else {
+                0L
+            }
+            return BertWordPieceTokenizer(vocabMap, invMap, handle)
         }
     }
 }

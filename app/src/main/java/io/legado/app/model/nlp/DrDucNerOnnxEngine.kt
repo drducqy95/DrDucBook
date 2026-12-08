@@ -291,6 +291,7 @@ class DrDucNerOnnxEngine(
     }
 
     override fun close() {
+        runCatching { tokenizer.close() }
         session.close()
     }
 

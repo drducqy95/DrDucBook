@@ -1,6 +1,6 @@
 # 📚 Trinity Wiki Index
 
-_Auto-generated at 2026-12-08T16:48:45. Do not edit manually._
+_Auto-generated at 2026-12-08T17:57:56. Do not edit manually._
 
 **Total Pages:** 106
 
@@ -28,7 +28,7 @@ _Auto-generated at 2026-12-08T16:48:45. Do not edit manually._
 | [Manga Translation and UI Repair](.brain\wiki\entities\manga-translation-and-ui-repair.md) | active | 2026-11-01 | manga, translation, ui, auto |
 | [Manga Translation Bubble Engine](.brain\wiki\entities\manga-translation-bubble-engine.md) | active | 2026-11-02 | manga, translation, bubble-engine, auto |
 | [Milestone P185 DrDucBook MiniRBT NER and Relationship Graph](.brain\wiki\entities\milestone-p185-drducbook-minirbt-ner-and-relationship-graph.md) | active | 2026-11-06 | p185, ner, minirbt, story-memory, auto |
-| [Milestone P204: DrDucBook Rust Native Core & Kotlin Modularization](.brain\wiki\entities\milestone-p204-drducbook-rust-native-core-kotlin-modularization.md) | active | 2026-12-08 | p204, rust, native-core, refactor, drducbook |
+| [Milestone P204: DrDucBook Rust Native Core & Kotlin Modularization](.brain\wiki\entities\milestone-p204-drducbook-rust-native-core-kotlin-modularization.md) | active | 2026-12-08 | p204, phase-01-done, drducbook, ci-verified, refactor, native-core, rust, v1.0.46 |
 | [Milestone P79 - Quick Translator Quality and Speed Optimization for First 10 Chapters](.brain\wiki\entities\milestone-p79-quick-translator-quality-and-speed-optimization-for-first-10-chapters.md) | active | 2026-10-14 | p79, quick-translator, optimization, xianxia |
 | [Milestone P80 QuickTranslator Optimization, Mojibake Fix, Compact UI & Source Health Consistency](.brain\wiki\entities\milestone-p80-quicktranslator-optimization-mojibake-fix-compact-ui-source-health-consistency.md) | active | 2026-10-14 | milestone, p80, auto |
 | [Milestone P81 Multilingual TTS and Explore UI](.brain\wiki\entities\milestone-p81-multilingual-tts-and-explore-ui.md) | active | 2026-10-16 | p81, tts, explore-ui, vbook, qt, auto |

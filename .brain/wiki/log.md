@@ -161,3 +161,4 @@ _Append-only operation history._
 - `2026-11-10T08:43:34` — CREATE [decision] P198-Studio-Mobile-Cloud-QuickNER-QuickREL → .brain\wiki\decisions\p198-studio-mobile-cloud-quickner-quickrel.md
 - `2026-12-08T16:48:44` — CREATE [decision] Unified 16KB-Aligned Coarse-Grained Rust Native Core (libdrduc_native.so) → .brain\wiki\decisions\unified-16kb-aligned-coarse-grained-rust-native-core-libdrduc-nativeso.md
 - `2026-12-08T16:48:45` — CREATE [entity] Milestone P204: DrDucBook Rust Native Core & Kotlin Modularization → .brain\wiki\entities\milestone-p204-drducbook-rust-native-core-kotlin-modularization.md
+- `2026-12-08T17:57:56` — UPDATE [entity] milestone-p204-drducbook-rust-native-core-kotlin-modularization
