@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -148,6 +149,9 @@ fun MainScreen(
     onNavigateToRss: () -> Unit,
     onNavigateToStoryWiki: () -> Unit,
     onNavigateToBookSourceHub: () -> Unit = {},
+    onNavigateToBatchTranslation: () -> Unit = {},
+    onNavigateToGame: () -> Unit = {},
+    onNavigateToAudiobookStudio: () -> Unit = {},
     onNavigateToSearch: (String?) -> Unit,
     onNavigateToRemoteImport: () -> Unit,
     onNavigateToLocalImport: () -> Unit,
@@ -342,7 +346,7 @@ fun MainScreen(
                                 selected = selected,
                                 onClick = { handleMainDestinationClick(index, destination) },
                                 icon = AppIcons.mainDestination(destination, selected),
-                                label = destinationLabel,
+                                label = if (showLabel) destinationLabel else "",
                             )
                             if (destination == MainDestination.Bookshelf && showGroupMenu) {
                                 BookshelfRailGroupMenu(
@@ -447,9 +451,8 @@ fun MainScreen(
                                 }
                             }
                         },
-                        label = if (labelVisibilityMode != "unlabeled") {
-                            val hasCustomIcon = destination.customIconPath.isNotEmpty()
-                            if (hasCustomIcon) null else {{ AppText(stringResource(destination.labelId)) }}
+                        label = if (showLabel) {
+                            { AppText(stringResource(destination.labelId)) }
                         } else null
                     )
                 }
@@ -489,7 +492,7 @@ fun MainScreen(
                                     noBlurColor = LegadoTheme.colorScheme.secondaryContainer,
                                     blurAlpha = GlassDefaults.ThickBlurAlpha
                                 ),
-                                m3ShowLabel = showLabel && !customIconPath.isNotEmpty(),
+                                m3ShowLabel = showLabel,
                                 m3AlwaysShowLabel = alwaysShowLabel,
                                 useCustomIcon = customIconPath.isNotEmpty()
                             )
@@ -638,12 +641,20 @@ fun MainScreen(
                                 onOpenRss = onNavigateToRss,
                                 onOpenStoryWiki = onNavigateToStoryWiki,
                                 onOpenBookSourceHub = onNavigateToBookSourceHub,
+                                onOpenBatchTranslation = onNavigateToBatchTranslation,
+                                onOpenGame = onNavigateToGame,
+                                onOpenAudiobookStudio = onNavigateToAudiobookStudio,
                             )
                             MainDestination.My -> MyScreen(
                                 onOpenSettings = onOpenSettings,
                                 onOpenAccount = onOpenAccount,
                                 onNavigateToChat = onNavigateToChat,
                                 onNavigateToAiRouter = onNavigateToAiRouter,
+                                onNavigateToDownloads = {
+                                    destinations.indexOf(MainDestination.Downloads)
+                                        .takeIf { it >= 0 }
+                                        ?.let { handleMainDestinationClick(it, MainDestination.Downloads) }
+                                },
                                 onNavigate = { event ->
                                     when (event) {
                                         PrefClickEvent.OpenBookCacheManage -> onNavigateToBookCacheManage()
@@ -659,7 +670,7 @@ fun MainScreen(
 
                 if (!useRail && mainUiState.showBottomView && useFloatingBottomBar) {
                     val floatingTabMinWidth = when {
-                        destinations.size > 5 && alwaysShowLabel -> 48.dp
+                        destinations.size > 5 && alwaysShowLabel -> 44.dp
                         destinations.size > 5 -> 40.dp
                         else -> 76.dp
                     }
@@ -683,7 +694,7 @@ fun MainScreen(
                                     onClick = {}
                                 )
                                 .padding(horizontal = 16.dp),
-                            widthFraction = 0.66f,
+                            widthFraction = if (showLabel) 0.84f else 0.66f,
                             selectedIndex = { pagerState.targetPage },
                             onSelected = { index ->
                                 destinations.getOrNull(index)?.let { destination ->
@@ -715,11 +726,21 @@ fun MainScreen(
                                             contentDescription = destinationLabel
                                         }
                                 ) {
+                                    val showFloatingLabel = showLabel && (selected || alwaysShowLabel)
                                     NavigationIcon(
                                         destination = destination,
                                         selected = selected,
                                         downloadBadgeCount = mainUiState.downloadActiveCount + mainUiState.downloadRecoverableCount,
+                                        iconSize = if (showFloatingLabel) 26.dp else 32.dp,
                                     )
+                                    if (showFloatingLabel) {
+                                        AppText(
+                                            text = destinationLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -875,6 +896,7 @@ private fun NavigationIcon(
     destination: MainDestination,
     selected: Boolean,
     downloadBadgeCount: Int = 0,
+    iconSize: androidx.compose.ui.unit.Dp = 40.dp,
     modifier: Modifier = Modifier
 ) {
     val customIconPath = destination.customIconPath
@@ -882,7 +904,7 @@ private fun NavigationIcon(
     val appearanceState by appearanceGateway.state.collectAsStateWithLifecycle()
     val spec = destination.iconSlot()?.let { appearanceState.activeProfile.iconSlots[it.key] }
     val iconModifier = modifier
-        .size(40.dp)
+        .size(iconSize)
         .then(
             if (spec?.backgroundColor != null) {
                 Modifier.background(Color(spec.backgroundColor), RoundedCornerShape(8.dp))
@@ -919,7 +941,12 @@ private fun NavigationIcon(
             }
         } else {
             val icon = AppIcons.mainDestination(destination, selected)
-            AppIcon(icon, contentDescription = null, modifier = modifier)
+            AppIcon(
+                icon,
+                contentDescription = null,
+                modifier = iconModifier,
+                tint = spec?.tintColor?.let(::Color) ?: LegadoTheme.colorScheme.primary,
+            )
         }
     }
 }

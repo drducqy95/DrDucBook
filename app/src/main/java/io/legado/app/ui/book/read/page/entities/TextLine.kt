@@ -161,7 +161,7 @@ data class TextLine(
     }
 
     fun draw(view: ContentTextView, canvas: Canvas) {
-        if (ReadConfig.optimizeRender) {
+        if (ReadConfig.optimizeRender && !isImage) {
             canvasRecorder.recordIfNeededThenDraw(
                 canvas,
                 view.width,

@@ -103,6 +103,7 @@ fun MyScreen(
     onOpenAccount: () -> Unit,
     onNavigateToChat: () -> Unit,
     onNavigateToAiRouter: () -> Unit,
+    onNavigateToDownloads: () -> Unit = {},
     onNavigate: (PrefClickEvent) -> Unit
 ) {
 
@@ -185,17 +186,16 @@ fun MyScreen(
                     )
                 )
         ) {
-            MyAccountCard(
-                state = accountState,
-                onSignIn = { authSheetMode = AccountAuthSheetMode.SIGN_IN },
-                onSignUp = { authSheetMode = AccountAuthSheetMode.SIGN_UP },
-                onOpenAccount = onOpenAccount,
-            )
-
-            if (uiState.webServiceAllowed) {
-                SplicedColumnGroup(
-                    title = ""
-                ) {
+            SplicedColumnGroup(
+                title = stringResource(R.string.my_account_sync_group),
+            ) {
+                MyAccountCard(
+                    state = accountState,
+                    onSignIn = { authSheetMode = AccountAuthSheetMode.SIGN_IN },
+                    onSignUp = { authSheetMode = AccountAuthSheetMode.SIGN_UP },
+                    onOpenAccount = onOpenAccount,
+                )
+                if (uiState.webServiceAllowed) {
                     WebServiceSettingBlock(
                         uiState = uiState,
                         onToggleWebService = {
@@ -208,7 +208,7 @@ fun MyScreen(
             }
 
             SplicedColumnGroup(
-                title = stringResource(R.string.rule_segment),
+                title = stringResource(R.string.my_sources_rules_group),
             ) {
                 ClickableSettingItem(
                     title = stringResource(R.string.book_source_manage),
@@ -255,7 +255,51 @@ fun MyScreen(
             }
 
             SplicedColumnGroup(
-                title = stringResource(R.string.other)
+                title = stringResource(R.string.my_reading_history_group)
+            ) {
+                ClickableSettingItem(
+                    title = stringResource(R.string.bookmark),
+                    imageVector = Icons.Default.Bookmark,
+                    onClick = {
+                        onNavigate(PrefClickEvent.StartActivity(AllBookmarkActivity::class.java))
+                    }
+                )
+                ClickableSettingItem(
+                    title = stringResource(R.string.read_record),
+                    imageVector = Icons.Default.History,
+                    onClick = {
+                        onNavigate(PrefClickEvent.OpenReadRecord)
+                    }
+                )
+            }
+
+            SplicedColumnGroup(
+                title = stringResource(R.string.my_downloads_data_group)
+            ) {
+                ClickableSettingItem(
+                    title = stringResource(R.string.my_download_center),
+                    description = stringResource(R.string.my_download_center_summary),
+                    imageVector = Icons.Default.Download,
+                    onClick = onNavigateToDownloads,
+                )
+                ClickableSettingItem(
+                    title = stringResource(R.string.chapter_cache_management),
+                    imageVector = Icons.Default.Download,
+                    onClick = {
+                        onNavigate(PrefClickEvent.OpenBookCacheManage)
+                    }
+                )
+                ClickableSettingItem(
+                    title = stringResource(R.string.file_manage),
+                    imageVector = Icons.Default.Folder,
+                    onClick = {
+                        onNavigate(PrefClickEvent.StartActivity(FileManageActivity::class.java))
+                    }
+                )
+            }
+
+            SplicedColumnGroup(
+                title = stringResource(R.string.my_settings_help_group)
             ) {
                 ClickableSettingItem(
                     title = stringResource(R.string.ai_router),
@@ -271,37 +315,7 @@ fun MyScreen(
                 ClickableSettingItem(
                     title = stringResource(R.string.setting),
                     imageVector = Icons.Default.Settings,
-                    onClick = {
-                        onOpenSettings()
-                    }
-                )
-                ClickableSettingItem(
-                    title = stringResource(R.string.bookmark),
-                    imageVector = Icons.Default.Bookmark,
-                    onClick = {
-                        onNavigate(PrefClickEvent.StartActivity(AllBookmarkActivity::class.java))
-                    }
-                )
-                ClickableSettingItem(
-                    title = stringResource(R.string.read_record),
-                    imageVector = Icons.Default.History,
-                    onClick = {
-                        onNavigate(PrefClickEvent.OpenReadRecord)
-                    }
-                )
-                ClickableSettingItem(
-                    title = stringResource(R.string.cache_management),
-                    imageVector = Icons.Default.Download,
-                    onClick = {
-                        onNavigate(PrefClickEvent.OpenBookCacheManage)
-                    }
-                )
-                ClickableSettingItem(
-                    title = stringResource(R.string.file_manage),
-                    imageVector = Icons.Default.Folder,
-                    onClick = {
-                        onNavigate(PrefClickEvent.StartActivity(FileManageActivity::class.java))
-                    }
+                    onClick = onOpenSettings
                 )
                 ClickableSettingItem(
                     title = stringResource(R.string.about),
@@ -310,6 +324,9 @@ fun MyScreen(
                         onNavigate(PrefClickEvent.OpenAbout)
                     }
                 )
+            }
+
+            SplicedColumnGroup(title = "") {
                 ClickableSettingItem(
                     title = stringResource(R.string.exit),
                     imageVector = Icons.AutoMirrored.Filled.ExitToApp,
@@ -383,12 +400,20 @@ private fun MyAccountCard(
             Column(modifier = Modifier.weight(1f)) {
                 AppText(
                     text = session?.email?.ifBlank { session.userId }
-                        ?: stringResource(R.string.account_anonymous_free),
+                        ?: if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+                            "Khách (Đặc quyền Premium)"
+                        } else {
+                            stringResource(R.string.account_anonymous_free)
+                        },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 AppText(
                     text = if (session == null) {
-                        stringResource(R.string.account_sign_in_or_create)
+                        if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+                            "Đã mở khóa toàn bộ tính năng nâng cao"
+                        } else {
+                            stringResource(R.string.account_sign_in_or_create)
+                        }
                     } else if (session.emailVerified) {
                         stringResource(R.string.account_email_verified)
                     } else {
@@ -405,11 +430,11 @@ private fun MyAccountCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (session == null) {
+                OutlinedButton(onClick = onOpenAccount, modifier = Modifier.weight(1f)) {
+                    AppText(stringResource(R.string.account_title))
+                }
                 Button(onClick = onSignIn, modifier = Modifier.weight(1f)) {
                     AppText(stringResource(R.string.account_sign_in))
-                }
-                OutlinedButton(onClick = onSignUp, modifier = Modifier.weight(1f)) {
-                    AppText(stringResource(R.string.account_sign_up))
                 }
             } else {
                 Button(onClick = onOpenAccount, modifier = Modifier.fillMaxWidth()) {

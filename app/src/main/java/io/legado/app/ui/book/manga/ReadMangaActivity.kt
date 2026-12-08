@@ -45,6 +45,8 @@ import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.repository.MangaTranslationExportRepository
 import io.legado.app.domain.gateway.QuickTranslationGateway
+import io.legado.app.domain.gateway.MangaOcrGateway
+import io.legado.app.domain.gateway.MangaTextTranslationGateway
 import io.legado.app.domain.gateway.MangaTranslationCacheGateway
 import io.legado.app.domain.manga.MangaExportPlan
 import io.legado.app.domain.manga.MangaOcrScript
@@ -92,6 +94,9 @@ import io.legado.app.ui.book.read.manga.MangaTranslationEditorEffect
 import io.legado.app.ui.book.read.manga.MangaTranslationEditorIntent
 import io.legado.app.ui.book.read.manga.MangaTranslationEditorSheet
 import io.legado.app.ui.book.read.manga.MangaTranslationEditorViewModel
+import io.legado.app.ui.book.read.manga.MangaTranslationOptionsSheet
+import io.legado.app.domain.manga.MangaBookTranslationConfig
+import kotlinx.coroutines.flow.MutableStateFlow
 import io.legado.app.ui.theme.AppTheme
 import io.legado.app.ui.book.read.observeEyeProtectionEvents
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
@@ -101,6 +106,12 @@ import io.legado.app.ui.config.otherConfig.OtherConfig
 import io.legado.app.ui.config.readConfig.ReadConfig
 import io.legado.app.ui.config.readMangaConfig.ReadMangaConfig
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.domain.usecase.TranslateDynamicUiTextUseCase
+import io.legado.app.domain.usecase.containsCjk
+import io.legado.app.help.media.subtitle.OfflineSubtitleModelManager
+import io.legado.app.ui.config.translation.TranslationConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.ui.widget.recycler.LoadMoreView
 import io.legado.app.utils.GSON
@@ -146,9 +157,16 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     private val translateMangaPageUseCase by inject<TranslateMangaPageUseCase>()
     private val quickTranslationGateway by inject<QuickTranslationGateway>()
     private val mangaTranslationCacheGateway by inject<MangaTranslationCacheGateway>()
+    private val mangaOcrGateway by inject<MangaOcrGateway>()
+    private val mangaTextTranslationGateway by inject<MangaTextTranslationGateway>()
     private val mangaTranslationExporter by inject<MangaTranslationExportRepository>()
     private val mangaTranslationEditorViewModel by viewModel<MangaTranslationEditorViewModel>()
+    private val offlineSubtitleModelManager by inject<OfflineSubtitleModelManager>()
+    private val translateDynamicUiTextUseCase by inject<TranslateDynamicUiTextUseCase>()
+    private val translatedChapterNameCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private var curInfoBarPage: Any? = null
     private var mangaEditorImageUrl: String? = null
+    private val showMangaTranslationOptionsSheet = MutableStateFlow(false)
     private var mangaEditorHost: ComposeView? = null
     private var pendingMangaExportPlan: MangaExportPlan? = null
     private val mangaTranslationController by lazy {
@@ -158,6 +176,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             quickTranslationGateway = quickTranslationGateway,
             cacheGateway = mangaTranslationCacheGateway,
             bookProvider = { ReadManga.book },
+            ocrGateway = mangaOcrGateway,
+            translationGateway = mangaTextTranslationGateway,
             onEditRequest = { imageUrl, result ->
                 mangaEditorImageUrl = imageUrl
                 mangaTranslationEditorViewModel.onIntent(
@@ -290,6 +310,11 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         window.sharedElementReturnTransition = transform
         upLayoutInDisplayCutoutMode()
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                offlineSubtitleModelManager.ensureOcrModel()
+            }
+        }
         attachMangaTranslationEditor()
         binding.rootView.transitionName = intent.getStringExtra("transitionName")
         ReadManga.register(this)
@@ -385,6 +410,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     private fun initRecyclerView() {
         mAdapter.onImageReady = mangaTranslationController::onImageReady
+        mAdapter.onImageRecycled = mangaTranslationController::onImageRecycled
         val mangaColorFilter =
             GSON.fromJsonObject<MangaColorFilterConfig>(ReadMangaConfig.mangaColorFilter).getOrNull()
                 ?: MangaColorFilterConfig()
@@ -522,6 +548,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     private fun upInfoBar(page: Any?) {
+        curInfoBarPage = page
         if (page !is MangaPage) {
             binding.webtoonFrame.updateAccessibilityState(getString(R.string.loading))
             return
@@ -530,7 +557,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         val chapterSize = page.chapterSize
         val chapterPos = page.index
         val imageCount = page.imageCount
-        val chapterName = page.mChapterName
+        val rawChapterName = page.mChapterName
+        val chapterName = getTranslatedChapterName(rawChapterName, chapterIndex)
         binding.webtoonFrame.updateAccessibilityState(
             listOfNotNull(
                 chapterName.takeIf(String::isNotBlank),
@@ -586,6 +614,31 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         binding.infobar.update(
             if (mLabelBuilder.isEmpty()) "" else mLabelBuilder.toString()
         )
+    }
+
+    private fun getTranslatedChapterName(rawName: String, chapterIndex: Int): String {
+        if (!TranslationConfig.dynamicUiTranslationEnabled || !rawName.containsCjk()) {
+            return rawName
+        }
+        val cached = translatedChapterNameCache[rawName]
+        if (cached != null) return cached
+
+        val book = ReadManga.book
+        lifecycleScope.launch(Dispatchers.IO) {
+            val translated = translateDynamicUiTextUseCase.executeChapterTitle(
+                scopeKey = "book:${book?.bookUrl}",
+                originalText = rawName,
+                book = book,
+                chapterIndex = chapterIndex,
+            ).getOrNull()
+            if (!translated.isNullOrBlank() && translated != rawName) {
+                translatedChapterNameCache[rawName] = translated
+                withContext(Dispatchers.Main) {
+                    curInfoBarPage?.let { upInfoBar(it) }
+                }
+            }
+        }
+        return rawName
     }
 
     override fun onResume() {
@@ -666,20 +719,31 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     private fun attachMangaTranslationEditor() {
         val parent = window.decorView as ViewGroup
+        val aiProfileGateway by inject<io.legado.app.domain.gateway.AiProfileGateway>()
         mangaEditorHost = ComposeView(this).apply {
             isVisible = false
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 AppTheme {
                     val state by mangaTranslationEditorViewModel.uiState.collectAsStateWithLifecycle()
-                    LaunchedEffect(state.visible) {
-                        this@apply.isVisible = state.visible
+                    val showOptions by showMangaTranslationOptionsSheet.collectAsStateWithLifecycle()
+                    val isAnyVisible = state.visible || showOptions
+                    LaunchedEffect(isAnyVisible) {
+                        this@apply.isVisible = isAnyVisible
                     }
                     LaunchedEffect(mangaTranslationEditorViewModel) {
                         mangaTranslationEditorViewModel.effects.collectLatest { effect ->
-                            if (effect is MangaTranslationEditorEffect.Saved) {
-                                mangaEditorImageUrl?.let { imageUrl ->
-                                    mangaTranslationController.updateTranslation(imageUrl, effect.result)
+                            when (effect) {
+                                is MangaTranslationEditorEffect.Saved -> {
+                                    mangaEditorImageUrl?.let { imageUrl ->
+                                        mangaTranslationController.updateTranslation(imageUrl, effect.result)
+                                    }
+                                }
+                                is MangaTranslationEditorEffect.Deleted -> {
+                                    mangaEditorImageUrl?.let { imageUrl ->
+                                        mangaTranslationController.deleteTranslation(imageUrl, effect.regionId)
+                                    }
+                                    toastOnUi(R.string.manga_translation_delete_success)
                                 }
                             }
                         }
@@ -687,6 +751,52 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                     MangaTranslationEditorSheet(
                         state = state,
                         onIntent = mangaTranslationEditorViewModel::onIntent,
+                    )
+
+                    val book = ReadManga.book
+                    val bookConfig = androidx.compose.runtime.remember(book, showOptions) {
+                        book?.bookUrl?.let { ReadMangaConfig.getBookTranslationConfig(it) } ?: MangaBookTranslationConfig()
+                    }
+                    val aiModels by androidx.compose.runtime.produceState<List<Pair<String, String>>>(emptyList()) {
+                        aiProfileGateway.observeModels().collectLatest { models ->
+                            value = models.filter { it.enabled }.map { Pair(it.id, it.displayName) }
+                        }
+                    }
+
+                    MangaTranslationOptionsSheet(
+                        visible = showOptions,
+                        initialConfig = bookConfig,
+                        availableAiModels = aiModels,
+                        onDismissRequest = { showMangaTranslationOptionsSheet.value = false },
+                        onStartManualCrop = {
+                            showMangaTranslationOptionsSheet.value = false
+                            mangaTranslationController.startManualCrop()
+                            toastOnUi("Kéo ngón tay khoanh vùng ô thoại cần dịch")
+                        },
+                        onSaveConfig = { newConfig ->
+                            book?.bookUrl?.let { url ->
+                                ReadMangaConfig.saveBookTranslationConfig(url, newConfig)
+                                ReadMangaConfig.mangaTranslationEnabled = newConfig.enabled
+                            }
+                            showMangaTranslationOptionsSheet.value = false
+                            mangaTranslationController.clearPages()
+                            mAdapter.notifyItemRangeChanged(0, mAdapter.itemCount)
+                            toastOnUi("Đã lưu cấu hình dịch cho truyện này!")
+                        },
+                        onClearCacheAndRetranslate = {
+                            showMangaTranslationOptionsSheet.value = false
+                            mangaTranslationController.clearPages()
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                val cacheDir = java.io.File(filesDir, "manga_translation_cache")
+                                if (cacheDir.exists()) {
+                                    cacheDir.listFiles()?.forEach { it.delete() }
+                                }
+                                withContext(Dispatchers.Main) {
+                                    mAdapter.notifyItemRangeChanged(0, mAdapter.itemCount)
+                                    toastOnUi("Đã xóa cache và kích hoạt dịch lại toàn bộ!")
+                                }
+                            }
+                        }
                     )
                 }
             }
@@ -896,13 +1006,12 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
             R.id.menu_manga_translation -> {
                 if (!FeatureFlags.mangaTranslation) return true
-                ReadMangaConfig.mangaTranslationEnabled = !ReadMangaConfig.mangaTranslationEnabled
-                item.isChecked = ReadMangaConfig.mangaTranslationEnabled
-                if (!item.isChecked) mangaTranslationController.cancelAll()
-                mAdapter.notifyItemRangeChanged(0, mAdapter.itemCount)
+                showMangaTranslationOptionsSheet.value = true
             }
 
-            R.id.menu_manga_translation_script -> selectMangaTranslationScript()
+            R.id.menu_manga_translation_script -> {
+                showMangaTranslationOptionsSheet.value = true
+            }
 
             R.id.menu_manga_translation_vertical -> {
                 ReadMangaConfig.mangaTranslationVerticalReading =

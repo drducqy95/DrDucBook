@@ -11,6 +11,9 @@ enum class WorkspaceModule {
     RSS,
     STORY_WIKI,
     BOOK_SOURCE_HUB,
+    BATCH_TRANSLATION,
+    GAME,
+    AUDIOBOOK_STUDIO,
 }
 
 @Stable

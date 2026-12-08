@@ -1,6 +1,7 @@
 package io.legado.app.help.vbook
 
 import android.net.Uri
+import io.legado.app.constant.AppLog
 import io.legado.app.constant.BookSourceType
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
@@ -14,7 +15,9 @@ import io.legado.app.domain.model.ResolvedMedia
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.addType
 import io.legado.app.help.book.removeAllBookType
+import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.help.media.CencMp4Decryptor
 import io.legado.app.help.source.getBookType
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
@@ -147,11 +150,17 @@ object VbookPluginAdapter {
         } else {
             listOf(book.tocUrl.ifBlank { book.bookUrl })
         }
+        runCatching {
+            AppLog.put("VBOOK_CHAPTERS bookUrl=${book.bookUrl} tocUrl=${book.tocUrl} pages=$pages")
+        }
         val tocScript = executor.resolveScript("toc", "toc.js")
         val result = arrayListOf<BookChapter>()
         pages.forEach { pageUrl ->
             coroutineContext.ensureActive()
             val data = executeArray(source, executor, tocScript, arrayOf(pageUrl))
+            runCatching {
+                AppLog.put("VBOOK_CHAPTERS tocScript=$tocScript pageUrl=$pageUrl dataLength=${data.length()} rawData=$data")
+            }
             for (index in 0 until data.length()) {
                 chapterFromItem(
                     item = data.opt(index),
@@ -163,8 +172,14 @@ object VbookPluginAdapter {
                 )?.let(result::add)
             }
         }
+        runCatching {
+            AppLog.put("VBOOK_CHAPTERS finalResultCount=${result.size} for ${book.name}")
+        }
         book.totalChapterNum = result.size
         book.latestChapterTitle = result.lastOrNull()?.title
+        if (book.durChapterTitle.isNullOrBlank() && result.isNotEmpty()) {
+            book.durChapterTitle = result.getOrNull(book.durChapterIndex)?.title ?: result.first().title
+        }
         book.lastCheckTime = System.currentTimeMillis()
         return result
     }
@@ -603,33 +618,51 @@ object VbookPluginAdapter {
                 MediaContentKind.AUDIO
             else -> MediaContentKind.UNKNOWN
         }
+        val defaultHeaders = mutableMapOf<String, String>()
+        val defaultUa = AppConfig.userAgent
+        defaultHeaders["User-Agent"] = defaultUa
+        source.getHeaderMap().forEach { (k, v) ->
+            if (v.isNotBlank()) defaultHeaders[k] = v
+        }
+        val referer = chapter.getAbsoluteURL().takeIf { it.startsWith("http", ignoreCase = true) }
+            ?: source.bookSourceUrl.takeIf { it.startsWith("http", ignoreCase = true) }
+        if (!referer.isNullOrBlank()) {
+            defaultHeaders["Referer"] = referer
+        }
+
         val trackScript = executor.resolveScript("track", "track.js")
         val variants = arrayListOf<io.legado.app.domain.model.ResolvedMediaVariant>()
         val subtitles = arrayListOf<io.legado.app.domain.model.ResolvedSubtitleTrack>()
         val audioTracks = arrayListOf<io.legado.app.domain.model.ResolvedAudioTrack>()
+        var lastTrackError: Throwable? = null
         candidates.forEachIndexed { index, candidate ->
             coroutineContext.ensureActive()
+            val candidateWithHeaders = candidate.copy(
+                headers = defaultHeaders + candidate.headers
+            )
             val trackData = if (executor.hasScript(trackScript)) {
                 try {
                     executeEnvelope(
                         source = source,
                         executor = executor,
                         scriptName = trackScript,
-                        args = arrayOf(candidate.data),
+                        args = arrayOf(candidateWithHeaders.data),
                     ).also { envelope ->
                         recordRuntimeCapabilities(source, "track", envelope.toString())
                     }.opt("data")
                 } catch (error: CancellationException) {
                     throw error
-                } catch (_: Throwable) {
+                } catch (e: Throwable) {
+                    lastTrackError = e
+                    AppLog.put("VBook track script execution error for candidate: ${candidate.title}", e)
                     null
                 }
             } else {
-                candidate.data
+                candidateWithHeaders.data
             }
             val parsed = VbookMediaParser.parseTrack(
                 json = trackData.toJsonText(),
-                candidate = candidate,
+                candidate = candidateWithHeaders,
                 defaultKind = defaultKind,
                 idPrefix = "${chapter.url}\u0000$index",
             )
@@ -637,15 +670,52 @@ object VbookPluginAdapter {
             subtitles += parsed.subtitles
             audioTracks += parsed.audioTracks
         }
-        val distinctVariants = variants.distinctBy { "${it.uri}\u0000${it.title}" }
+        val enrichedVariants = variants.map { variant ->
+            val hasExplicitReferer = variant.headers.keys.any { it.equals("referer", ignoreCase = true) }
+            val baseHeaders = if (variant.headers.isNotEmpty() && !hasExplicitReferer) {
+                defaultHeaders.filterKeys { !it.equals("referer", ignoreCase = true) }
+            } else {
+                defaultHeaders
+            }
+            val mergedHeaders = (baseHeaders + variant.headers).toMutableMap()
+            val ua = mergedHeaders["User-Agent"]
+            if (ua.isNullOrBlank() || ua == "Mozilla/5.0") {
+                mergedHeaders["User-Agent"] = AppConfig.userAgent
+            }
+            val refererHeader = mergedHeaders.entries
+                .firstOrNull { it.key.equals("Referer", ignoreCase = true) }
+                ?.value
+                .orEmpty()
+            variant.copy(
+                headers = mergedHeaders,
+                referer = refererHeader
+            )
+        }
+        val distinctVariants = enrichedVariants.distinctBy { "${it.uri}\u0000${it.title}" }
         if (distinctVariants.isEmpty()) {
+            if (lastTrackError != null) {
+                throw VbookPluginException(
+                    "Lỗi phân giải luồng phát: ${lastTrackError.localizedMessage ?: lastTrackError.message}",
+                    lastTrackError
+                )
+            }
             throw VbookPluginException("Plugin VBook không phân giải được URL media")
+        }
+        val processedVariants = distinctVariants.map { variant ->
+            if (CencMp4Decryptor.isCandidate(variant)) {
+                CencMp4Decryptor.resolveDecryptedLocalMedia(appCtx, variant)
+            } else {
+                variant
+            }
+        }
+        runCatching {
+            AppLog.put("VBOOK_MEDIA resolved variants: ${processedVariants.map { "${it.title}: ${it.uri} (headers: ${it.headers})" }}")
         }
         return ResolvedMedia(
             sourceId = source.bookSourceUrl,
             contentId = chapter.url,
             title = chapter.title.ifBlank { book.name },
-            variants = distinctVariants,
+            variants = processedVariants,
             subtitles = subtitles.distinctBy { it.uri },
             audioTracks = audioTracks.distinctBy { it.uri },
             resolvedAt = System.currentTimeMillis(),

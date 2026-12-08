@@ -915,4 +915,32 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         set(value) {
             appCtx.putPrefLong(PreferKey.modelDiscoveryIntervalHours, value)
         }
+
+    var temporaryAuthBypass: Boolean
+        get() = appCtx.getPrefBoolean("temporary_auth_bypass", true)
+        set(value) {
+            appCtx.putPrefBoolean("temporary_auth_bypass", value)
+        }
+
+    var hfDatasetRepo: String
+        get() = appCtx.getPrefString(PreferKey.hfDatasetRepo, "Drduc/Legadofork")?.ifBlank { "Drduc/Legadofork" } ?: "Drduc/Legadofork"
+        set(value) {
+            appCtx.putPrefString(PreferKey.hfDatasetRepo, value.trim())
+        }
+
+    var hfDatasetToken: String
+        get() {
+            val userToken = appCtx.getPrefString(PreferKey.hfDatasetToken, "")?.trim() ?: ""
+            if (userToken.isNotBlank()) return userToken
+            return com.drducbook.app.BuildConfig.HF_DATASET_TOKEN.trim()
+        }
+        set(value) {
+            appCtx.putPrefString(PreferKey.hfDatasetToken, value.trim())
+        }
+
+    var hfAutoDownloadWifi: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.hfAutoDownloadWifi, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.hfAutoDownloadWifi, value)
+        }
 }

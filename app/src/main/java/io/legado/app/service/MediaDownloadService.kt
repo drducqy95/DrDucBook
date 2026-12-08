@@ -168,6 +168,47 @@ class MediaDownloadService : BaseService() {
         val temporary = item.tempPath.takeIf(String::isNotBlank)?.let(::File)
             ?: File(target.parentFile, "${target.name}.downloading")
         temporary.parentFile?.mkdirs()
+
+        if (item.sourceUri.startsWith("file:", ignoreCase = true)) {
+            val srcFile = runCatching {
+                val uri = java.net.URI(item.sourceUri)
+                File(uri)
+            }.getOrNull()?.takeIf { it.isFile && it.length() > 0L }
+                ?: runCatching {
+                    val rawPath = item.sourceUri.removePrefix("file://").removePrefix("file:")
+                    File(rawPath)
+                }.getOrNull()?.takeIf { it.isFile && it.length() > 0L }
+
+            if (srcFile != null) {
+                val totalBytes = srcFile.length()
+                ensureFreeSpace(temporary, totalBytes)
+                srcFile.copyTo(temporary, overwrite = true)
+                gateway.updateProgress(item.id, totalBytes, totalBytes, 0, temporary.absolutePath)
+                finalizeDownload(item.copy(responseContentLength = totalBytes), temporary, target)
+                return
+            } else if (allowRefresh) {
+                val refreshed = refreshSource(item)
+                return downloadDirect(refreshed, allowRefresh = false)
+            } else {
+                throw IOException("Tệp nguồn cục bộ không tồn tại: ${item.sourceUri}")
+            }
+        }
+
+        if (item.sourceUri.startsWith("content:", ignoreCase = true)) {
+            val contentUri = android.net.Uri.parse(item.sourceUri)
+            val inputStream = contentResolver.openInputStream(contentUri)
+                ?: throw IOException("Không thể mở content URI: ${item.sourceUri}")
+            inputStream.use { input ->
+                java.io.FileOutputStream(temporary).buffered().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            val totalBytes = temporary.length()
+            gateway.updateProgress(item.id, totalBytes, totalBytes, 0, temporary.absolutePath)
+            finalizeDownload(item.copy(responseContentLength = totalBytes), temporary, target)
+            return
+        }
+
         var existing = temporary.takeIf(File::isFile)?.length() ?: 0L
         val request = Request.Builder().url(item.sourceUri).apply {
             item.headers.forEach { (name, value) -> header(name, value) }
@@ -578,6 +619,8 @@ class MediaDownloadService : BaseService() {
         item.mimeType.contains("aac", ignoreCase = true) -> "aac"
         item.mimeType.contains("ogg", ignoreCase = true) -> "ogg"
         item.mimeType.contains("webm", ignoreCase = true) -> "webm"
+        item.sourceUri.contains(".mp4", ignoreCase = true) -> "mp4"
+        item.sourceUri.contains(".mp3", ignoreCase = true) -> "mp3"
         else -> item.sourceUri.substringBefore('?').substringAfterLast('.', "bin").take(5)
     }
 
@@ -647,8 +690,8 @@ class MediaDownloadService : BaseService() {
             .setProgress(100, progress, totalItems == 0)
             .setContentIntent(
                 activityPendingIntent(
-                    MainIntent.createMediaDownloadsIntent(this),
-                    "media-downloads"
+                    MainIntent.createDownloadCenterIntent(this),
+                    "downloadCenter"
                 )
             )
             .addAction(

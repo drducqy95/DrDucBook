@@ -168,8 +168,10 @@ class ExportBookService : BaseService(), KoinComponent {
                     epubSize = intent.getIntExtra("epubSize", 1),
                     scope = intent.getStringExtra("exportScope")
                         ?: intent.getStringExtra("epubScope"),
-                    translationProvider = TranslationConfig.llmProvider,
-                    targetLanguage = TranslationConfig.llmTargetLanguage,
+                    translationProvider = intent.getStringExtra("translationProvider")
+                        ?.takeIf { it.isNotBlank() } ?: TranslationConfig.llmProvider,
+                    targetLanguage = intent.getStringExtra("targetLanguage")
+                        ?.takeIf { it.isNotBlank() } ?: TranslationConfig.llmTargetLanguage,
                     contentSource = EbookExportContentSource.from(
                         intent.getStringExtra("exportContentSource")
                     ),
@@ -591,17 +593,23 @@ class ExportBookService : BaseService(), KoinComponent {
         }
     }
 
-    private suspend fun hasAnyPreferredTranslatedChapter(
+    private suspend fun hasAnyTranslatedChapter(
         book: Book,
         targetLanguage: String,
+        provider: String = "",
     ): Boolean {
         val chapters = appDb.bookChapterDao.getChapterList(book.bookUrl)
         return chapters.any { chapter ->
-            TranslationManager.getPreferredCachedTranslation(
-                book = book,
-                chapter = chapter,
-                targetLanguage = targetLanguage,
-            ) != null
+            if (provider.isNotBlank()) {
+                TranslationManager.getCachedTranslation(book, chapter, provider, targetLanguage) != null ||
+                    TranslationManager.getPreferredCachedTranslation(book, chapter, targetLanguage)?.provider == provider
+            } else {
+                TranslationManager.getPreferredCachedTranslation(
+                    book = book,
+                    chapter = chapter,
+                    targetLanguage = targetLanguage,
+                ) != null
+            }
         }
     }
 
@@ -610,11 +618,11 @@ class ExportBookService : BaseService(), KoinComponent {
         strict: Boolean,
         book: Book,
         targetLanguage: String,
-        @Suppress("UNUSED_PARAMETER") provider: String,
+        provider: String,
         exportAction: suspend () -> Unit,
     ) {
         if (!requested) return
-        val hasTranslation = hasAnyPreferredTranslatedChapter(book, targetLanguage)
+        val hasTranslation = hasAnyTranslatedChapter(book, targetLanguage, provider)
         if (!hasTranslation) {
             if (strict) {
                 throw NoStackTraceException(getString(R.string.no_translation_cache))
@@ -628,14 +636,27 @@ class ExportBookService : BaseService(), KoinComponent {
         book: Book,
         chapter: BookChapter,
         targetLanguage: String,
-        @Suppress("UNUSED_PARAMETER") provider: String,
+        provider: String,
         strict: Boolean,
     ): String? {
-        val translated = TranslationManager.getPreferredCachedTranslation(
-            book,
-            chapter,
-            targetLanguage,
-        )?.content
+        val translated = if (provider.isNotBlank()) {
+            TranslationManager.getCachedTranslation(
+                book = book,
+                chapter = chapter,
+                provider = provider,
+                targetLanguage = targetLanguage,
+            ) ?: TranslationManager.getPreferredCachedTranslation(
+                book = book,
+                chapter = chapter,
+                targetLanguage = targetLanguage,
+            )?.takeIf { it.provider == provider }?.content
+        } else {
+            TranslationManager.getPreferredCachedTranslation(
+                book,
+                chapter,
+                targetLanguage,
+            )?.content
+        }
         if (translated != null || !strict) {
             return translated ?: BookHelp.getContent(book, chapter)
         }

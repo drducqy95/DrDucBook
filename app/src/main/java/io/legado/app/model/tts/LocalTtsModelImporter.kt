@@ -26,6 +26,55 @@ import java.util.zip.ZipInputStream
 
 object LocalTtsModelImporter {
 
+    suspend fun importDirectory(
+        context: Context,
+        sourceDirectory: File,
+        onProgress: (LocalTtsImportProgress) -> Unit = {},
+    ): LocalTtsModel = withContext(Dispatchers.IO) {
+        if (!sourceDirectory.isDirectory) throw IOException("Không tìm thấy thư mục model TTS đã tải")
+        val registry = LocalTtsModelRegistry(context)
+        registry.list().firstOrNull { it.directoryPath == sourceDirectory.absolutePath }?.let {
+            return@withContext it
+        }
+        val root = registry.modelRoot()
+        val stagingIsInModelRoot = runCatching {
+            sourceDirectory.canonicalFile.parentFile == root.canonicalFile
+        }.getOrDefault(false)
+        if (!stagingIsInModelRoot) {
+            throw IOException("Thư mục model tải về nằm ngoài vùng cài đặt TTS")
+        }
+        onProgress(LocalTtsImportProgress(LocalTtsImportStage.VALIDATING))
+        val packageFiles = sourceDirectory.listFiles().orEmpty()
+            .filter(File::isFile)
+            .map { it.name }
+            .toSet()
+        val model = if (packageFiles.looksLikePiperVoicePack()) {
+            val descriptor = preparePiperModel(sourceDirectory, packageFiles)
+            PiperRuntimeAssets(context).ensureInstalled()
+            val checksum = registry.calculateChecksum(
+                sourceDirectory,
+                LocalTtsModelRegistry.ENGINE_PIPER_VITS,
+            )
+            descriptor.toModel(sourceDirectory, checksum.take(24), checksum)
+        } else {
+            val checksum = registry.calculateChecksum(
+                sourceDirectory,
+                LocalTtsModelRegistry.ENGINE_VIENEU_AUDIO_CPP,
+            )
+            prepareVieNeuModel(sourceDirectory, checksum)
+        }
+        registry.get(model.id)?.let { return@withContext it }
+        currentCoroutineContext().ensureActive()
+        onProgress(LocalTtsImportProgress(LocalTtsImportStage.PROBING))
+        probeRuntime(context, model)
+        currentCoroutineContext().ensureActive()
+        onProgress(LocalTtsImportProgress(LocalTtsImportStage.INSTALLING))
+        registry.write(model, sourceDirectory)
+        installAtomically(root, sourceDirectory, model.id)
+        sourceDirectory.deleteRecursively()
+        registry.get(model.id) ?: throw IOException("Không thể kiểm tra model TTS sau khi cài")
+    }
+
     suspend fun import(
         context: Context,
         uri: Uri,
@@ -57,7 +106,13 @@ object LocalTtsModelImporter {
             android.util.Log.i("LocalTtsImporter", "Extracted files count: ${packageFiles.size}")
             currentCoroutineContext().ensureActive()
             onProgress(LocalTtsImportProgress(LocalTtsImportStage.VALIDATING))
-            val model = if (packageFiles.looksLikeVoiceAddon()) {
+            val model = if (isVieNeuPackage(packageFiles)) {
+                val checksum = registry.calculateChecksum(
+                    staging,
+                    LocalTtsModelRegistry.ENGINE_VIENEU_AUDIO_CPP,
+                )
+                prepareVieNeuModel(staging, checksum)
+            } else if (packageFiles.looksLikeVoiceAddon()) {
                 val updated = importVoiceAddon(context, staging)
                 onProgress(LocalTtsImportProgress(LocalTtsImportStage.INSTALLING))
                 return@withContext updated
@@ -126,17 +181,28 @@ object LocalTtsModelImporter {
                     }
                     val fileName = normalized.substringAfterLast('/')
                     if (!entry.isDirectory) {
-                        if (!fileName.isRecognizedTtsFile()) {
+                        if (normalized !in LocalTtsModelRegistry.VIENEU_REQUIRED_FILES &&
+                            !fileName.isRecognizedTtsFile()
+                        ) {
                             throw IOException("Gói model chứa tệp ngoài whitelist: $fileName")
                         }
-                        if (!extracted.add(fileName)) {
+                        val extractedPath = if (normalized in LocalTtsModelRegistry.VIENEU_REQUIRED_FILES) {
+                            normalized
+                        } else {
+                            fileName
+                        }
+                        if (!extracted.add(extractedPath)) {
                             throw IOException("Gói model chứa tệp trùng: $fileName")
                         }
-                        val destination = if (normalized.startsWith("voices/")) {
-                            File(File(staging, "voices").apply { mkdirs() }, fileName)
+                        val destinationPath = if (normalized in LocalTtsModelRegistry.VIENEU_REQUIRED_FILES) {
+                            normalized
+                        } else if (normalized.startsWith("voices/")) {
+                            "voices/$fileName"
                         } else {
-                            File(staging, fileName)
+                            fileName
                         }
+                        val destination = File(staging, destinationPath)
+                        destination.parentFile?.mkdirs()
                         destination.outputStream().buffered().use { output ->
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                             var entryBytes = 0L
@@ -195,6 +261,11 @@ object LocalTtsModelImporter {
                     result
                 }
             }
+            LocalTtsModelRegistry.ENGINE_VIENEU_AUDIO_CPP -> {
+                VieNeuAudioCppTtsEngine(context, model).use { engine ->
+                    engine.synthesize(PROBE_TEXT, model.defaultVoiceId)
+                }
+            }
             else -> throw IOException("Runtime chưa hỗ trợ engine ${model.engine}")
             }
         } catch (error: OutOfMemoryError) {
@@ -224,6 +295,58 @@ object LocalTtsModelImporter {
 
     private fun Set<String>.looksLikeVoiceAddon(): Boolean =
         none { it.endsWith(".onnx", ignoreCase = true) } && any { it.endsWith(".bin", ignoreCase = true) }
+
+    internal fun isVieNeuPackage(files: Set<String>): Boolean =
+        files.containsAll(LocalTtsModelRegistry.VIENEU_REQUIRED_FILES)
+
+    internal fun prepareVieNeuModel(directory: File, checksum: String): LocalTtsModel {
+        LocalTtsModelRegistry.VIENEU_REQUIRED_FILES.forEach { fileName ->
+            val file = File(directory, fileName)
+            if (!file.isFile || file.length() <= 0L) throw IOException("Gói VieNeu-TTS thiếu $fileName")
+        }
+        val sizeBytes = directory.walkTopDown().filter(File::isFile).sumOf(File::length)
+        if (sizeBytes > MAX_SOURCE_PACKAGE_BYTES) throw IOException("TTS model package exceeds safe size limit")
+        val config = runCatching { JSONObject(File(directory, "config.json").readText()) }
+            .getOrElse { throw IOException("config.json của VieNeu-TTS không hợp lệ", it) }
+        val sampleRate = config.optInt("audio_sample_rate", 48_000)
+        if (sampleRate != 48_000 || config.optInt("speaker_embedding_dim", 192) != 192) {
+            throw IOException("Cấu hình VieNeu-TTS không đúng định dạng v3 Turbo")
+        }
+        val voicesDir = File(directory, "voices")
+        val voices = mutableListOf<LocalTtsVoice>()
+        if (voicesDir.isDirectory) {
+            voicesDir.listFiles()?.filter { it.isDirectory }?.forEach { subDir ->
+                val voiceId = subDir.name.toIntOrNull()
+                if (voiceId != null) {
+                    val hasRef = File(subDir, "ref_codes.txt").isFile
+                    val hasEmb = File(subDir, "speaker.emb.txt").isFile
+                    if (hasRef && hasEmb) {
+                        val voiceName = VIENEU_KNOWN_VOICES[voiceId] ?: "Giọng #$voiceId"
+                        voices.add(LocalTtsVoice(voiceId, voiceName))
+                    }
+                }
+            }
+        }
+        if (voices.isEmpty()) {
+            voices.add(LocalTtsVoice(0, "Minh Quân Pro"))
+        }
+        voices.sortBy { it.id }
+
+        return LocalTtsModel(
+            id = checksum.take(24),
+            name = "VieNeu-TTS v3 Turbo Q8 GGUF",
+            engine = LocalTtsModelRegistry.ENGINE_VIENEU_AUDIO_CPP,
+            language = "vi",
+            sampleRate = sampleRate,
+            voices = voices,
+            defaultVoiceId = voices.first().id,
+            attribution = "VieNeu-TTS by pnnbao-ump; GGUF port by phuocnguyen90",
+            license = "CC BY-NC 4.0",
+            directoryPath = directory.absolutePath,
+            checksum = checksum,
+            sizeBytes = sizeBytes,
+        )
+    }
 
     internal fun prepareZeroTtsModel(directory: File, checksum: String): LocalTtsModel {
         val configFile = File(directory, "config.json")
@@ -340,7 +463,7 @@ object LocalTtsModelImporter {
         } catch (error: Throwable) {
             throw IOException("Cấu hình Piper .onnx.json không hợp lệ", error)
         }
-        if (!config.stringValue("phoneme_type").equals("espeak", ignoreCase = true)) {
+        if (config.stringValue("phoneme_type")?.let { !it.equals("espeak", ignoreCase = true) } == true) {
             throw IOException("Piper hiện chỉ hỗ trợ phoneme_type espeak")
         }
         val sampleRate = config.objectValue("audio")?.intValue("sample_rate") ?: 0
@@ -520,7 +643,14 @@ object LocalTtsModelImporter {
         val backup = File(root, "${id}_backup")
         installing.deleteRecursively()
         backup.deleteRecursively()
-        staging.copyRecursively(installing, overwrite = true)
+        val isSiblingOfRoot = runCatching {
+            staging.canonicalFile.parentFile == root.canonicalFile
+        }.getOrDefault(false)
+        if (isSiblingOfRoot) {
+            if (!staging.renameTo(installing)) staging.copyRecursively(installing, overwrite = true)
+        } else {
+            staging.copyRecursively(installing, overwrite = true)
+        }
         var previousMoved = false
         try {
             if (target.exists()) {
@@ -560,5 +690,33 @@ object LocalTtsModelImporter {
     internal const val MAX_ENTRY_BYTES = 2L * 1024L * 1024L * 1024L
     internal const val MAX_TOTAL_BYTES = 4L * 1024L * 1024L * 1024L
     private const val MAX_SOURCE_PACKAGE_BYTES = 4L * 1024L * 1024L * 1024L
-    private const val PROBE_TEXT = "Xin chao."
+    private const val PROBE_TEXT = "Xin chào bạn đọc."
+
+    val VIENEU_KNOWN_VOICES = mapOf(
+        0 to "Minh Quân Pro",
+        1 to "Adam bựa",
+        2 to "Trúc Ly",
+        3 to "Anh Khôi",
+        4 to "Mai Anh",
+        5 to "Thùy Dung",
+        6 to "Thiền Tâm Đức",
+        7 to "Ngọc Huyền",
+        8 to "Quang Sơn",
+        9 to "Ngọc Trân",
+        10 to "Minh Đức",
+        11 to "Phạm Tuyên",
+        12 to "Thái Sơn",
+        13 to "Xuân Vĩnh",
+        14 to "Thanh Bình",
+        15 to "Ngọc Linh",
+        16 to "Đoan Trang",
+        17 to "Thục Đoan",
+        18 to "Minh Triết",
+        19 to "Mỹ Duyên",
+        20 to "Quỳnh Anh",
+        21 to "Đức Trí",
+        22 to "Kim Thanh",
+        23 to "Adam",
+        24 to "Mạnh Dũng",
+    )
 }

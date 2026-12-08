@@ -160,6 +160,15 @@ class ExploreShowViewModel(
             is ExploreShowIntent.AddToShelf -> viewModelScope.launch {
                 addToBookshelfUseCase.execute(intent.book)
             }
+
+            is ExploreShowIntent.OpenInBrowser -> {
+                val target = exploreUrl?.takeIf(String::isNotBlank) ?: sourceUrl?.takeIf(String::isNotBlank)
+                if (!target.isNullOrBlank()) {
+                    emitEffect(ExploreShowEffect.OpenBrowser(target))
+                } else {
+                    emitEffect(ExploreShowEffect.ShowMessage("Không có địa chỉ liên kết"))
+                }
+            }
         }
     }
 

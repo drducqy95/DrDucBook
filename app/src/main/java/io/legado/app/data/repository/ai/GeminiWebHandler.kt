@@ -186,6 +186,9 @@ class GeminiWebHandler : AiProtocolHandler {
         onMetadataCaptured: ((String?, String?) -> Unit)?,
     ) {
         val session = GeminiWebSessionManager.getSession(request.model.provider.apiKey)
+        if (session.snlm0e.isBlank() && session.cookieHeader.isNotBlank()) {
+            throw Exception("Gemini Web: Không trích xuất được token xác thực SNlM0e từ Cookie. Phiên có thể đã hết hạn hoặc thiếu cookie __Secure-1PSIDTS. Vui lòng đăng nhập lại Google qua WebView hoặc nạp file JSON Cookies mới từ máy tính.")
+        }
         val prompt = buildFullPrompt(request)
         val reqId = (100000..999999).random()
 
@@ -253,7 +256,12 @@ class GeminiWebHandler : AiProtocolHandler {
             if (response.code == 401 || response.code == 403) {
                 GeminiWebSessionManager.invalidateSession(request.model.provider.apiKey)
             }
-            throw Exception("Gemini Web HTTP ${response.code}: ${response.message}")
+            val errDetail = when (response.code) {
+                400 -> "Yêu cầu bị từ chối (HTTP 400). Cookie không hợp lệ, phiên hết hạn hoặc thiếu SNlM0e. Vui lòng nạp lại Cookie JSON từ máy tính hoặc để trống ô Cookie để dùng chế độ Miễn phí."
+                401, 403 -> "Phiên làm việc hết hạn hoặc bị từ chối truy cập (HTTP ${response.code}). Vui lòng nạp lại Cookie mới."
+                else -> response.message
+            }
+            throw Exception("Gemini Web HTTP ${response.code}: $errDetail")
         }
 
         val bodySource = response.body.source()

@@ -42,6 +42,13 @@ class TranslateDynamicUiTextUseCase(
     private val memoryCache = ConcurrentHashMap<String, String>()
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<Result<String>>>()
 
+    fun peekCachedTranslation(originalText: String): String? {
+        if (originalText.isBlank() || !originalText.containsCjk()) return null
+        return memoryCache.entries.firstOrNull { (k, v) ->
+            k.endsWith(":$originalText") && v.isNotBlank() && v != originalText
+        }?.value
+    }
+
     suspend fun execute(
         scopeKey: String,
         originalText: String,
@@ -130,7 +137,7 @@ class TranslateDynamicUiTextUseCase(
         forceRetranslate: Boolean = false,
     ): Result<List<String>> {
         if (originalLines.isEmpty()) return Result.success(emptyList())
-        val normalized = originalLines.map { it.replace('\r', ' ').replace('\n', ' ') }
+        val normalized = originalLines.map(::normalizeDynamicUiTextLine)
         return withContext(Dispatchers.IO) {
             val provider = TranslationConstants.PROVIDER_QUICK_TRANSLATOR
             val targetLanguage = TranslationConstants.TARGET_VIETNAMESE
@@ -415,6 +422,7 @@ class TranslateDynamicUiTextUseCase(
             val aiProviders = listOf(
                 TranslationConstants.PROVIDER_APP_AI,
                 TranslationConstants.PROVIDER_LOCAL_AI,
+                TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
             )
             for (aiProv in aiProviders) {
                 val cachedTranslation = translationCacheGateway.readTranslation(
@@ -424,7 +432,7 @@ class TranslateDynamicUiTextUseCase(
                     provider = aiProv,
                 )
                 if (!cachedTranslation.isNullOrBlank()) {
-                    val extractedTitle = extractTranslatedChapterTitle(cachedTranslation, chapterIndex)
+                    val extractedTitle = extractTranslatedChapterTitle(cachedTranslation, chapterIndex, originalText)
                     if (!extractedTitle.isNullOrBlank()) {
                         saveAiChapterTitle(
                             scopeKey = titleScopeKey,
@@ -451,6 +459,12 @@ class TranslateDynamicUiTextUseCase(
                 originalText = originalText,
                 targetLanguage = targetLanguage,
                 provider = TranslationConstants.PROVIDER_LOCAL_AI,
+            )?.let { return@withContext Result.success(it.restructureChapterNumbers().toTitleCase()) }
+            translationCacheGateway.readDynamicUiTranslation(
+                scopeKey = titleScopeKey,
+                originalText = originalText,
+                targetLanguage = targetLanguage,
+                provider = TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
             )?.let { return@withContext Result.success(it.restructureChapterNumbers().toTitleCase()) }
         }
 
@@ -571,6 +585,7 @@ class TranslateDynamicUiTextUseCase(
                     val aiProviders = listOf(
                         TranslationConstants.PROVIDER_APP_AI,
                         TranslationConstants.PROVIDER_LOCAL_AI,
+                        TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
                     )
                     for (aiProv in aiProviders) {
                         val cachedTranslation = translationCacheGateway.readTranslation(
@@ -580,7 +595,7 @@ class TranslateDynamicUiTextUseCase(
                             provider = aiProv,
                         )
                         if (!cachedTranslation.isNullOrBlank()) {
-                            val extracted = extractTranslatedChapterTitle(cachedTranslation, chIdx)
+                            val extracted = extractTranslatedChapterTitle(cachedTranslation, chIdx, line)
                             if (!extracted.isNullOrBlank()) {
                                 saveAiChapterTitle(
                                     scopeKey = titleKey,
@@ -607,6 +622,11 @@ class TranslateDynamicUiTextUseCase(
                         originalText = line,
                         targetLanguage = targetLanguage,
                         provider = TranslationConstants.PROVIDER_LOCAL_AI,
+                    ) ?: translationCacheGateway.readDynamicUiTranslation(
+                        scopeKey = titleKey,
+                        originalText = line,
+                        targetLanguage = targetLanguage,
+                        provider = TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
                     )
                 }
             }
@@ -659,6 +679,9 @@ class TranslateDynamicUiTextUseCase(
             .fold(text) { output, term -> output.replace(term, "") }
     }
 }
+
+internal fun normalizeDynamicUiTextLine(value: String): String =
+    value.replace("\r\n", "\n").replace('\r', '\n')
 
 fun String.toTitleCase(): String =
     split(" ").joinToString(" ") { word ->

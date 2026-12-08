@@ -63,6 +63,7 @@ class AssetDeliveryViewModel(
                     totalBytes = 0L,
                     downloadedPath = null,
                     downloadedMimeType = null,
+                    postImportPath = null,
                     errorMessage = null,
                 )
             }
@@ -83,18 +84,20 @@ class AssetDeliveryViewModel(
             when (resolution) {
                 is AssetDeliveryResolution.Single -> {
                     artifacts = listOf(resolution.artifact)
+                    val unavailableReason = resolution.artifact.downloadUnavailableReason
                     _uiState.update {
                         it.copy(
                             loading = false,
-                            configured = assetDeliveryUseCase.configured,
-                            needsSignIn = assetDeliveryUseCase.configured && !signedIn,
+                            configured = true,
+                            needsSignIn = false,
                             title = resolution.artifact.displayName,
                             items = artifacts.map { it.toUi() }.toImmutableList(),
-                            selectedArtifactId = resolution.artifact.id,
-                            errorMessage = null,
+                            selectedArtifactId = resolution.artifact.id.takeIf { resolution.artifact.downloadable },
+                            status = if (resolution.artifact.downloadable) AssetDeliveryStatus.IDLE else AssetDeliveryStatus.ERROR,
+                            errorMessage = unavailableReason,
                         )
                     }
-                    if (autoStartDirect && assetDeliveryUseCase.configured && signedIn) {
+                    if (autoStartDirect && resolution.artifact.downloadable) {
                         startDownload(resolution.artifact)
                     }
                 }
@@ -104,12 +107,18 @@ class AssetDeliveryViewModel(
                     _uiState.update {
                         it.copy(
                             loading = false,
-                            configured = assetDeliveryUseCase.configured,
-                            needsSignIn = assetDeliveryUseCase.configured && !signedIn,
+                            configured = true,
+                            needsSignIn = false,
                             title = resolution.title,
                             items = artifacts.map { it.toUi() }.toImmutableList(),
-                            selectedArtifactId = artifacts.firstOrNull()?.id,
-                            errorMessage = null,
+                            selectedArtifactId = artifacts.firstOrNull { it.downloadable }?.id,
+                            errorMessage = if (artifacts.none { it.downloadable }) {
+                                artifacts.firstNotNullOfOrNull { it.downloadUnavailableReason }
+                                    ?: "Chưa có gói mô hình đã kiểm định để tải xuống"
+                            } else {
+                                null
+                            },
+                            status = if (artifacts.any { it.downloadable }) AssetDeliveryStatus.IDLE else AssetDeliveryStatus.ERROR,
                         )
                     }
                 }
@@ -133,13 +142,14 @@ class AssetDeliveryViewModel(
 
     private fun selectArtifact(artifactId: String) {
         if (_uiState.value.downloading) return
-        if (artifacts.none { it.id == artifactId }) return
+        if (artifacts.none { it.id == artifactId && it.downloadable }) return
         _uiState.update {
             it.copy(
                 selectedArtifactId = artifactId,
                 status = AssetDeliveryStatus.IDLE,
                 downloadedPath = null,
                 downloadedMimeType = null,
+                postImportPath = null,
                 errorMessage = null,
             )
         }
@@ -149,6 +159,14 @@ class AssetDeliveryViewModel(
         val artifact = artifacts.firstOrNull { it.id == _uiState.value.selectedArtifactId }
         if (artifact == null) {
             _effects.tryEmit(AssetDeliveryEffect.ShowMessage("Chưa chọn gói"))
+            return
+        }
+        if (!artifact.downloadable) {
+            _effects.tryEmit(
+                AssetDeliveryEffect.ShowMessage(
+                    artifact.downloadUnavailableReason ?: "Gói mô hình chưa sẵn sàng để tải xuống",
+                ),
+            )
             return
         }
         startDownload(artifact)
@@ -162,12 +180,14 @@ class AssetDeliveryViewModel(
             _effects.tryEmit(AssetDeliveryEffect.ShowMessage("Downloaded package is no longer available"))
             return
         }
+        val localFile = java.io.File(path)
         val file = io.legado.app.domain.gateway.AssetDeliveryDownloadedFile(
             path = path,
             fileName = path.substringAfterLast('/'),
-            sizeBytes = java.io.File(path).length(),
+            sizeBytes = if (localFile.isDirectory) artifact.sourceFiles.sumOf { it.sizeBytes } else localFile.length(),
             sha256 = artifact.sha256,
             mimeType = state.downloadedMimeType ?: artifact.mimeType,
+            postImportPath = state.postImportPath,
         )
         importJob(artifact, file)
     }
@@ -195,7 +215,11 @@ class AssetDeliveryViewModel(
                 }
             }.onSuccess { message ->
                 _uiState.update {
-                    it.copy(status = AssetDeliveryStatus.IMPORTED, errorMessage = null)
+                    it.copy(
+                        status = AssetDeliveryStatus.IMPORTED,
+                        downloadedPath = file.postImportPath ?: file.path,
+                        errorMessage = null,
+                    )
                 }
                 _effects.tryEmit(AssetDeliveryEffect.ShowMessage(message))
             }.onFailure { error ->
@@ -217,17 +241,16 @@ class AssetDeliveryViewModel(
     }
 
     private fun startDownload(artifact: AssetDeliveryArtifact) {
-        if (!assetDeliveryUseCase.configured) {
+        if (!artifact.downloadable) {
             _uiState.update {
                 it.copy(
-                    configured = false,
+                    selectedArtifactId = null,
                     status = AssetDeliveryStatus.ERROR,
-                    errorMessage = "Supabase asset delivery chưa được cấu hình",
+                    errorMessage = artifact.downloadUnavailableReason ?: "Gói mô hình chưa sẵn sàng để tải xuống",
                 )
             }
             return
         }
-
         downloadJob?.cancel()
         downloadJob = viewModelScope.launch {
             _uiState.update {
@@ -239,6 +262,7 @@ class AssetDeliveryViewModel(
                     totalBytes = artifact.sizeBytes,
                     downloadedPath = null,
                     downloadedMimeType = null,
+                    postImportPath = null,
                     errorMessage = null,
                 )
             }
@@ -263,6 +287,7 @@ class AssetDeliveryViewModel(
                         totalBytes = file.sizeBytes,
                         downloadedPath = file.path,
                         downloadedMimeType = file.mimeType,
+                        postImportPath = file.postImportPath,
                         errorMessage = null,
                     )
                 }
@@ -275,6 +300,7 @@ class AssetDeliveryViewModel(
                         _uiState.update {
                             it.copy(
                                 status = AssetDeliveryStatus.IMPORTED,
+                                downloadedPath = file.postImportPath ?: file.path,
                                 errorMessage = null,
                             )
                         }
@@ -315,6 +341,8 @@ class AssetDeliveryViewModel(
                     }
 
                     else -> {
+                        android.util.Log.e("AssetDeliveryVM", "Download artifact failed: ${artifact.id}", error)
+                        runCatching { io.legado.app.constant.AppLog.put("AssetDeliveryVM: ${artifact.id} download failed", error) }
                         _uiState.update {
                             it.copy(
                                 status = AssetDeliveryStatus.ERROR,
@@ -341,7 +369,9 @@ class AssetDeliveryViewModel(
     private fun openDownloaded() {
         val state = _uiState.value
         val path = state.downloadedPath
-        if (path.isNullOrBlank()) {
+        if (state.selectedItem?.openable == false) {
+            _effects.tryEmit(AssetDeliveryEffect.ShowMessage("Mô hình đã được cài đặt trong bộ nhớ ứng dụng"))
+        } else if (path.isNullOrBlank()) {
             _effects.tryEmit(AssetDeliveryEffect.ShowMessage("Tệp đã tải chưa sẵn sàng"))
         } else {
             _effects.tryEmit(AssetDeliveryEffect.OpenFile(path, state.downloadedMimeType))
@@ -368,6 +398,9 @@ class AssetDeliveryViewModel(
                 .filter(String::isNotBlank)
                 .joinToString(" · "),
             sha256Short = sha256.take(12),
+            downloadable = downloadable,
+            downloadUnavailableReason = downloadUnavailableReason,
+            openable = sourceFiles.isEmpty(),
         )
 
     private val AssetDeliveryArtifactKind.label: String

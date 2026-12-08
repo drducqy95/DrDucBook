@@ -148,7 +148,7 @@ class QuickDictionaryEditorViewModel(
             val anchor = resolution.anchor ?: resolution.alternatives.firstOrNull()
             if (anchor != null) {
                 applyResolvedAnchor(anchor, book, universes)
-                if (resolution.anchor == null) {
+                if (resolution.anchor == null && anchor.rawText.isBlank()) {
                     _uiState.update {
                         it.copy(
                             showSelectionChooser = resolution.requiresConfirmation,
@@ -168,12 +168,16 @@ class QuickDictionaryEditorViewModel(
                 requestSuggestion(TranslationConstants.PROVIDER_QUICK_TRANSLATOR)
             } else {
                 currentAnchor = null
+                val bestAlt = resolution.alternatives.firstOrNull()
+                val rawValue = bestAlt?.rawText?.ifBlank { null }
+                    ?: fallback.takeIf { canUseDirectFallback }
+                    ?: ""
                 _uiState.update {
                     it.copy(
-                        raw = fallback.takeIf { canUseDirectFallback }.orEmpty(),
-                        hanViet = "",
-                        contextBefore = "",
-                        contextAfter = "",
+                        raw = rawValue,
+                        hanViet = if (rawValue.isNotBlank()) quickTranslationGateway.hanViet(rawValue) else "",
+                        contextBefore = bestAlt?.contextBefore.orEmpty(),
+                        contextAfter = bestAlt?.contextAfter.orEmpty(),
                         scope = if (book == null) {
                             QuickDictionaryScope.GLOBAL
                         } else {
@@ -187,8 +191,8 @@ class QuickDictionaryEditorViewModel(
                                 contextAfter = alternative.contextAfter,
                             )
                         }.toImmutableList(),
-                        showSelectionChooser = resolution.requiresConfirmation,
-                        errorMessage = if (canUseDirectFallback) null else application.getString(
+                        showSelectionChooser = resolution.requiresConfirmation && rawValue.isBlank(),
+                        errorMessage = if (rawValue.isNotBlank()) null else application.getString(
                             R.string.quick_dictionary_mapping_confirmation_required
                         ),
                     )

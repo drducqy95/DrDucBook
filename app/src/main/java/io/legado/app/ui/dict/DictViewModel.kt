@@ -2,7 +2,10 @@ package io.legado.app.ui.dict
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.legado.app.data.entities.DictRule
+import io.legado.app.help.dict.DictAudioPronouncer
+import io.legado.app.help.dict.DictdManager
+import io.legado.app.help.dict.DictLookupResult
+import io.legado.app.help.dict.HanVietCharacterHelper
 import io.legado.app.data.repository.DictRuleRepository
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.domain.gateway.DictionaryGateway
@@ -39,15 +42,24 @@ class DictViewModel(
     private val _effects = MutableSharedFlow<DictEffect>(extraBufferCapacity = 16)
     val effects = _effects.asSharedFlow()
 
-    private var dictRules: List<DictRule> = emptyList()
+    private var dictRules: List<io.legado.app.data.entities.DictRule> = emptyList()
+    private val onlineRuleMap = mutableMapOf<Int, io.legado.app.data.entities.DictRule>()
     private var dictJob: Job? = null
 
     fun onIntent(intent: DictIntent) {
         when (intent) {
             is DictIntent.Load -> load(intent.word, intent.bookUrl)
             is DictIntent.SelectRule -> selectRule(intent.index)
+            is DictIntent.Pronounce -> DictAudioPronouncer.pronounce(_uiState.value.word)
         }
     }
+
+    private data class DictLoadBundle(
+        val rules: List<io.legado.app.data.entities.DictRule>,
+        val quickLookup: QuickLookupUiState,
+        val offlineResults: List<DictLookupResult>,
+        val hanDetail: String?,
+    )
 
     private fun load(word: String, bookUrl: String?) {
         dictJob?.cancel()
@@ -59,18 +71,114 @@ class DictViewModel(
         if (query.isBlank()) return
 
         viewModelScope.launch {
-            val (rules, quickLookup) = withContext(Dispatchers.IO) {
-                dictRuleRepository.getEnabled() to loadQuickLookup(query, bookUrl)
+            val bundle = withContext(Dispatchers.IO) {
+                DictdManager.ensureIndexed()
+                val off = DictdManager.lookup(query)
+                val han = if (query.any { it.code in 0x4E00..0x9FFF || it.code in 0x3400..0x4DBF }) {
+                    HanVietCharacterHelper.fetchHanCharacterDetails(query)
+                } else null
+                val rules = dictRuleRepository.getEnabled()
+                val ql = loadQuickLookup(query, bookUrl)
+                DictLoadBundle(rules, ql, off, han)
             }
-            dictRules = rules
+            dictRules = bundle.rules
+            onlineRuleMap.clear()
+
+            val locale = DictAudioPronouncer.detectLocale(query)
+            val isChinese = locale == java.util.Locale.CHINESE
+            val isEnglish = locale == java.util.Locale.US
+
+            val sortedRules = bundle.rules.sortedBy { rule ->
+                when {
+                    isChinese -> when {
+                        rule.name.contains("Hán Việt") -> 0
+                        rule.name.contains("百度") -> 1
+                        rule.name.contains("VDict") -> 2
+                        else -> 3
+                    }
+                    isEnglish -> when {
+                        rule.name.contains("Anh - Việt") -> 0
+                        rule.name.contains("海词") -> 1
+                        rule.name.contains("VDict") -> 2
+                        else -> 3
+                    }
+                    else -> when {
+                        rule.name.contains("Tiếng Việt") -> 0
+                        rule.name.contains("VDict") -> 1
+                        rule.name.contains("Hán Việt") -> 2
+                        rule.name.contains("Anh - Việt") -> 3
+                        else -> 4
+                    }
+                }
+            }
+
+            val tabRules = mutableListOf<DictRuleUi>()
+            val tabPages = mutableListOf<DictPageUiState>()
+
+            if (isChinese) {
+                // 1. Han Viet character details (if available for single char)
+                if (!bundle.hanDetail.isNullOrBlank()) {
+                    tabRules.add(DictRuleUi(name = "Hán Việt"))
+                    tabPages.add(DictPageUiState(htmlContent = bundle.hanDetail))
+                }
+
+                // 2. Quick Translator (always available offline)
+                tabRules.add(DictRuleUi(nameRes = R.string.dict_quick_translator))
+                tabPages.add(DictPageUiState(quickLookup = bundle.quickLookup))
+
+                // 3. Offline dictionaries (StarDict, SPDict, Wikipedia)
+                for (res in bundle.offlineResults) {
+                    tabRules.add(DictRuleUi(name = res.title))
+                    tabPages.add(DictPageUiState(htmlContent = res.formattedHtml))
+                }
+
+                // 4. Online rules
+                for (rule in sortedRules) {
+                    val tabIdx = tabRules.size
+                    onlineRuleMap[tabIdx] = rule
+                    tabRules.add(DictRuleUi(name = rule.name))
+                    tabPages.add(DictPageUiState())
+                }
+            } else {
+                // 1. Offline dictionaries (SPDict Anh-Việt, Wikipedia) with instant results
+                for (res in bundle.offlineResults) {
+                    tabRules.add(DictRuleUi(name = res.title))
+                    tabPages.add(DictPageUiState(htmlContent = res.formattedHtml))
+                }
+
+                // 2. Quick Translator (always available offline with immediate translation)
+                tabRules.add(DictRuleUi(nameRes = R.string.dict_quick_translator))
+                tabPages.add(DictPageUiState(quickLookup = bundle.quickLookup))
+
+                // 3. Online rules
+                for (rule in sortedRules) {
+                    val tabIdx = tabRules.size
+                    onlineRuleMap[tabIdx] = rule
+                    tabRules.add(DictRuleUi(name = rule.name))
+                    tabPages.add(DictPageUiState())
+                }
+
+                // 4. Han Viet character details (if available)
+                if (!bundle.hanDetail.isNullOrBlank()) {
+                    tabRules.add(DictRuleUi(name = "Hán Việt"))
+                    tabPages.add(DictPageUiState(htmlContent = bundle.hanDetail))
+                }
+            }
+
+            val phonetic = bundle.offlineResults.firstOrNull { !it.phonetic.isNullOrBlank() }?.phonetic
+
             _uiState.update { state ->
                 state.copy(
-                    rules = (listOf(DictRuleUi(nameRes = R.string.dict_quick_translator)) +
-                        dictRules.map { DictRuleUi(name = it.name) }).toImmutableList(),
-                    pages = (listOf(DictPageUiState(quickLookup = quickLookup)) +
-                        dictRules.map { DictPageUiState() }).toImmutableList(),
-                    emptyReason = null,
+                    rules = tabRules.toImmutableList(),
+                    pages = tabPages.toImmutableList(),
+                    phonetic = phonetic,
+                    emptyReason = if (tabPages.isEmpty()) DictEmptyReason.NoResult else null,
                 )
+            }
+
+            val firstOnlineRule = onlineRuleMap[0]
+            if (firstOnlineRule != null && tabPages.isNotEmpty() && tabPages[0].htmlContent.isBlank() && tabPages[0].quickLookup == null) {
+                searchRule(0, query, firstOnlineRule)
             }
         }
     }
@@ -129,24 +237,20 @@ class DictViewModel(
         val state = _uiState.value
         if (index !in state.pages.indices) return
         val page = state.pages[index]
-        if (index == 0) {
-            _uiState.update { it.copy(selectedIndex = 0) }
-            return
-        }
-        if (page.isLoading) {
+        if (page.isLoading || page.htmlContent.isNotBlank() || page.quickLookup != null || page.emptyReason != null) {
             _uiState.update { it.copy(selectedIndex = index) }
             return
         }
-        if (page.htmlContent.isNotBlank() || page.emptyReason == DictEmptyReason.NoResult) {
+        val onlineRule = onlineRuleMap[index]
+        if (onlineRule != null) {
+            searchRule(index = index, word = state.word, rule = onlineRule)
+        } else {
             _uiState.update { it.copy(selectedIndex = index) }
-            return
         }
-        searchRule(index = index, word = state.word)
     }
 
-    private fun searchRule(index: Int, word: String) {
+    private fun searchRule(index: Int, word: String, rule: io.legado.app.data.entities.DictRule) {
         dictJob?.cancel()
-        val rule = dictRules.getOrNull(index - 1) ?: return
         _uiState.update {
             it.copy(
                 selectedIndex = index,
@@ -166,7 +270,7 @@ class DictViewModel(
                 }
             } catch (error: CancellationException) {
                 _uiState.update { state ->
-                    if (state.word == word && dictRules.getOrNull(index - 1) === rule) {
+                    if (state.word == word && onlineRuleMap[index] === rule) {
                         state.updatePage(index) { page ->
                             if (page.isLoading) {
                                 page.copy(isLoading = false)
@@ -183,7 +287,7 @@ class DictViewModel(
                 error.localizedMessage ?: "ERROR"
             }
             _uiState.update {
-                if (it.word != word || dictRules.getOrNull(index - 1) !== rule) {
+                if (it.word != word || onlineRuleMap[index] !== rule) {
                     return@update it
                 }
                 if (result.isBlank()) {
@@ -209,6 +313,7 @@ class DictViewModel(
 
     override fun onCleared() {
         dictJob?.cancel()
+        DictAudioPronouncer.stop()
     }
 }
 

@@ -101,6 +101,79 @@ internal fun AiRouterProviderGridSection(
                     description = "Thử đổi bộ lọc hoặc từ khóa tìm kiếm.",
                     onClick = {},
                 )
+            } else if (searchQuery.isBlank() && (selectedFilter == AiRouterProviderFilter.ALL || selectedFilter == AiRouterProviderFilter.API)) {
+                val primaryIds = setOf("commandcode", "openrouter", "nvidia", "gemini", "deepseek")
+                val primaryProviders = providers.filter { it.id.lowercase() in primaryIds }
+                val secondaryProviders = providers.filter { it.id.lowercase() !in primaryIds }
+
+                Text(
+                    text = "Nhà cung cấp chính (${primaryProviders.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    primaryProviders.forEach { provider ->
+                        ProviderTile(
+                            provider = provider,
+                            onClick = { onProviderClick(provider) },
+                        )
+                    }
+                }
+
+                var isSecondaryExpanded by rememberSaveable { mutableStateOf(false) }
+
+                ClickableSettingItem(
+                    title = "Nhà cung cấp khác & Tùy chỉnh (Xem thêm...)",
+                    description = if (isSecondaryExpanded) {
+                        "Bấm để thu gọn danh sách (${secondaryProviders.size} nhà cung cấp)"
+                    } else {
+                        "Hiển thị ${secondaryProviders.size} nhà cung cấp phụ và Custom Provider..."
+                    },
+                    option = if (isSecondaryExpanded) "Thu gọn ▲" else "Mở rộng ▼",
+                    onClick = { isSecondaryExpanded = !isSecondaryExpanded },
+                )
+
+                if (isSecondaryExpanded) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        secondaryProviders.forEach { provider ->
+                            ProviderTile(
+                                provider = provider,
+                                onClick = { onProviderClick(provider) },
+                            )
+                        }
+                    }
+
+                    ClickableSettingItem(
+                        title = "+ Thêm Custom Provider",
+                        description = "Tự cấu hình Base URL, API Key, Model ID theo chuẩn OpenAI compatible.",
+                        onClick = {
+                            onProviderClick(
+                                AiRouterProviderDashboardItemUi(
+                                    id = "custom",
+                                    name = "Custom Provider",
+                                    familyId = "custom",
+                                    familyName = "Custom",
+                                    connectionMode = "API Key",
+                                    category = "apikey",
+                                    authLabel = "Bearer",
+                                    status = "unconfigured",
+                                    statusLabel = "Chưa cấu hình",
+                                    installed = false,
+                                    requiresKey = true,
+                                )
+                            )
+                        },
+                    )
+                }
             } else {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

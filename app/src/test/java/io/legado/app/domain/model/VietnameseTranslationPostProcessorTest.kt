@@ -24,6 +24,47 @@ class VietnameseTranslationPostProcessorTest {
     }
 
     @Test
+    fun separatesDirectDialogueButKeepsQuotedTermsInline() {
+        assertEquals(
+            "Anh nói:\n“Đi thôi.”\nCô gật đầu.",
+            VietnameseTranslationPostProcessor.formatDialogueAsLines(
+                "Anh nói: “Đi thôi.” Cô gật đầu."
+            ),
+        )
+        assertEquals(
+            "Thuật ngữ “chakra” được nhắc đến trong câu.",
+            VietnameseTranslationPostProcessor.formatDialogueAsLines(
+                "Thuật ngữ “chakra” được nhắc đến trong câu."
+            ),
+        )
+    }
+
+    @Test
+    fun dialogueFormattingIsIdempotentAndSupportsAsciiQuotes() {
+        val input = "Cậu hỏi: \"Bạn là ai?\" Cô im lặng."
+        val expected = "Cậu hỏi:\n\"Bạn là ai?\"\nCô im lặng."
+        val once = VietnameseTranslationPostProcessor.formatDialogueAsLines(input)
+        assertEquals(expected, once)
+        assertEquals(expected, VietnameseTranslationPostProcessor.formatDialogueAsLines(once))
+    }
+
+    @Test
+    fun separatesDashDialogueAfterSentenceOrSpeechMarker() {
+        assertEquals(
+            "Anh nói:\n— Đừng đi. Cô đáp:\n— Tôi sẽ ở lại.",
+            VietnameseTranslationPostProcessor.formatDialogueAsLines(
+                "Anh nói: — Đừng đi. Cô đáp: — Tôi sẽ ở lại."
+            ),
+        )
+        assertEquals(
+            "Hắn nhìn con đường — rồi quay đi.",
+            VietnameseTranslationPostProcessor.formatDialogueAsLines(
+                "Hắn nhìn con đường — rồi quay đi."
+            ),
+        )
+    }
+
+    @Test
     fun capitalizesAfterCjkPunctuationAndUnicodeParagraphBreaks() {
         assertEquals(
             "Câu một。 Câu hai！ Câu ba？\u2029Đoạn mới.",

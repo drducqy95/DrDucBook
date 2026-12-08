@@ -43,6 +43,16 @@ data class TextChunk(
     val paragraphSeparators: List<String> = emptyList(),
     /** Exact source whitespace after the final paragraph of the complete input. */
     val trailingWhitespace: String = "",
+    /** Translation-only word separator needed after a sentence seam with no source whitespace. */
+    val joinTranslatedWithSpaceBefore: Boolean = false,
+)
+
+/** A translated chunk that has passed validation and been committed to the chunk cache. */
+data class StableTranslationChunk(
+    val index: Int,
+    val translatedContent: String,
+    val sourceStartOffset: Int,
+    val sourceLength: Int,
 )
 
 /**

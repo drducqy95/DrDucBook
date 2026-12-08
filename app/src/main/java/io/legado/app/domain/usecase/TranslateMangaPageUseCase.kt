@@ -70,7 +70,16 @@ class TranslateMangaPageUseCase(
                 if (cached.region.sourceText == region.sourceText &&
                     (cached.userEdited || cachedDependencyHash.orEmpty() == dependencies[region.id])
                 ) {
-                    translations[region.id] = cached.copy(region = region)
+                    val hasTranslatableWords = region.sourceText.any {
+                        it.code in 0x4e00..0x9fa5 || it.code in 0x3040..0x30ff || it.code in 0xac00..0xd7af
+                    } || region.sourceText.count { it.isLetter() } >= 2
+                    val isUntranslated = !cached.userEdited &&
+                        request.targetLanguage == io.legado.app.domain.model.TranslationConstants.TARGET_VIETNAMESE &&
+                        cached.translatedText.trim().equals(region.sourceText.trim(), ignoreCase = true) &&
+                        hasTranslatableWords
+                    if (!isUntranslated) {
+                        translations[region.id] = cached.copy(region = region)
+                    }
                 }
             }
         }
@@ -95,31 +104,49 @@ class TranslateMangaPageUseCase(
             cacheGateway.write(it)
             onPartialPage(it)
         }
+        var lastTranslationError: Throwable? = null
         regions.forEachIndexed { index, region ->
             if (region.id in translations) return@forEachIndexed
             currentCoroutineContext().ensureActive()
             onProgress(MangaTranslationStage.TRANSLATING, index, regions.size)
-            val translated = translationGateway.translate(
-                text = region.sourceText,
-                provider = request.provider,
-                targetLanguage = request.targetLanguage,
-                book = request.book,
-            ).trim()
-            require(translated.isNotEmpty()) { "Manga translation returned empty text" }
-            val previous = cachedByRegion[region.id]
-            translations[region.id] = MangaTranslationResult(
-                region = region,
-                translatedText = translated,
-                style = previous?.style ?: io.legado.app.domain.manga.MangaOverlayStyle(),
-                dependencyHash = dependencies.getValue(region.id),
-            )
-            currentPage().also {
-                cacheGateway.write(it)
-                onPartialPage(it)
+            val translated = try {
+                val raw = translationGateway.translate(
+                    text = region.sourceText,
+                    provider = request.provider,
+                    targetLanguage = request.targetLanguage,
+                    book = request.book,
+                    aiModelId = request.aiModelId,
+                    customPrompt = request.customPrompt,
+                ).trim()
+                require(raw.isNotEmpty()) { "Manga translation returned empty text" }
+                raw
+            } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                io.legado.app.constant.AppLog.put(
+                    "TranslateMangaPage: failed region ${region.id} '${region.sourceText}': ${error.message}",
+                    error
+                )
+                lastTranslationError = error
+                null
+            }
+
+            if (!translated.isNullOrEmpty()) {
+                val previous = cachedByRegion[region.id]
+                translations[region.id] = MangaTranslationResult(
+                    region = region,
+                    translatedText = translated,
+                    style = previous?.style ?: io.legado.app.domain.manga.MangaOverlayStyle(),
+                    dependencyHash = dependencies.getValue(region.id),
+                )
+                currentPage().also {
+                    cacheGateway.write(it)
+                    onPartialPage(it)
+                }
             }
         }
         val page = currentPage()
         cacheGateway.write(page)
+        lastTranslationError?.let { throw it }
         onProgress(MangaTranslationStage.COMPLETE, regions.size, regions.size)
         return page
     }

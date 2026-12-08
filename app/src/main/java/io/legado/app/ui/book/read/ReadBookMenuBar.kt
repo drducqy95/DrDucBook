@@ -872,6 +872,10 @@ private fun ReadBookMenuSurface(
                                 onShowReadAloudConfig = {
                                     onIntent(ReadBookIntent.ShowReadAloudConfig)
                                 },
+                                onOpenAudiobookMode = {
+                                    onIntent(ReadBookIntent.HideMenu)
+                                    onIntent(ReadBookIntent.OpenTtsAudiobook)
+                                },
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
@@ -1242,7 +1246,7 @@ private fun MenuTitleBar(
                     var sourceMenuExpanded by remember { mutableStateOf(false) }
                     Box {
                         AppText(
-                            text = state.bookSource.bookSourceName,
+                            text = state.dynamicSourceDisplayName ?: state.bookSource.bookSourceName,
                             modifier = Modifier
                                 .clickable { sourceMenuExpanded = true }
                                 .padding(start = 8.dp),
@@ -1915,6 +1919,7 @@ private fun FloatingIconRow(
         state.isReadAloudRunning,
         state.isAutoPage,
         state.translationMode,
+        state.translationProgress.bilingualMode,
         state.useReplaceRule,
     ) {
         loadFloatingIcons(context, state, onIntent)
@@ -3046,10 +3051,12 @@ private fun loadToolButtons(
             },
         ) {
             if (state.isReadAloudRunning) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud))
+                onIntent(ReadBookIntent.HideMenu)
+                onIntent(ReadBookIntent.OpenTtsAudiobook)
             } else {
                 onIntent(ReadBookIntent.ToggleReadAloud)
                 onIntent(ReadBookIntent.HideMenu)
+                onIntent(ReadBookIntent.OpenTtsAudiobook)
             }
         },
         infoMap.getValue("setting").toButton {
@@ -3086,6 +3093,9 @@ private fun loadToolButtons(
         },
         infoMap.getValue("translate").toButton(isActive = state.translationMode) {
             onIntent(ReadBookIntent.OpenTranslation)
+        },
+        infoMap.getValue("bilingual").toButton(isActive = state.translationProgress.bilingualMode) {
+            onIntent(ReadBookIntent.ToggleBilingualMode)
         },
         infoMap.getValue("ai_summary").toButton {
             onIntent(ReadBookIntent.OpenChapterSummary)
@@ -3305,10 +3315,12 @@ private fun loadFloatingIcons(
         "catalog" to { onIntent(ReadBookIntent.OpenChapterList) },
         "read_aloud" to {
             if (state.isReadAloudRunning) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud))
+                onIntent(ReadBookIntent.HideMenu)
+                onIntent(ReadBookIntent.OpenTtsAudiobook)
             } else {
                 onIntent(ReadBookIntent.ToggleReadAloud)
                 onIntent(ReadBookIntent.HideMenu)
+                onIntent(ReadBookIntent.OpenTtsAudiobook)
             }
         },
         "setting" to { onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadStyle)) },
@@ -3327,6 +3339,7 @@ private fun loadFloatingIcons(
             }
         },
         "translate" to { onIntent(ReadBookIntent.OpenTranslation) },
+        "bilingual" to { onIntent(ReadBookIntent.ToggleBilingualMode) },
         "ai_summary" to { onIntent(ReadBookIntent.OpenChapterSummary) },
         "ai_rewrite" to { onIntent(ReadBookIntent.OpenAiCurrentChapterRewrite) },
     )
@@ -3335,6 +3348,7 @@ private fun loadFloatingIcons(
         if (state.isReadAloudRunning) add("read_aloud")
         if (state.isAutoPage) add("auto_page")
         if (state.translationMode) add("translate")
+        if (state.translationProgress.bilingualMode) add("bilingual")
         if (state.useReplaceRule) add("replace")
     }
 

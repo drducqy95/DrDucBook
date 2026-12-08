@@ -227,6 +227,75 @@ class VbookExecutorRuntimeTest {
         assertEquals("Bearer storage-token", result.getString("data"))
     }
 
+    @Test
+    fun `vbook core js fetch and html select works via jsbridge`() {
+        val htmlContent = "<html><body><div class='title'>VBook Test Title</div></body></html>"
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(htmlContent.toResponseBody("text/html".toMediaType()))
+                    .build()
+            }
+            .build()
+        val result = execute(
+            pluginId = "runtime-core-html",
+            client = client,
+            script = """
+                function execute() {
+                    var doc = fetch("https://example.com/test").html();
+                    var title = doc.select(".title").text();
+                    return Response.success({ title: title });
+                }
+            """.trimIndent(),
+        ).getJSONObject("data")
+
+        assertEquals("VBook Test Title", result.getString("title"))
+    }
+
+    @Test
+    fun `crypto js md5 and aes works via jsbridge`() {
+        val client = OkHttpClient()
+        val result = execute(
+            pluginId = "runtime-crypto",
+            client = client,
+            script = """
+                function execute() {
+                    var md5Hex = CryptoJS.MD5("hello world").toString();
+                    var encrypted = CryptoJS.AES.encrypt("secret message", "my-key").toString();
+                    var decrypted = CryptoJS.AES.decrypt(encrypted, "my-key").toString(CryptoJS.enc.Utf8);
+                    return Response.success({
+                        md5: md5Hex,
+                        decrypted: decrypted
+                    });
+                }
+            """.trimIndent(),
+        ).getJSONObject("data")
+
+        assertEquals("5eb63bbbe01eeed093cb22bb8f5acdc3", result.getString("md5"))
+        assertEquals("secret message", result.getString("decrypted"))
+    }
+
+    @Test
+    fun `vbook response success creates code 0 and error creates code 1`() {
+        val client = OkHttpClient()
+        val result = execute(
+            pluginId = "runtime-response-structure",
+            client = client,
+            script = """
+                function execute() {
+                    return Response.success("success_payload", "next_page");
+                }
+            """.trimIndent(),
+        )
+
+        assertEquals(0, result.getInt("code"))
+        assertEquals("success_payload", result.getString("data"))
+    }
+
     private fun execute(
         pluginId: String,
         client: OkHttpClient,

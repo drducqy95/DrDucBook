@@ -56,6 +56,29 @@ class LocalTtsModelImporterTest {
     }
 
     @Test
+    fun extractsVieNeuPackageWithNestedRuntimeFilesAndRecognizesItsEngine() {
+        val extracted = extract(
+            zipBytes(
+                "model.gguf" to byteArrayOf(1),
+                "config.json" to """{"audio_sample_rate":48000,"speaker_embedding_dim":192}""".toByteArray(),
+                "tokenizer.json" to byteArrayOf(1),
+                "tokenizer_config.json" to byteArrayOf(1),
+                "special_tokens_map.json" to byteArrayOf(1),
+                "speech_tokenizer/config.json" to byteArrayOf(1),
+                "voices/0/ref_codes.txt" to byteArrayOf(1),
+                "voices/0/speaker.emb.txt" to byteArrayOf(1),
+                "sea_g2p.bin" to byteArrayOf(1),
+            )
+        )
+
+        assertEquals(LocalTtsModelRegistry.VIENEU_REQUIRED_FILES, extracted)
+        assertTrue(LocalTtsModelImporter.isVieNeuPackage(extracted))
+        assertTrue(File(root, "speech_tokenizer/config.json").isFile)
+        assertTrue(File(root, "voices/0/ref_codes.txt").isFile)
+        assertTrue(File(root, "voices/0/speaker.emb.txt").isFile)
+    }
+
+    @Test
     fun preparesPiperPairIntoRuntimeFilesAndMetadata() {
         File(root, "banmai.onnx").writeBytes(byteArrayOf())
         File(root, "banmai.onnx.json").writeText(

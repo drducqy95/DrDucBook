@@ -59,7 +59,9 @@ import io.legado.app.domain.model.QuickDictionaryType
 import io.legado.app.domain.model.QuickDictionaryRevision
 import io.legado.app.domain.model.QuickTranslationPronounMode
 import io.legado.app.domain.model.RetryReason
+import io.legado.app.domain.model.StableTranslationChunk
 import io.legado.app.domain.model.TextChunk
+import io.legado.app.domain.model.TranslationFragmentJoiner
 import io.legado.app.domain.model.TranslationConstants
 import io.legado.app.domain.model.TranslationContentSanitizer
 import io.legado.app.domain.model.TranslationPromptStage
@@ -110,6 +112,7 @@ class TranslateChapterUseCase(
         val mixedContent: String? = null,
         val translatedChunkIndices: Set<Int> = emptySet(),
         val stage: String? = null,
+        val stableTranslatedChunks: Map<Int, StableTranslationChunk> = emptyMap(),
     )
 
     private data class PreferredCachedTranslation(
@@ -256,6 +259,8 @@ class TranslateChapterUseCase(
         nextContext: String = "",
         targetLanguage: String = TranslationConstants.TARGET_VIETNAMESE,
         sourceLanguage: String? = null,
+        customAiModelId: String? = null,
+        customPrompt: String? = null,
     ): Result<String> = withContext(Dispatchers.IO) {
         if (text.isBlank()) return@withContext Result.failure(IllegalArgumentException("Empty source text"))
         if (!TranslationConstants.supportsTargetLanguage(provider, targetLanguage)) {
@@ -348,7 +353,7 @@ class TranslateChapterUseCase(
                             next = nextContext.take(160),
                         ),
                         dictionary = selectRelevantDictionaries(dictionaries, source, maxPairs = 20),
-                        configuredPrompt = TranslationConfig.localAiPrompt,
+                        configuredPrompt = customPrompt?.takeIf { it.isNotBlank() } ?: TranslationConfig.localAiPrompt,
                     ).text
                     if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE && rawText.hasCjkSourceCodePoints()) {
                         val quickPhonetics = quickEntries.mapNotNull { it.toQuickPhoneticPair() }
@@ -373,12 +378,28 @@ class TranslateChapterUseCase(
                 }
                 TranslationConstants.PROVIDER_APP_AI,
                 TranslationConstants.PROVIDER_REWRITE -> {
-                    val preset = if (provider == TranslationConstants.PROVIDER_REWRITE) {
+                    val basePreset = if (!customAiModelId.isNullOrBlank()) {
+                        aiProfileGateway.getModelConfig(customAiModelId)?.let { modelConfig ->
+                            AiTaskPresetConfig(
+                                id = "custom_$customAiModelId",
+                                taskType = AiTaskType.TRANSLATE_CHAPTER,
+                                name = modelConfig.displayName.ifBlank { customAiModelId },
+                                model = modelConfig,
+                                promptTemplate = customPrompt?.takeIf { it.isNotBlank() } ?: TranslationConstants.DEFAULT_PROMPT,
+                            )
+                        } ?: resolveTranslationPreset(book)
+                            ?: error("Chưa cấu hình preset hoặc model cho AI dịch. Vui lòng vào Cài đặt AI để chọn model.")
+                    } else if (provider == TranslationConstants.PROVIDER_REWRITE) {
                         resolveRewritePreset(book)
                             ?: error("Chưa cấu hình preset hoặc model cho AI viết lại. Vui lòng vào Cài đặt AI để chọn model.")
                     } else {
                         resolveTranslationPreset(book)
                             ?: error("Chưa cấu hình preset hoặc model cho AI dịch. Vui lòng vào Cài đặt AI để chọn model.")
+                    }
+                    val preset = if (!customPrompt.isNullOrBlank()) {
+                        basePreset.copy(promptTemplate = customPrompt)
+                    } else {
+                        basePreset
                     }
                     val promptStages = TranslationPromptStage.entries.associateWith { stage ->
                         aiPromptPresetGateway.getEnabledByTaskType(stage.taskType)
@@ -850,6 +871,14 @@ class TranslateChapterUseCase(
             if (chunks.isEmpty()) {
                 return@withContext Result.failure(Exception("Failed to chunk content"))
             }
+            val chunkSourceRanges = buildMap<Int, Pair<Int, Int>> {
+                var sourceOffset = 0
+                chunks.sortedBy { it.index }.forEach { chunk ->
+                    val sourceLength = ContentChunker.sourceWithLayout(chunk).length
+                    put(chunk.index, sourceOffset to sourceLength)
+                    sourceOffset += sourceLength
+                }
+            }
             plannedChunkCount = chunks.size
             onProgress(
                 TranslationProgress(
@@ -866,7 +895,7 @@ class TranslateChapterUseCase(
                     )
                 }
                 return chunkTranslationDependencyHash(
-                    sourceContent = chunk.content,
+                    sourceContent = ContentChunker.sourceWithLayout(chunk),
                     provider = provider,
                     dictionaryTerms = dependencyTerms,
                     quickTranslationPackVersion = quickTranslationPackVersion,
@@ -882,6 +911,20 @@ class TranslateChapterUseCase(
             val translatedChunks = mutableMapOf<Int, String>()
             val displayFallbackChunks = mutableMapOf<Int, String>()
             val pendingChunks = mutableListOf<TextChunk>()
+            fun stableSpeechChunks(): Map<Int, StableTranslationChunk> = buildMap(translatedChunks.size) {
+                translatedChunks.forEach { (chunkIndex, translatedContent) ->
+                    val (sourceStartOffset, sourceLength) = chunkSourceRanges[chunkIndex] ?: (0 to 0)
+                    put(
+                        chunkIndex,
+                        StableTranslationChunk(
+                            index = chunkIndex,
+                            translatedContent = translatedContent,
+                            sourceStartOffset = sourceStartOffset,
+                            sourceLength = sourceLength,
+                        ),
+                    )
+                }
+            }
             suspend fun checkpointTranslatedChunks() {
                 chunks.forEach { chunk ->
                     translatedChunks[chunk.index]?.let { translatedContent ->
@@ -953,24 +996,26 @@ class TranslateChapterUseCase(
             if (translatedChunks.isNotEmpty() || displayFallbackChunks.isNotEmpty()) {
                 val displayChunks = stableDisplayChunks()
                 val mixedContent = postProcessTranslation(
-                    PartialTranslationAssembler.assemble(chunks, displayChunks),
+                    PartialTranslationAssembler.assemble(chunks, displayChunks, targetLanguage),
                     targetLanguage,
                     isRewrite = isRewrite,
+                    preserveParagraphStructure = (provider == TranslationConstants.PROVIDER_NMT || provider == TranslationConstants.PROVIDER_QUICK_TRANSLATOR),
                 )
                 onProgress(TranslationProgress(
                     translatedChunks.size,
                     chunks.size,
                     mixedContent,
-                    displayChunks.keys
+                    displayChunks.keys,
+                    stableTranslatedChunks = stableSpeechChunks(),
                 ))
             }
 
             if (pendingChunks.isEmpty()) {
-                val sortedChunks = chunks.sortedBy { it.index }.mapNotNull { translatedChunks[it.index]?.let { content -> TextChunk(it.index, content, it.paragraphIndices) } }
                 val mergedContent = postProcessTranslation(
-                    ContentChunker.merge(sortedChunks),
+                    ContentChunker.mergeTranslated(chunks, translatedChunks, targetLanguage),
                     targetLanguage,
                     isRewrite = isRewrite,
+                    preserveParagraphStructure = (provider == TranslationConstants.PROVIDER_NMT || provider == TranslationConstants.PROVIDER_QUICK_TRANSLATOR),
                 )
                 translationCacheGateway.writeTranslation(
                     book = book,
@@ -985,7 +1030,15 @@ class TranslateChapterUseCase(
                 if (provider == TranslationConstants.PROVIDER_APP_AI) {
                     translationStoryMemoryUseCase?.markChapterAnalyzed(book.bookUrl, bookChapter)
                 }
-                onProgress(TranslationProgress(chunks.size, chunks.size, mergedContent, chunks.map { it.index }.toSet()))
+                onProgress(
+                    TranslationProgress(
+                        chunks.size,
+                        chunks.size,
+                        mergedContent,
+                        chunks.map { it.index }.toSet(),
+                        stableTranslatedChunks = stableSpeechChunks(),
+                    )
+                )
                 return@withContext Result.success(mergedContent)
             }
 
@@ -1059,7 +1112,7 @@ class TranslateChapterUseCase(
                                                 currentChunk = translatedChunks.size,
                                                 totalChunks = chunks.size,
                                                 mixedContent = stableDisplayChunks().let { displayChunks ->
-                                                    PartialTranslationAssembler.assemble(chunks, displayChunks)
+                                                    PartialTranslationAssembler.assemble(chunks, displayChunks, targetLanguage)
                                                 },
                                                 translatedChunkIndices = stableDisplayChunks().keys.toSet(),
                                                 stage = stage,
@@ -1081,7 +1134,7 @@ class TranslateChapterUseCase(
                                                     currentChunk = translatedChunks.size,
                                                     totalChunks = chunks.size,
                                                     mixedContent = stableDisplayChunks().let { displayChunks ->
-                                                        PartialTranslationAssembler.assemble(chunks, displayChunks)
+                                                        PartialTranslationAssembler.assemble(chunks, displayChunks, targetLanguage)
                                                     },
                                                     translatedChunkIndices = stableDisplayChunks().keys.toSet(),
                                                     stage = "NMT_QUALITY_DEGRADED missingTerms=${report.missingRequiredTerms.size}",
@@ -1130,9 +1183,11 @@ class TranslateChapterUseCase(
                                         originalChunks = chunks,
                                         translatedMap = stableDisplayChunks(),
                                         partialMap = streamingChunks,
+                                        targetLanguage = targetLanguage,
                                     ),
                                     targetLanguage,
                                     isRewrite = isRewrite,
+                                    preserveParagraphStructure = (provider == TranslationConstants.PROVIDER_NMT || provider == TranslationConstants.PROVIDER_QUICK_TRANSLATOR),
                                 )
                                 onProgress(
                                     TranslationProgress(
@@ -1167,9 +1222,11 @@ class TranslateChapterUseCase(
                                         PartialTranslationAssembler.assemble(
                                             chunks,
                                             displayChunks,
+                                            targetLanguage,
                                         ),
                                         targetLanguage,
                                         isRewrite = isRewrite,
+                                        preserveParagraphStructure = (provider == TranslationConstants.PROVIDER_NMT || provider == TranslationConstants.PROVIDER_QUICK_TRANSLATOR),
                                     )
                                     onProgress(
                                         TranslationProgress(
@@ -1177,6 +1234,7 @@ class TranslateChapterUseCase(
                                             chunks.size,
                                             mixedContent,
                                             displayChunks.keys.toSet(),
+                                            stableTranslatedChunks = stableSpeechChunks(),
                                         )
                                     )
                                 } else {
@@ -1189,9 +1247,11 @@ class TranslateChapterUseCase(
                                         PartialTranslationAssembler.assemble(
                                             chunks,
                                             stableDisplayChunks(),
+                                            targetLanguage,
                                         ),
                                         targetLanguage,
                                         isRewrite = isRewrite,
+                                        preserveParagraphStructure = (provider == TranslationConstants.PROVIDER_NMT || provider == TranslationConstants.PROVIDER_QUICK_TRANSLATOR),
                                     )
                                     onProgress(
                                         TranslationProgress(
@@ -1199,6 +1259,7 @@ class TranslateChapterUseCase(
                                             chunks.size,
                                             stableMixedContent,
                                             stableDisplayChunks().keys.toSet(),
+                                            stableTranslatedChunks = stableSpeechChunks(),
                                         )
                                     )
                                 }
@@ -1219,13 +1280,11 @@ class TranslateChapterUseCase(
                 return@withContext Result.failure(Exception("Translation incomplete"))
             }
 
-            val allTranslatedChunks = chunks.sortedBy { it.index }.mapNotNull { chunk ->
-                translatedChunks[chunk.index]?.let { content -> TextChunk(chunk.index, content, chunk.paragraphIndices) }
-            }
             val mergedContent = postProcessTranslation(
-                ContentChunker.merge(allTranslatedChunks),
+                ContentChunker.mergeTranslated(chunks, translatedChunks, targetLanguage),
                 targetLanguage,
                 isRewrite = isRewrite,
+                preserveParagraphStructure = (provider == TranslationConstants.PROVIDER_NMT || provider == TranslationConstants.PROVIDER_QUICK_TRANSLATOR),
             )
             extractTranslatedChapterTitle(mergedContent, bookChapter.index, bookChapter.title)?.let { aiTitle ->
                 translateDynamicUiTextUseCase.saveAiChapterTitle(
@@ -1252,7 +1311,15 @@ class TranslateChapterUseCase(
 
             onProgress(TranslationProgress(chunks.size, chunks.size, stage = "CACHE_COMMITTED"))
 
-            onProgress(TranslationProgress(chunks.size, chunks.size, mergedContent, chunks.map { it.index }.toSet()))
+            onProgress(
+                TranslationProgress(
+                    chunks.size,
+                    chunks.size,
+                    mergedContent,
+                    chunks.map { it.index }.toSet(),
+                    stableTranslatedChunks = stableSpeechChunks(),
+                )
+            )
             Result.success(mergedContent)
         } catch (e: CancellationException) {
             throw e
@@ -1449,7 +1516,21 @@ class TranslateChapterUseCase(
         for (pipelineAttempt in 1..pipelineAttempts) {
             val sourceContent = removeQuickIgnoredTerms(chunk.content, quickIgnoredTerms)
             val result = when (provider) {
-                TranslationConstants.PROVIDER_GOOGLE -> translateWithGoogle(sourceContent, targetLanguage)
+                TranslationConstants.PROVIDER_GOOGLE -> runCatching {
+                    translateWithGooglePreservingLayout(
+                        chunk = chunk,
+                        sourceContent = sourceContent,
+                        targetLanguage = targetLanguage,
+                        dictionaries = mergeDictionaryTerms(
+                            primaryTerms = dictSnapshot,
+                            fallbackTerms = quickTranslatorTerms,
+                        ),
+                        quickPhonetics = quickPhonetics,
+                        pronounMode = quickPronounMode ?: QuickTranslationPronounMode.AUTO,
+                        storyMemorySnapshot = storyContextProvider().canonicalMemory,
+                        bookSourceLanguage = book?.getMlKitSourceLanguage(),
+                    )
+                }
                 TranslationConstants.PROVIDER_ML_KIT -> runCatching {
                     translateWithMlKitPreservingLayout(
                         chunk = chunk,
@@ -1485,7 +1566,11 @@ class TranslateChapterUseCase(
                     }
                 }
                 TranslationConstants.PROVIDER_NMT -> runCatching {
-                    val selectedDictionary = selectNmtDictionaries(dictSnapshot, sourceContent)
+                    val mergedTerms = mergeDictionaryTerms(
+                        primaryTerms = dictSnapshot,
+                        fallbackTerms = quickTranslatorTerms,
+                    )
+                    val selectedDictionary = selectNmtDictionaries(mergedTerms, sourceContent)
                     val dictionaryFingerprint = nmtDictionaryFingerprint(
                         dictionary = selectedDictionary,
                         memoryRevision = storyContextProvider().memoryRevision,
@@ -1505,7 +1590,13 @@ class TranslateChapterUseCase(
                                 nmtResult.qualityReport.missingRequiredTerms.size,
                         )
                     }
-                    nmtResult.text
+                    MlKitDictionaryEnforcer.enforce(
+                        sourceCjk = sourceContent,
+                        translatedVi = nmtResult.text,
+                        dictionaries = selectedDictionary,
+                        canonicalMemory = storyContextProvider().canonicalMemory,
+                        hanVietResolver = { quickTranslationGateway.hanViet(it, quickPhonetics) },
+                    )
                 }
                 TranslationConstants.PROVIDER_LOCAL_AI -> runCatching {
                     val gateway = localAiTranslationGateway
@@ -1675,7 +1766,7 @@ class TranslateChapterUseCase(
                     "AI_STAGE=chunk_split depth=${splitDepth + 1} " +
                         "count=${splitChunks.size} maxChars=$splitMaxChars"
                 )
-                val translatedSplitChunks = mutableListOf<TextChunk>()
+                val translatedSplitChunks = mutableMapOf<Int, String>()
                 for (splitChunk in splitChunks) {
                     val internalContext = AiTranslationChunkPlanner.contextFor(
                         chunks = splitChunks,
@@ -1718,11 +1809,13 @@ class TranslateChapterUseCase(
                         book = book,
                     )
                     if (splitResult.isFailure) return splitResult
-                    translatedSplitChunks += splitChunk.copy(
-                        content = splitResult.getOrThrow(),
-                    )
+                    translatedSplitChunks[splitChunk.index] = splitResult.getOrThrow()
                 }
-                val merged = ContentChunker.merge(translatedSplitChunks)
+                val merged = ContentChunker.mergeTranslated(
+                    sourceChunks = splitChunks,
+                    translatedByIndex = translatedSplitChunks,
+                    targetLanguage = targetLanguage,
+                )
                 ContentChunker.restoreLayout(chunk, merged)?.let {
                     return Result.success(it)
                 }
@@ -1815,8 +1908,35 @@ class TranslateChapterUseCase(
                 } else null
             }
         if (base == null) return null
+
+        var effectiveModel = base.model
+        var effectiveRuntimeOptions = base.runtimeOptions
+
+        // 1. Check per-book Model override
+        val perBookModelId = book?.getTranslationModelProfileId()
+        if (!perBookModelId.isNullOrBlank()) {
+            val overrideModel = aiProfileGateway.getModelConfig(perBookModelId)
+            if (overrideModel != null) {
+                effectiveModel = overrideModel
+            }
+        }
+
+        // 2. Check per-book Route Profile (AI Combo) override
+        val perBookRouteId = book?.getTranslationRouteProfileId()
+        if (!perBookRouteId.isNullOrBlank()) {
+            effectiveRuntimeOptions = if (perBookRouteId == "none") {
+                effectiveRuntimeOptions.copy(routeProfileId = "")
+            } else {
+                effectiveRuntimeOptions.copy(routeProfileId = perBookRouteId)
+            }
+        }
+
         val effectivePrompt = resolveEffectiveTranslationPrompt(book, base.promptTemplate)
-        return base.copy(promptTemplate = effectivePrompt)
+        return base.copy(
+            model = effectiveModel,
+            runtimeOptions = effectiveRuntimeOptions,
+            promptTemplate = effectivePrompt
+        )
     }
 
     private suspend fun resolveRewritePreset(book: Book? = null): AiTaskPresetConfig? {
@@ -2031,37 +2151,134 @@ class TranslateChapterUseCase(
     }
 
     private suspend fun translateWithGoogle(text: String, targetLanguage: String): Result<String> {
-        val url = "https://translate.googleapis.com/translate_a/single"
-        val response = okHttpClient.newCallStrResponse {
-            url(url)
-            postForm(
-                mapOf(
-                    "client" to "gtx",
-                    "sl" to "auto",
-                    "tl" to targetLanguage,
-                    "dj" to "1",
-                    "dt" to "t",
-                    "ie" to "UTF-8",
-                    "q" to text,
+        return io.legado.app.data.repository.GoogleTranslateWebClient.translate(text, targetLanguage)
+    }
+
+    private suspend fun translateWithGooglePreservingLayout(
+        chunk: TextChunk,
+        sourceContent: String,
+        targetLanguage: String,
+        dictionaries: List<DictPair>,
+        quickPhonetics: List<DictPair>,
+        pronounMode: QuickTranslationPronounMode = QuickTranslationPronounMode.AUTO,
+        storyMemorySnapshot: List<CanonicalTranslationMemory> = emptyList(),
+        bookSourceLanguage: String? = null,
+    ): String {
+        if (sourceContent.isBlank()) return sourceContent
+        val paragraphCount = chunk.paragraphSeparators.size + 1
+        val sourceLanguage = bookSourceLanguage?.takeIf { it.isNotBlank() && !it.equals("auto", ignoreCase = true) }
+            ?: inferMlKitSourceLanguageHint(sourceContent, targetLanguage)
+        val paragraphParts = splitForExpectedParagraphCount(sourceContent, paragraphCount)
+            ?: sourceContent.split(Regex("(?:\r?\n)+")).filter { it.isNotEmpty() }
+
+        return buildList(paragraphParts.size) {
+            for (paragraph in paragraphParts) {
+                val translated = translateGoogleParagraph(
+                    paragraph = paragraph,
+                    targetLanguage = targetLanguage,
+                    sourceLanguage = sourceLanguage,
+                    dictionaries = dictionaries,
+                    quickPhonetics = quickPhonetics,
+                    storyMemorySnapshot = storyMemorySnapshot,
                 )
-            )
+                val neutralized = if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE) {
+                    val healedGrammar = MlKitGrammarPostProcessor.process(
+                        text = translated,
+                        sourceCjk = paragraph,
+                        pronounMode = pronounMode,
+                    )
+                    val capitalized = VietnameseTranslationPostProcessor.capitalizeSentences(healedGrammar)
+                    MlKitPronounNeutralizer.neutralize(
+                        text = capitalized,
+                        mode = pronounMode,
+                    )
+                } else {
+                    translated
+                }
+                add(neutralized)
+            }
+        }.joinToString("\n\n")
+    }
+
+    private suspend fun translateGoogleParagraph(
+        paragraph: String,
+        targetLanguage: String,
+        sourceLanguage: String?,
+        dictionaries: List<DictPair>,
+        quickPhonetics: List<DictPair>,
+        storyMemorySnapshot: List<CanonicalTranslationMemory>,
+    ): String {
+        if (paragraph.isBlank()) return paragraph
+        if (paragraph.none { it.isLetter() }) return paragraph
+
+        if (paragraph.length > 800) {
+            val sentences = paragraph.split(Regex("(?<=[。！？!?\n])")).filter { it.isNotEmpty() }
+            val translatedSentences = ArrayList<String>(sentences.size)
+            for (sentence in sentences) {
+                translatedSentences.add(
+                    translateGoogleParagraph(
+                        paragraph = sentence,
+                        targetLanguage = targetLanguage,
+                        sourceLanguage = sourceLanguage,
+                        dictionaries = dictionaries,
+                        quickPhonetics = quickPhonetics,
+                        storyMemorySnapshot = storyMemorySnapshot,
+                    )
+                )
+            }
+            return TranslationFragmentJoiner.join(translatedSentences, targetLanguage)
         }
-        return if (response.isSuccessful()) {
-            runCatching {
-                val json = GSON.fromJson(response.body, GoogleTranslateResponse::class.java)
-                json?.sentences?.mapNotNull { it.trans }?.joinToString("").orEmpty()
-            }.fold(
-                onSuccess = { translatedText ->
-                    if (translatedText.isNotEmpty()) {
-                        Result.success(translatedText)
-                    } else {
-                        Result.failure(Exception("Empty translation result"))
-                    }
-                },
-                onFailure = { Result.failure(it) }
+
+        val preMaskQtTerms = if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE) {
+            quickTranslationGateway.findMatchingTerms(
+                text = paragraph,
+                projectTerms = dictionaries,
+                types = setOf(QuickDictionaryType.NAME, QuickDictionaryType.TERM),
+                minLength = 2,
             )
         } else {
-            Result.failure(Exception("HTTP ${response.code()}: ${response.message()}"))
+            emptyList()
+        }
+        val preMaskDictionaries = if (preMaskQtTerms.isNotEmpty()) {
+            mergeDictionaryTerms(primaryTerms = dictionaries, fallbackTerms = preMaskQtTerms)
+        } else {
+            dictionaries
+        }
+
+        val maskResult = if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE) {
+            MlKitDictionaryEnforcer.maskEntities(paragraph, preMaskDictionaries, storyMemorySnapshot)
+        } else {
+            MlKitDictionaryEnforcer.MaskResult(paragraph, emptyList())
+        }
+
+        val googleResult = io.legado.app.data.repository.GoogleTranslateWebClient.translate(
+            text = maskResult.maskedText,
+            targetLanguage = targetLanguage,
+            sourceLanguage = sourceLanguage ?: "auto"
+        )
+
+        return if (googleResult.isSuccess) {
+            val res = googleResult.getOrThrow()
+            val unmasked = if (maskResult.replacements.isNotEmpty()) {
+                MlKitDictionaryEnforcer.unmaskEntities(res, maskResult.replacements)
+            } else {
+                res
+            }
+            if (unmasked.isBlank() && paragraph.isNotBlank()) {
+                if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE) {
+                    quickTranslationGateway.translate(paragraph, preMaskDictionaries, quickPhonetics)
+                } else {
+                    paragraph
+                }
+            } else {
+                unmasked
+            }
+        } else {
+            if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE) {
+                quickTranslationGateway.translate(paragraph, preMaskDictionaries, quickPhonetics)
+            } else {
+                paragraph
+            }
         }
     }
 
@@ -2137,7 +2354,7 @@ class TranslateChapterUseCase(
                         )
                     )
                 }
-                return translatedSentences.joinToString("")
+                return TranslationFragmentJoiner.join(translatedSentences, targetLanguage)
         }
 
         val preMaskQtTerms = if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE) {
@@ -2882,30 +3099,31 @@ class TranslateChapterUseCase(
                     source.contains(pair.original, ignoreCase = true) &&
                     !(targetLanguageRejectsCjkForNmt(pair.translation))
             }
-            // Memory is merged before QT, so the first raw occurrence is canonical. Do not let
-            // a lower-priority QT row with another semantic type re-enter the NMT payload.
-            .distinctBy { it.original.trim().lowercase() }
             .sortedWith(
                 compareByDescending<DictPair> {
                     when (it.type) {
-                        QuickDictionaryType.NAME,
+                        QuickDictionaryType.NAME -> 3
                         QuickDictionaryType.PRONOUN -> 2
-                        QuickDictionaryType.TERM -> 1
+                        QuickDictionaryType.TERM,
+                        QuickDictionaryType.VIETPHRASE -> 1
                         else -> 0
                     }
                 }.thenByDescending { it.original.length }
                     .thenBy { it.original.lowercase() }
                     .thenBy { it.type.name },
             )
+            .distinctBy { it.original.trim().lowercase() }
             .toList()
         val hard = candidates.filter {
             it.type == QuickDictionaryType.NAME ||
-                it.type == QuickDictionaryType.PRONOUN
-        }.take(16)
+                it.type == QuickDictionaryType.PRONOUN ||
+                it.type == QuickDictionaryType.TERM ||
+                it.type == QuickDictionaryType.VIETPHRASE
+        }.take(32)
         val hardKeys = hard.map { it.original.trim().lowercase() }.toSet()
         val soft = candidates
             .filterNot { it.original.trim().lowercase() in hardKeys }
-            .take(48)
+            .take(32)
         return (hard + soft).also { selected ->
             synchronized(nmtProjectionCache) {
                 nmtProjectionCache[cacheKey] = selected
@@ -2999,6 +3217,7 @@ class TranslateChapterUseCase(
         text: String,
         targetLanguage: String,
         isRewrite: Boolean = false,
+        preserveParagraphStructure: Boolean = false,
     ): String {
         val sanitizedText = TranslationContentSanitizer.sanitize(text)
         return if (targetLanguage == TranslationConstants.TARGET_VIETNAMESE) {
@@ -3010,9 +3229,14 @@ class TranslateChapterUseCase(
             )
             val fixedDialogue = VietnameseTranslationPostProcessor.fixContradictoryDialoguePronouns(cleanedNames)
             val fixedForeign = VietnameseTranslationPostProcessor.fixRogueForeignHanVietNames(fixedDialogue)
+            val withDialogue = if (preserveParagraphStructure) {
+                fixedForeign
+            } else {
+                VietnameseTranslationPostProcessor.formatDialogueAsLines(fixedForeign)
+            }
             val capitalized = VietnameseTranslationPostProcessor.capitalizeSentences(
                 VietnameseTranslationPostProcessor.cleanRogueBooleanLiterals(
-                    fixedForeign
+                    withDialogue
                 )
             )
             if (isRewrite) {

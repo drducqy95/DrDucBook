@@ -29,6 +29,8 @@ data class ResolvedMediaVariant(
     val durationMs: Long? = null,
     val drmUnsupported: Boolean = false,
     val downloadFileName: String? = null,
+    val drmScheme: String? = null,
+    val drmKeys: String? = null,
 )
 
 data class ResolvedSubtitleTrack(

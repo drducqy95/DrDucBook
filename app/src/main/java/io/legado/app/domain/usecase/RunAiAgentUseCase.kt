@@ -80,6 +80,25 @@ class RunAiAgentUseCase(
                     trace += traceStep(trace, TRACE_RESPONSE, it)
                 }
 
+                if (toolTrace.pendingToolCalls().isEmpty()) {
+                    val extracted = io.legado.app.domain.agent.EmbeddedToolCallParser.extract(roundText.toString())
+                    if (extracted.isNotEmpty()) {
+                        extracted.forEach { item ->
+                            toolTrace.append(
+                                AiStreamEvent.ToolCallDelta(
+                                    id = item.toolCall.id,
+                                    name = item.toolCall.name,
+                                    argumentsDelta = item.toolCall.arguments,
+                                )
+                            )
+                            val idx = finalText.indexOf(item.rawBlock)
+                            if (idx >= 0) {
+                                finalText.delete(idx, idx + item.rawBlock.length)
+                            }
+                        }
+                    }
+                }
+
                 val toolCalls = toolTrace.pendingToolCalls().map { it.withCanonicalToolName() }
                 if (toolCalls.isEmpty()) {
                     return finish(AgentRunResult(

@@ -18,6 +18,7 @@ data class AssetDeliveryUiState(
     val totalBytes: Long = 0L,
     val downloadedPath: String? = null,
     val downloadedMimeType: String? = null,
+    val postImportPath: String? = null,
     val errorMessage: String? = null,
 ) {
     val selectedItem: AssetDeliveryItemUi?
@@ -52,6 +53,9 @@ data class AssetDeliveryItemUi(
     val sizeText: String,
     val detail: String,
     val sha256Short: String,
+    val downloadable: Boolean = true,
+    val downloadUnavailableReason: String? = null,
+    val openable: Boolean = true,
 )
 
 enum class AssetDeliveryStatus {

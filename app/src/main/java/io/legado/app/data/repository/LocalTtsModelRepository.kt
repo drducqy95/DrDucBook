@@ -8,12 +8,15 @@ import io.legado.app.domain.model.LocalTtsModelInfo
 import io.legado.app.domain.model.LocalTtsModelTestResult
 import io.legado.app.domain.model.LocalTtsVoiceInfo
 import io.legado.app.model.ReadAloud
+import io.legado.app.model.ReadBook
 import io.legado.app.model.tts.LocalTtsModel
 import io.legado.app.model.tts.LocalTtsModelImporter
 import io.legado.app.model.tts.LocalTtsModelRegistry
 import io.legado.app.model.tts.LocalTtsSynthesisEngine
 import io.legado.app.model.tts.PiperOnnxTtsEngine
 import io.legado.app.model.tts.ValtecOnnxTtsEngine
+import io.legado.app.model.tts.VieNeuAudioCppTtsEngine
+import io.legado.app.model.tts.VieNeuNanoOnnxEngine
 import io.legado.app.model.tts.ZeroTtsOnnxEngine
 import io.legado.app.model.tts.parseLocalTtsEngine
 import io.legado.app.ui.config.readConfig.ReadConfig
@@ -49,6 +52,7 @@ class LocalTtsModelRepository(
     override suspend fun deleteModel(modelId: String) = withContext(Dispatchers.IO) {
         check(registry.delete(modelId)) { "Không thể xóa model TTS local" }
         if (parseLocalTtsEngine(ReadConfig.ttsEngine)?.modelId == modelId) {
+            ReadBook.book?.setTtsEngine(null)
             ReadConfig.ttsEngine = null
             ReadAloud.upReadAloudClass()
         }
@@ -66,6 +70,8 @@ class LocalTtsModelRepository(
                 LocalTtsModelRegistry.ENGINE_VALTEC_VITS,
                 LocalTtsModelRegistry.ENGINE_PIPER_VITS,
                 LocalTtsModelRegistry.ENGINE_ZEROTTS,
+                LocalTtsModelRegistry.ENGINE_VIENEU_AUDIO_CPP,
+                LocalTtsModelRegistry.ENGINE_VIENEU_NANO_ONNX,
             )
         ) {
             return@withContext LocalTtsModelTestResult(
@@ -103,6 +109,7 @@ class LocalTtsModelRepository(
         val model = withContext(Dispatchers.IO) { registry.get(modelId) }
             ?: error("Không tìm thấy model TTS")
         require(model.voices.any { it.id == voiceId }) { "Voice không tồn tại trong model" }
+        ReadBook.book?.setTtsEngine(null)
         ReadConfig.ttsEngine = model.engineValue(voiceId)
         ReadAloud.upReadAloudClass()
         refresh()
@@ -130,7 +137,9 @@ class LocalTtsModelRepository(
             sizeBytes = sizeBytes,
             runtimeReady = engine == LocalTtsModelRegistry.ENGINE_VALTEC_VITS ||
                 engine == LocalTtsModelRegistry.ENGINE_PIPER_VITS ||
-                engine == LocalTtsModelRegistry.ENGINE_ZEROTTS,
+                engine == LocalTtsModelRegistry.ENGINE_ZEROTTS ||
+                engine == LocalTtsModelRegistry.ENGINE_VIENEU_AUDIO_CPP ||
+                engine == LocalTtsModelRegistry.ENGINE_VIENEU_NANO_ONNX,
         )
     }
 
@@ -138,6 +147,8 @@ class LocalTtsModelRepository(
         LocalTtsModelRegistry.ENGINE_VALTEC_VITS -> ValtecOnnxTtsEngine(model)
         LocalTtsModelRegistry.ENGINE_PIPER_VITS -> PiperOnnxTtsEngine(context, model)
         LocalTtsModelRegistry.ENGINE_ZEROTTS -> ZeroTtsOnnxEngine(model)
+        LocalTtsModelRegistry.ENGINE_VIENEU_AUDIO_CPP -> VieNeuAudioCppTtsEngine(context, model)
+        LocalTtsModelRegistry.ENGINE_VIENEU_NANO_ONNX -> VieNeuNanoOnnxEngine(context, model)
         else -> error("Runtime chưa hỗ trợ engine ${model.engine}")
     }
 }

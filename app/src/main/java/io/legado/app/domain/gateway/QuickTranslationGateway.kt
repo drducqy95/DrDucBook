@@ -17,19 +17,24 @@ interface QuickTranslationGateway {
     /** Loads the mmap/trie pack off the reader's critical path. */
     fun warmUp() = Unit
 
+    /** Invalidates runtime caches and reloads dictionary pack dynamically. */
+    fun reloadPack() = Unit
+
     fun translate(
         text: String,
         projectTerms: List<DictPair> = emptyList(),
         customPhonetics: List<DictPair> = emptyList(),
     ): String
 
+    @Deprecated("Pronoun mode removed in Pure QT")
     fun translate(
         text: String,
         projectTerms: List<DictPair>,
         customPhonetics: List<DictPair>,
         pronounMode: QuickTranslationPronounMode?,
-    ): String = translate(text, projectTerms, customPhonetics, pronounMode, null)
+    ): String = translate(text, projectTerms, customPhonetics)
 
+    @Deprecated("Pronoun mode and beam search removed in Pure QT")
     fun translate(
         text: String,
         projectTerms: List<DictPair>,
@@ -42,26 +47,28 @@ interface QuickTranslationGateway {
         text: String,
         projectTerms: List<DictPair> = emptyList(),
         customPhonetics: List<DictPair> = emptyList(),
-    ): MappedTranslation = translateMapped(text, projectTerms, customPhonetics, null)
+    ): MappedTranslation {
+        val translated = translate(text, projectTerms, customPhonetics)
+        val mapping = alignedParagraphMapping(text, translated, "quick_translator")
+        return MappedTranslation(translated, mapping.segments, mapping.engine)
+    }
 
+    @Deprecated("Pronoun mode removed in Pure QT")
     fun translateMapped(
         text: String,
         projectTerms: List<DictPair>,
         customPhonetics: List<DictPair>,
         pronounMode: QuickTranslationPronounMode?,
-    ): MappedTranslation = translateMapped(text, projectTerms, customPhonetics, pronounMode, null)
+    ): MappedTranslation = translateMapped(text, projectTerms, customPhonetics)
 
+    @Deprecated("Pronoun mode and beam search removed in Pure QT")
     fun translateMapped(
         text: String,
         projectTerms: List<DictPair>,
         customPhonetics: List<DictPair>,
         pronounMode: QuickTranslationPronounMode?,
         beamWidth: Int?,
-    ): MappedTranslation {
-        val translated = translate(text, projectTerms, customPhonetics, pronounMode, beamWidth)
-        val mapping = alignedParagraphMapping(text, translated, "quick_translator")
-        return MappedTranslation(translated, mapping.segments, mapping.engine)
-    }
+    ): MappedTranslation = translateMapped(text, projectTerms, customPhonetics)
 
     fun hanViet(
         text: String,

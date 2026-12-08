@@ -16,18 +16,26 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 
 object VbookPluginImporter {
+
+    suspend fun importTts(context: Context, uri: Uri): List<io.legado.app.data.entities.HttpTTS> =
+        VbookTtsEngine.importPlugin(context, uri)
 
     suspend fun import(context: Context, uri: Uri): BookSource = withContext(Dispatchers.IO) {
         val pluginRoot = File(context.filesDir, "vbook_plugins").apply { mkdirs() }
         val staging = File(pluginRoot, "import_${UUID.randomUUID()}")
         check(staging.mkdirs()) { "Cannot create temporary VBook plugin directory" }
+        val tempArchive = File(staging, "package_${UUID.randomUUID()}.zip")
         try {
             context.contentResolver.openInputStream(uri)?.buffered()?.use { input ->
-                unzipSafely(input, staging)
+                tempArchive.outputStream().buffered().use { output ->
+                    input.copyTo(output)
+                }
             } ?: throw IOException("Cannot read VBook plugin package")
+            unzipSafely(tempArchive, staging)
+            tempArchive.delete()
 
             val extractedRoot = staging.walkTopDown()
                 .maxDepth(4)
@@ -79,13 +87,14 @@ object VbookPluginImporter {
         }
     }
 
-    private fun unzipSafely(input: java.io.InputStream, target: File) {
+    internal fun unzipSafely(archive: File, target: File) {
         val canonicalTarget = target.canonicalFile
         var entryCount = 0
         var totalBytes = 0L
-        ZipInputStream(input).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
+        ZipFile(archive).use { zip ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
                 entryCount++
                 if (entryCount > MAX_ENTRIES) throw IOException("VBook package has too many files")
                 val normalized = entry.name.replace('\\', '/')
@@ -103,28 +112,28 @@ object VbookPluginImporter {
                     destination.mkdirs()
                 } else {
                     destination.parentFile?.mkdirs()
-                    destination.outputStream().buffered().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        var entryBytes = 0L
-                        while (true) {
-                            val read = zip.read(buffer)
-                            if (read < 0) break
-                            entryBytes += read
-                            totalBytes += read
-                            if (entryBytes > MAX_ENTRY_BYTES || totalBytes > MAX_TOTAL_BYTES) {
-                                throw IOException("VBook package exceeds extracted size limit")
+                    zip.getInputStream(entry).use { input ->
+                        destination.outputStream().buffered().use { output ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            var entryBytes = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                entryBytes += read
+                                totalBytes += read
+                                if (entryBytes > MAX_ENTRY_BYTES || totalBytes > MAX_TOTAL_BYTES) {
+                                    throw IOException("VBook package exceeds extracted size limit")
+                                }
+                                output.write(buffer, 0, read)
                             }
-                            output.write(buffer, 0, read)
                         }
                     }
                 }
-                zip.closeEntry()
-                entry = zip.nextEntry
             }
         }
     }
 
-    private fun validatePlugin(directory: File): JSONObject {
+    internal fun validatePlugin(directory: File): JSONObject {
         val manifest = File(directory, MANIFEST_NAME)
         val root = try {
             JSONObject(manifest.readText(Charsets.UTF_8))
@@ -176,7 +185,7 @@ object VbookPluginImporter {
     private fun File.relativeScriptName(root: File): String =
         canonicalFile.toRelativeString(root.canonicalFile).replace('\\', '/')
 
-    private fun installAtomically(pluginRoot: File, extractedRoot: File, pluginId: String) {
+    internal fun installAtomically(pluginRoot: File, extractedRoot: File, pluginId: String) {
         val target = File(pluginRoot, pluginId)
         val installing = File(pluginRoot, "${pluginId}_installing")
         val backup = File(pluginRoot, "${pluginId}_backup")
@@ -350,7 +359,7 @@ object VbookPluginImporter {
         }
     }.getOrNull()
 
-    private const val MANIFEST_NAME = "plugin.json"
+    internal const val MANIFEST_NAME = "plugin.json"
     private const val CONFIG_LOGIN_URL = "@js:function login(){}"
     private const val MAX_ENTRIES = 2_000
     private const val MAX_ENTRY_BYTES = 20L * 1024L * 1024L

@@ -13,7 +13,7 @@ object ReadTtsConfig {
     private const val defaultSpeechRate = 5
 
     val speechRatePlay: Int
-        get() = if (ttsFollowSys) defaultSpeechRate else ttsSpeechRate
+        get() = if (ttsFollowSys) defaultSpeechRate else (ttsSpeechRate.takeIf { it > 0 } ?: defaultSpeechRate)
 
     var ttsEngine by prefDelegate<String?>(
         PreferKey.ttsEngine,
@@ -30,6 +30,14 @@ object ReadTtsConfig {
         5
     )
 
+    var ttsPitch by prefDelegate(
+        PreferKey.ttsPitch,
+        10
+    )
+
+    val pitchPlay: Float
+        get() = if (ttsFollowSys) 1.0f else (ttsPitch.coerceIn(5, 20) / 10f)
+
     var ttsTimer by prefDelegate(
         PreferKey.ttsTimer,
         0
@@ -38,6 +46,26 @@ object ReadTtsConfig {
     var ttsParagraphInterval by prefDelegate(
         PreferKey.ttsParagraphInterval,
         0
+    )
+
+    var ttsBgmEnabled by prefDelegate(
+        PreferKey.ttsBgmEnabled,
+        false
+    )
+
+    var ttsBgmVolume by prefDelegate(
+        PreferKey.ttsBgmVolume,
+        30
+    )
+
+    var ttsBgmPath by prefDelegate<String?>(
+        PreferKey.ttsBgmPath,
+        null
+    )
+
+    var ttsBgmTracks by prefDelegate(
+        PreferKey.ttsBgmTracks,
+        ""
     )
 
     var ignoreAudioFocus by prefDelegate(

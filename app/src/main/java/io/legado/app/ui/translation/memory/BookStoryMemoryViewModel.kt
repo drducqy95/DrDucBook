@@ -10,6 +10,7 @@ import io.legado.app.domain.model.AiTranslationStoryEntity
 import io.legado.app.domain.model.AiTranslationStoryMemoryKind
 import io.legado.app.domain.model.AiTranslationStoryMemorySnapshot
 import io.legado.app.domain.model.AiTranslationStoryRelationship
+import io.legado.app.domain.model.StoryRelationshipCatalog
 import io.legado.app.domain.model.AiTranslationStoryTimeline
 import io.legado.app.domain.model.AiTranslationTimelineCharacter
 import io.legado.app.domain.model.AiTranslationWorldEntry
@@ -280,18 +281,19 @@ class BookStoryMemoryViewModel(
                 )
             }
             snapshot.relationships.forEach { relationship ->
-                val typeTag = relationship.relationship.takeIf(String::isNotBlank)
-                val relTitle = if (typeTag != null) {
-                    "[$typeTag] ${relationship.source} ⇄ ${relationship.target}"
-                } else {
-                    "${relationship.source} ⇄ ${relationship.target}"
-                }
+                val (canonicalRel, defaultApp) = StoryRelationshipCatalog.resolveRelationAndAppellation(relationship.relationship)
+                val appellation = relationship.appellation.ifBlank { defaultApp }
+                val relTitle = "[$canonicalRel] ${relationship.source} ⇄ ${relationship.target}"
+                val subtitle = buildList {
+                    if (appellation.isNotBlank()) add("Xưng hô: $appellation")
+                    if (relationship.description.isNotBlank()) add(relationship.description)
+                }.joinToString(" · ")
                 add(
                     StoryMemoryItemUi(
                         id = TranslationStoryMemoryUseCase.relationshipKey(relationship),
                         kind = AiTranslationStoryMemoryKind.RELATIONSHIP,
                         title = relTitle,
-                        subtitle = relationship.description.takeIf(String::isNotBlank).orEmpty(),
+                        subtitle = subtitle,
                         chapterIndex = relationship.chapterIndex.takeIf { it >= 0 },
                     )
                 )
@@ -759,6 +761,9 @@ class BookStoryMemoryViewModel(
         type = relationship,
         description = description,
         chapterIndexText = chapterIndex.takeIf { it >= 0 }?.toString().orEmpty(),
+        appellation = appellation.ifBlank {
+            StoryRelationshipCatalog.resolveAppellation(relationship)
+        },
     )
 
     private fun AiTranslationWorldEntry.toDraft(id: String) = StoryMemoryEditorDraft(
@@ -822,13 +827,19 @@ class BookStoryMemoryViewModel(
         )
     }
 
-    private fun StoryMemoryEditorDraft.toRelationship() = AiTranslationStoryRelationship(
-        source = primary.trim().also { require(it.isNotEmpty()) },
-        target = secondary.trim().also { require(it.isNotEmpty()) },
-        relationship = type.trim().also { require(it.isNotEmpty()) },
-        description = description.trim(),
-        chapterIndex = chapterIndexText.toIntOrNull() ?: -1,
-    )
+    private fun StoryMemoryEditorDraft.toRelationship(): AiTranslationStoryRelationship {
+        val relType = type.trim().also { require(it.isNotEmpty()) }
+        val (canonical, defaultApp) = StoryRelationshipCatalog.resolveRelationAndAppellation(relType)
+        val finalAppellation = appellation.trim().ifBlank { defaultApp }
+        return AiTranslationStoryRelationship(
+            source = primary.trim().also { require(it.isNotEmpty()) },
+            target = secondary.trim().also { require(it.isNotEmpty()) },
+            relationship = canonical,
+            description = description.trim(),
+            chapterIndex = chapterIndexText.toIntOrNull() ?: -1,
+            appellation = finalAppellation,
+        )
+    }
 
     private fun StoryMemoryEditorDraft.toWorldEntry(oldTarget: String? = null): AiTranslationWorldEntry {
         val baseRefs = aliasesOrRefsText.lines().map(String::trim).filter(String::isNotBlank)

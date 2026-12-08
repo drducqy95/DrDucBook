@@ -143,15 +143,20 @@ class VbookImportViewModel(
                     }
                 }
                 _uiState.update { it.copy(installing = false) }
-                _effects.tryEmit(
-                    VbookImportEffect.ShowMessage(
-                        application.getString(
-                            R.string.vbook_registry_import_result,
-                            report.installedCount,
-                            report.failedCount,
-                        )
-                    )
+                val baseMsg = application.getString(
+                    R.string.vbook_registry_import_result,
+                    report.installedCount,
+                    report.failedCount,
                 )
+                val fullMsg = if (report.failedCount > 0) {
+                    val failures = report.results
+                        .filter { !it.installed }
+                        .joinToString("; ") { "${it.name}: ${it.message}" }
+                    "$baseMsg ($failures)"
+                } else {
+                    baseMsg
+                }
+                _effects.tryEmit(VbookImportEffect.ShowMessage(fullMsg))
                 loadPreview()
             } catch (error: CancellationException) {
                 throw error

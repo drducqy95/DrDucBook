@@ -102,22 +102,63 @@ internal object DropCapHtmlSupport {
         EpubAlignmentTagHandler,
     )
 
-    fun lineIndents(spanned: Spanned, layout: StaticLayout): IntArray? {
-        val spans = spanned.getSpans(0, spanned.length, DropCapLayoutSpan::class.java)
-        if (spans.isEmpty()) return null
-        val indents = IntArray(
-            (layout.lineCount + spans.size * lineCount + 1).coerceAtLeast(1),
-        )
-        spans.forEach { span ->
-            val startLine = layout.getLineForOffset(spanned.getSpanStart(span))
-            val indent = span.indent
-            repeat(lineCount) { offset ->
-                val line = startLine + offset
-                if (line in indents.indices) {
-                    indents[line] = maxOf(indents[line], indent)
+    fun lineIndents(
+        spanned: Spanned,
+        layout: StaticLayout,
+        defaultIndentPx: Int = 0,
+        baseTextSize: Float = 0f,
+    ): IntArray? {
+        val dropCapSpans = spanned.getSpans(0, spanned.length, DropCapLayoutSpan::class.java)
+        if (dropCapSpans.isNotEmpty()) {
+            val indents = IntArray(
+                (layout.lineCount + dropCapSpans.size * lineCount + 1).coerceAtLeast(1),
+            )
+            dropCapSpans.forEach { span ->
+                val startLine = layout.getLineForOffset(spanned.getSpanStart(span))
+                val indent = span.indent
+                repeat(lineCount) { offset ->
+                    val line = startLine + offset
+                    if (line in indents.indices) {
+                        indents[line] = maxOf(indents[line], indent)
+                    }
                 }
             }
+            return indents
         }
+
+        // Đoạn văn không có DropCap: kiểm tra xem có cần thụt lề đầu dòng không
+        val alignSpan = spanned.getSpans(0, spanned.length, EpubTextAlignmentSpan::class.java).lastOrNull()
+        if (alignSpan?.alignment == Layout.Alignment.ALIGN_CENTER) {
+            return null // Tiêu đề hoặc thơ căn giữa -> không thụt lề
+        }
+
+        val indentSpan = spanned.getSpans(0, spanned.length, EpubTextIndentSpan::class.java).lastOrNull()
+        val indentPx = when {
+            indentSpan != null -> {
+                val value = indentSpan.value
+                when {
+                    value == "none" || value == "0" -> 0
+                    value.endsWith("em") -> {
+                        val factor = value.removeSuffix("em").toFloatOrNull() ?: 2f
+                        (factor * (if (baseTextSize > 0f) baseTextSize else 40f)).toInt()
+                    }
+                    value.endsWith("pt") -> {
+                        val pt = value.removeSuffix("pt").toFloatOrNull() ?: 20f
+                        ((pt / 12f) * (if (baseTextSize > 0f) baseTextSize else 40f)).toInt()
+                    }
+                    value.endsWith("px") -> {
+                        value.removeSuffix("px").toIntOrNull() ?: defaultIndentPx
+                    }
+                    else -> defaultIndentPx
+                }
+            }
+            else -> defaultIndentPx
+        }
+
+        if (indentPx <= 0) return null
+
+        val indents = IntArray(maxOf(layout.lineCount, 2))
+        indents[0] = indentPx
         return indents
     }
 
@@ -158,6 +199,10 @@ internal data class EpubTextAlignmentSpan(
     }
 }
 
+internal data class EpubTextIndentSpan(
+    val value: String,
+)
+
 private object EpubAlignmentTagHandler : Html.TagHandler {
     private data class Start(val tag: String)
 
@@ -169,7 +214,10 @@ private object EpubAlignmentTagHandler : Html.TagHandler {
     ) {
         val builder = output ?: return
         val normalized = tag?.lowercase().orEmpty()
-        if (!normalized.startsWith("legado-align-")) return
+        val isAlign = normalized.startsWith("legado-align-")
+        val isIndent = normalized.startsWith("legado-indent-")
+        if (!isAlign && !isIndent) return
+
         if (opening) {
             builder.setSpan(
                 Start(normalized),
@@ -185,8 +233,13 @@ private object EpubAlignmentTagHandler : Html.TagHandler {
         val from = builder.getSpanStart(start)
         builder.removeSpan(start)
         if (from < builder.length) {
+            val span: Any = if (isAlign) {
+                EpubTextAlignmentSpan(normalized.removePrefix("legado-align-"))
+            } else {
+                EpubTextIndentSpan(normalized.removePrefix("legado-indent-"))
+            }
             builder.setSpan(
-                EpubTextAlignmentSpan(normalized.removePrefix("legado-align-")),
+                span,
                 from,
                 builder.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,

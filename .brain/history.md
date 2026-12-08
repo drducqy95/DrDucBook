@@ -68,3 +68,98 @@
 - Pruning prefix `nextLiteralAfterFirstSlot` trong `SourceTemplate` và `leadingSlotTemplatesAt` loại bỏ >95% recursion templates sai (tmpl giảm từ 939ms xuống ~420ms).
 - Toàn bộ 63 unit tests `QuickTranslationRepositoryTest` passed 100%.
 - Kiểm tra thực tế trên LDPlayer emulator-5554 trên NỘI DUNG CHƯA CÓ CACHE (Cache-Miss): Dịch chương mới chưa cache giảm từ 3.6s xuống 1.68s - 1.95s (tổng cộng giảm 3.86x so với mốc gốc 7.5s); Dịch UI văn bản chưa cache giảm xuống 500ms - 760ms; Lật trang cache-hit duy trì 22ms - 33ms mượt mà 60 FPS, hoàn toàn hết giật khựng.
+
+---
+## Session: 2026-10-22 21:47
+
+### Working On
+- Feature: MASTER_P112_P120_CULTIVATION_AND_AVATAR
+- Phase: COMPLETED
+
+### Notes
+- Hoan tat Master Plan P112-P120: Ban do Cap 4, Avatar Dong 14 Layers, Khoi dau Pham nhan 100%, 7 Dai Dao Thong den Dao To, 10/10 Tests Pass, APK debug released.
+
+
+## 2026-11-03 20:25 - Milestone P169 Completed
+- Fixed prefix hijacking in HachimiOnnxTranslator.kt (matchedPrefix >= 2 for forced token, matchedPrefix == 1 uses PREFIX_CONTINUATION_BIAS = 15f).
+- Fixed duplicated tail noun in canonicalizeHachimiNameOutputs (eliminated duplicate 'Hệ thống' in '[Hương Hỏa Thành Thần Chứng Đạo Hệ Thống').
+- Verified on live Huawei Nova 12i device screen: 'Tống Đại Sơn' preserved, 'Tống Huyền Thanh' god statue respected, 'Hương Hỏa Thành Thần Chứng Đạo Hệ Thống' clean.
+- 14/14 unit tests passed in HachimiNmtMemoryPolicyTest.
+
+---
+## Session: 2026-11-03 21:55
+
+### Working On
+- Feature: Filter VBook UI & Release Signed APK
+- Phase: P170-COMPLETED
+
+### Notes
+- Loc bo hien thi UI VBook ngoai nguon sach, giu nguyen About va Nguon sach, tinh chinh mo ta EnViT5 thanh Mo hinh dich Anh - Viet da the loai, vuot qua 14/14 unit test va hoan thanh build release co ky so chinh thuc DrDucBook, cai dat thanh cong len Huawei Nova 12i.
+
+---
+## Session: 2026-11-06 00:31
+
+### Working On
+- Feature: Oriental Calligraphic Cover 2D Auto-Fit & Typography Clamping
+- Phase: COMPLETED
+
+### Notes
+- Hoan thanh P178 va P179: Anh bia chi khau co dien typography 2D auto-fit, doc song ngu lien dong, tu dien offline SQLite Dictd bo 3 va nut loa TTS native, build va cai dat APK len Huawei Nova 12 SE.
+
+---
+## Session: 2026-11-06 15:28
+
+### Working On
+- Feature: Universal Bilingual Reading Engine
+- Phase: PHASE 3: REFLECTION
+
+### Notes
+- Hoan thanh Milestone P184: Universal Tokenizer da ngu, 5 styles ruby presentation, multi-tier fallback cascade voi Quick Translator offline, UI TranslationProgressSheet, 100% unit tests passed, verify runtime tren LDPlayer thanh cong.
+
+---
+## Session: 2026-11-07 04:20
+
+### Working On
+- Feature: DrDuc MiniRBT-h288 NER Integration & UIE Deprecation
+- Phase: PHASE 3: REFLECTION
+
+### Notes
+- Hoàn thành Milestone P187: 1) Loại bỏ hoàn toàn model cồng kềnh UIE-Micro (118.7 MB), refactor tokenizer sang BertWordPieceTokenizer; 2) Tích hợp DrDucBook MiniRBT-h288 NER v2 ONNX INT8 (11.89 MB, F1=97.60%, 19 nhãn BIO 9 danh mục) làm core deep semantic extractor; 3) Tái cấu trúc AnalyzeDownloadedEntitiesUseCase với NerEntityCandidateAccumulator và StoryRelationshipExtractor Bounded Sentence Context; 4) Cập nhật UI contract FAST_MINIRBT_NER trên EntityAnalyzerScreen và TranslationConfigScreen; 5) Đóng gói zip asset legado-nlp-minirbt-h288-onnx.zip đạt 9.30 MB (tiết kiệm 92.1% dung lượng); 6) Khắc phục lỗi overlapping entity substring bounds và ký tự phân tách tiếng Trung (ERR_0121); 7) 37/37 unit tests pass 100%, biên dịch Kotlin :app:compileAppDebugKotlin thành công sạch sẽ 0 lỗi.
+
+---
+## Session: 2026-11-07 15:41
+
+### Working On
+- Feature: Qwen Story Fine-Tune v2
+- Phase: phase-01
+
+---
+## Session: 2026-11-07 15:47
+
+### Working On
+- Feature: Structured Markdown Summary Ingestion
+- Phase: phase-01
+
+---
+## Session: 2026-11-07 15:52
+
+### Working On
+- Feature: Phase 01 Complete: Pure 5-Language SFT v2 Dataset
+- Phase: phase-01
+
+---
+## Session: 2026-11-07 16:02
+
+### Working On
+- Feature: Model Token and Vocabulary Pruning (5 Languages)
+- Phase: phase-01
+
+---
+## Session: 2026-11-10 04:15
+
+### Working On
+- Feature: Nang Cap Thuat Toan Ngu Phap Convert QT2025 Cho Dataset Studio (Milestone P196)
+- Phase: PHASE 3: REFLECTION
+
+### Notes
+- Hoan thanh toan dien: Sua loi tach da bi danh NER; Luat ghep danh xung tu dong; Dao cu phap A dich B -> B A; Khu sach rac dich/dia; Khu da nghia pho tu nhan manh '可是'; Khu san tu dien co; Batch re-convert 270 chuong (21.702 doan); 71/71 tests PASS.

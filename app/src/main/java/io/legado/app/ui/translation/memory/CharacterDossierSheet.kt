@@ -516,6 +516,16 @@ private fun RelationshipsTabContent(
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                             )
+                            val appellation = tag.appellation.ifBlank {
+                                io.legado.app.domain.model.StoryRelationshipCatalog.resolveAppellation(tag.relation)
+                            }
+                            if (appellation.isNotBlank()) {
+                                Text(
+                                    text = "Xưng hô: $appellation",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                             if (otherRaw != otherTarget) {
                                 Text(
                                     text = otherRaw,

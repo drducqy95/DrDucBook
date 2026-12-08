@@ -291,6 +291,21 @@ internal fun List<AiMessage>.toOpenAiChatMessages(): List<Map<String, Any?>> {
                     )
                 }
             }
+            message.attachments.isNotEmpty() -> {
+                val contentParts = buildList {
+                    if (message.content.isNotBlank()) {
+                        add(mapOf("type" to "text", "text" to message.content))
+                    }
+                    message.attachments.forEach { att ->
+                        if (att.mimeType.startsWith("audio/")) {
+                            add(mapOf("type" to "input_audio", "input_audio" to mapOf("data" to att.base64Data, "format" to "wav")))
+                        } else if (att.mimeType.startsWith("image/")) {
+                            add(mapOf("type" to "image_url", "image_url" to mapOf("url" to "data:${att.mimeType};base64,${att.base64Data}")))
+                        }
+                    }
+                }
+                mapOf("role" to message.role, "content" to contentParts)
+            }
             else -> mapOf("role" to message.role, "content" to message.content)
         }
     }

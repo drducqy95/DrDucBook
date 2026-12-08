@@ -46,4 +46,18 @@ class MappedDisplayTextTest {
         assertEquals(secondSource + 3, selected.sourceEnd)
         assertEquals(1f, selected.confidence)
     }
+
+    @Test
+    fun lowConfidenceMappingUsesSelectionPositionToNarrowSourceRange() {
+        val source = "甲".repeat(1_000)
+        val display = "A".repeat(100)
+        val mapping = alignedParagraphMapping(source, display, "provider")
+
+        val selected = mapping.mapSelection(80, 90)
+
+        assertTrue(selected.isMapped)
+        assertTrue(selected.confidence < MappedSelection.HIGH_CONFIDENCE_MAPPING)
+        assertTrue("Mapped start should follow the selected display position", selected.sourceStart!! > 700)
+        assertTrue("A short selection should not map to the whole source paragraph", selected.sourceEnd!! - selected.sourceStart < 200)
+    }
 }

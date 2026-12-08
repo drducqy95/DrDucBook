@@ -79,18 +79,34 @@ std::string format_prompt(
     if (roles.size() != contents.size() || roles.empty()) {
         throw std::invalid_argument("Local AI request has invalid messages");
     }
-    auto templates = common_chat_templates_init(engine->model, "");
-    common_chat_templates_inputs inputs;
-    inputs.use_jinja = true;
-    inputs.add_generation_prompt = true;
-    inputs.enable_thinking = false;
-    for (size_t i = 0; i < roles.size(); ++i) {
-        common_chat_msg message;
-        message.role = roles[i];
-        message.content = contents[i];
-        inputs.messages.push_back(std::move(message));
+    try {
+        auto templates = common_chat_templates_init(engine->model, "");
+        if (templates != nullptr) {
+            common_chat_templates_inputs inputs;
+            inputs.use_jinja = true;
+            inputs.add_generation_prompt = true;
+            inputs.enable_thinking = false;
+            for (size_t i = 0; i < roles.size(); ++i) {
+                common_chat_msg message;
+                message.role = roles[i];
+                message.content = contents[i];
+                inputs.messages.push_back(std::move(message));
+            }
+            std::string prompt = common_chat_templates_apply(templates.get(), inputs).prompt;
+            if (!prompt.empty()) {
+                return prompt;
+            }
+        }
+    } catch (...) {
+        // Fallback to standard ChatML format if Jinja fails or model lacks chat template
     }
-    return common_chat_templates_apply(templates.get(), inputs).prompt;
+
+    std::string fallback;
+    for (size_t i = 0; i < roles.size(); ++i) {
+        fallback += "<|im_start|>" + roles[i] + "\n" + contents[i] + "<|im_end|>\n";
+    }
+    fallback += "<|im_start|>assistant\n";
+    return fallback;
 }
 
 bool valid_utf8(const std::string & value) {
@@ -213,6 +229,8 @@ Java_io_legado_app_data_repository_LocalAiNativeBridge_load(
         context_params.n_threads = std::max(1, static_cast<int>(threads));
         context_params.n_threads_batch = std::max(1, static_cast<int>(batch_threads));
         context_params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
+        context_params.type_k = GGML_TYPE_Q8_0;
+        context_params.type_v = GGML_TYPE_Q8_0;
         context_params.abort_callback = [](void * data) -> bool {
             auto * flag = static_cast<std::atomic<bool> *>(data);
             return flag && flag->load();

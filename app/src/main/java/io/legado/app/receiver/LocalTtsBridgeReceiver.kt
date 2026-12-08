@@ -18,17 +18,19 @@ class LocalTtsBridgeReceiver : BroadcastReceiver() {
             IntentAction.localTtsState -> {
                 val state = intent.getIntExtra("state", Status.STOP)
                 val sessionId = intent.getLongExtra("localTtsSessionId", 0L)
-                ReadAloud.updateLocalSessionState(state, sessionId)
-                postEvent(EventBus.ALOUD_STATE, state)
+                if (ReadAloud.updateLocalSessionState(state, sessionId)) {
+                    postEvent(EventBus.ALOUD_STATE, state)
+                }
             }
             IntentAction.localTtsProgress -> {
                 val sessionId = intent.getLongExtra("localTtsSessionId", 0L)
-                ReadAloud.updateLocalSessionState(Status.PLAY, sessionId)
-                postEvent(EventBus.TTS_PROGRESS, intent.getIntExtra("chapterStart", 0))
+                if (ReadAloud.isCurrentLocalSessionEvent(sessionId)) {
+                    postEvent(EventBus.TTS_PROGRESS, intent.getIntExtra("chapterStart", 0))
+                }
             }
             IntentAction.localTtsNext -> {
                 if (ReadBook.moveToNextChapter(upContent = true)) {
-                    ReadAloud.play(appCtx, play = true, pageIndex = 0, startPos = 0)
+                    ReadAloud.waitForChapterReadyAndPlay(appCtx, play = true, pageIndex = 0, startPos = 0)
                 } else {
                     ReadAloud.stop(appCtx)
                 }
@@ -36,8 +38,14 @@ class LocalTtsBridgeReceiver : BroadcastReceiver() {
 
             IntentAction.localTtsPrev -> {
                 if (ReadBook.moveToPrevChapter(upContent = true)) {
-                    ReadAloud.play(appCtx, play = true, pageIndex = 0, startPos = 0)
+                    ReadAloud.waitForChapterReadyAndPlay(appCtx, play = true, pageIndex = 0, startPos = 0)
                 }
+            }
+            IntentAction.localTtsDuck -> {
+                io.legado.app.model.audio.TtsBgmPlayer.duck()
+            }
+            IntentAction.localTtsUnduck -> {
+                io.legado.app.model.audio.TtsBgmPlayer.unduck()
             }
         }
     }

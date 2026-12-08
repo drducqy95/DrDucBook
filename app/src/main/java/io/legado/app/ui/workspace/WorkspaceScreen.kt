@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RssFeed
@@ -57,6 +58,8 @@ import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBar
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Translate
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -67,6 +70,9 @@ fun WorkspaceRouteScreen(
     onOpenRss: () -> Unit,
     onOpenStoryWiki: () -> Unit,
     onOpenBookSourceHub: () -> Unit,
+    onOpenBatchTranslation: () -> Unit = {},
+    onOpenGame: () -> Unit = {},
+    onOpenAudiobookStudio: () -> Unit = {},
     viewModel: WorkspaceViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -76,6 +82,9 @@ fun WorkspaceRouteScreen(
     val currentOpenRss by rememberUpdatedState(onOpenRss)
     val currentOpenStoryWiki by rememberUpdatedState(onOpenStoryWiki)
     val currentOpenBookSourceHub by rememberUpdatedState(onOpenBookSourceHub)
+    val currentOpenBatchTranslation by rememberUpdatedState(onOpenBatchTranslation)
+    val currentOpenGame by rememberUpdatedState(onOpenGame)
+    val currentOpenAudiobookStudio by rememberUpdatedState(onOpenAudiobookStudio)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collectLatest { effect ->
@@ -87,6 +96,9 @@ fun WorkspaceRouteScreen(
                     WorkspaceModule.RSS -> currentOpenRss()
                     WorkspaceModule.STORY_WIKI -> currentOpenStoryWiki()
                     WorkspaceModule.BOOK_SOURCE_HUB -> currentOpenBookSourceHub()
+                    WorkspaceModule.BATCH_TRANSLATION -> currentOpenBatchTranslation()
+                    WorkspaceModule.GAME -> currentOpenGame()
+                    WorkspaceModule.AUDIOBOOK_STUDIO -> currentOpenAudiobookStudio()
                 }
             }
         }
@@ -288,16 +300,17 @@ private fun WorkspaceError(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun WorkspaceModule.label(): String = stringResource(
-    when (this) {
-        WorkspaceModule.WRITING -> R.string.writing_title
-        WorkspaceModule.EBOOK_EDITOR -> R.string.ebook_editor_title
-        WorkspaceModule.AGENT -> R.string.ai_agent_nav
-        WorkspaceModule.RSS -> R.string.workspace_rss_sources
-        WorkspaceModule.STORY_WIKI -> R.string.story_wiki_title
-        WorkspaceModule.BOOK_SOURCE_HUB -> R.string.book_source_hub_title
-    }
-)
+private fun WorkspaceModule.label(): String = when (this) {
+    WorkspaceModule.WRITING -> stringResource(R.string.writing_title)
+    WorkspaceModule.EBOOK_EDITOR -> stringResource(R.string.ebook_editor_title)
+    WorkspaceModule.AGENT -> stringResource(R.string.ai_agent_nav)
+    WorkspaceModule.RSS -> stringResource(R.string.workspace_rss_sources)
+    WorkspaceModule.STORY_WIKI -> stringResource(R.string.story_wiki_title)
+    WorkspaceModule.BOOK_SOURCE_HUB -> stringResource(R.string.book_source_hub_title)
+    WorkspaceModule.BATCH_TRANSLATION -> stringResource(R.string.batch_translation_title)
+    WorkspaceModule.GAME -> stringResource(R.string.game_hub_title)
+    WorkspaceModule.AUDIOBOOK_STUDIO -> "Studio Sách Nói"
+}
 
 private fun WorkspaceModule.icon(): ImageVector = when (this) {
     WorkspaceModule.WRITING -> Icons.Default.EditNote
@@ -306,6 +319,9 @@ private fun WorkspaceModule.icon(): ImageVector = when (this) {
     WorkspaceModule.RSS -> Icons.Default.RssFeed
     WorkspaceModule.STORY_WIKI -> Icons.Default.MenuBook
     WorkspaceModule.BOOK_SOURCE_HUB -> Icons.Default.Language
+    WorkspaceModule.BATCH_TRANSLATION -> Icons.Default.Translate
+    WorkspaceModule.GAME -> Icons.Default.SportsEsports
+    WorkspaceModule.AUDIOBOOK_STUDIO -> Icons.Default.Headphones
 }
 
 private fun WorkspaceModule.iconSlot(): IconSlot = when (this) {
@@ -315,4 +331,7 @@ private fun WorkspaceModule.iconSlot(): IconSlot = when (this) {
     WorkspaceModule.RSS -> IconSlot.WORKSPACE_RSS
     WorkspaceModule.STORY_WIKI -> IconSlot.WORKSPACE_EBOOK
     WorkspaceModule.BOOK_SOURCE_HUB -> IconSlot.NAV_EXPLORE
+    WorkspaceModule.BATCH_TRANSLATION -> IconSlot.NAV_WORKSPACE
+    WorkspaceModule.GAME -> IconSlot.NAV_WORKSPACE
+    WorkspaceModule.AUDIOBOOK_STUDIO -> IconSlot.NAV_EXPLORE
 }

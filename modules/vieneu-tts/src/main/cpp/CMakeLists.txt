@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.22.1)
+
+project(legado_vieneu_tts LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+set(AUDIOCPP_SRC "${CMAKE_CURRENT_LIST_DIR}/third_party/audio.cpp")
+if(NOT EXISTS "${AUDIOCPP_SRC}/CMakeLists.txt")
+    message(FATAL_ERROR "Pinned audio.cpp source is missing. Run scripts/setup-vieneu-tts-runtime.ps1")
+endif()
+
+set(AUDIOCPP_MODEL_SET "custom" CACHE STRING "" FORCE)
+set(AUDIOCPP_MODELS "vieneu_v3_turbo" CACHE STRING "" FORCE)
+set(AUDIOCPP_DEPLOYMENT_BUILD ON CACHE BOOL "" FORCE)
+set(AUDIOCPP_BUILD_C_API ON CACHE BOOL "" FORCE)
+set(AUDIOCPP_BUILD_NATIVE_MODEL_MANAGER OFF CACHE BOOL "" FORCE)
+set(ENGINE_ENABLE_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(ENGINE_ENABLE_NATIVE_CPU OFF CACHE BOOL "" FORCE)
+set(ENGINE_ENABLE_CPU_ALL_VARIANTS OFF CACHE BOOL "" FORCE)
+set(ENGINE_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(ENGINE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ENGINE_BUILD_EXTENDED_TESTS OFF CACHE BOOL "" FORCE)
+set(ENGINE_BUILD_MODEL_TESTS OFF CACHE BOOL "" FORCE)
+set(ENGINE_BUILD_WARMBENCH OFF CACHE BOOL "" FORCE)
+
+add_subdirectory("${AUDIOCPP_SRC}" audio-cpp)
+
+add_library(legado_vieneu_tts SHARED vieneu_tts_jni.cpp)
+target_include_directories(legado_vieneu_tts PRIVATE "${AUDIOCPP_SRC}/include")
+target_compile_options(legado_vieneu_tts PRIVATE -O3 -fvisibility=hidden)
+target_link_libraries(legado_vieneu_tts PRIVATE audiocpp android log)

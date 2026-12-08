@@ -19,8 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drducbook.app.R
-import io.legado.app.domain.model.ExternalAssetCatalog
-import io.legado.app.model.tts.LocalTtsModelImporter
 import io.legado.app.ui.book.read.sheet.ClickActionConfigSheet
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.widget.components.AppScaffold
@@ -33,13 +31,8 @@ import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 import io.legado.app.utils.canvasrecorder.CanvasRecorderFactory
-import io.legado.app.utils.FilteredOpenDocumentContract
-import io.legado.app.utils.openUrl
 import io.legado.app.utils.toastOnUi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,6 +40,7 @@ import org.koin.androidx.compose.koinViewModel
 fun ReadConfigScreen(
     onBackClick: () -> Unit,
     onNavigateToTtsModelManager: () -> Unit = {},
+    onNavigateToTtsWordReplace: () -> Unit = {},
     viewModel: ReadConfigViewModel = koinViewModel()
 ) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
@@ -55,37 +49,7 @@ fun ReadConfigScreen(
     val coroutineScope = rememberCoroutineScope()
     var showPageKeySheet by remember { mutableStateOf(false) }
     var showClickActionSheet by remember { mutableStateOf(false) }
-    var isImportingLocalTtsModel by remember { mutableStateOf(false) }
-    var ttsImportJob by remember { mutableStateOf<Job?>(null) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val localTtsModelImportPicker = rememberLauncherForActivityResult(
-        contract = FilteredOpenDocumentContract(
-            primaryMimeType = "application/zip",
-            persistableAccess = false,
-        ),
-    ) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        ttsImportJob?.cancel()
-        ttsImportJob = coroutineScope.launch {
-            isImportingLocalTtsModel = true
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    LocalTtsModelImporter.import(context, uri)
-                }
-            }.onSuccess { model ->
-                context.toastOnUi(resources.getString(R.string.local_tts_model_imported, model.name))
-            }.onFailure { error ->
-                context.toastOnUi(
-                    resources.getString(
-                        R.string.local_tts_model_import_failed,
-                        error.localizedMessage ?: error.javaClass.simpleName,
-                    )
-                )
-            }
-            isImportingLocalTtsModel = false
-            ttsImportJob = null
-        }
-    }
 
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -340,64 +304,20 @@ fun ReadConfigScreen(
                 )
             }
 
-            SplicedColumnGroup(title = stringResource(R.string.local_tts)) {
+            SplicedColumnGroup(title = "Đọc to & Sách nói (TTS)") {
+                ClickableSettingItem(
+                    title = "Từ điển phát âm & Lọc rác",
+                    description = "Tùy chỉnh phát âm, từ viết tắt và làm sạch văn bản khi đọc TTS",
+                    onClick = onNavigateToTtsWordReplace,
+                )
                 ClickableSettingItem(
                     title = stringResource(R.string.tts_model_manager),
                     description = stringResource(R.string.tts_model_manager_summary),
                     onClick = onNavigateToTtsModelManager,
                 )
-
-                ClickableSettingItem(
-                    title = stringResource(R.string.download_local_tts_valtec_model),
-                    description = stringResource(R.string.download_local_tts_valtec_model_summary),
-                    onClick = { context.openUrl(ExternalAssetCatalog.ttsValtecModelZipUrl) },
-                )
-
-                ClickableSettingItem(
-                    title = stringResource(R.string.local_tts_voice_catalog_folder),
-                    description = stringResource(R.string.local_tts_voice_catalog_folder_summary),
-                    onClick = { context.openUrl(ExternalAssetCatalog.ttsPiperVoiceFolderUrl) },
-                )
-
-                ExternalAssetCatalog.releaseEligibleTtsVoiceCatalog.forEach { voice ->
-                    ClickableSettingItem(
-                        title = voice.displayName,
-                        description = stringResource(
-                            R.string.local_tts_voice_download_summary,
-                            voice.engine,
-                            formatAssetSize(voice.sizeBytes),
-                            if (voice.importSupported) {
-                                stringResource(R.string.local_tts_import_supported)
-                            } else {
-                                stringResource(R.string.local_tts_piper_download_only)
-                            },
-                        ),
-                        onClick = { context.openUrl(voice.downloadUrl) },
-                    )
-                }
-
-                ClickableSettingItem(
-                    title = stringResource(R.string.import_local_tts_model),
-                    description = if (isImportingLocalTtsModel) {
-                        stringResource(R.string.importing_local_tts_model_summary)
-                    } else {
-                        stringResource(R.string.local_tts_import_model_summary)
-                    },
-                    onClick = {
-                        if (!isImportingLocalTtsModel) {
-                            localTtsModelImportPicker.launch(
-                                arrayOf(
-                                    "application/zip",
-                                    "application/x-zip-compressed",
-                                    "application/octet-stream",
-                                )
-                            )
-                        }
-                    },
-                )
             }
 
-                SplicedColumnGroup(title = stringResource(R.string.other)) {
+            SplicedColumnGroup(title = stringResource(R.string.other)) {
                 SwitchSettingItem(
                     title = stringResource(R.string.enable_slider_vibrator),
                     checked = state.sliderVibrator,
@@ -521,11 +441,4 @@ fun ReadConfigScreen(
             onDismissRequest = { showClickActionSheet = false },
         )
     }
-}
-
-private fun formatAssetSize(bytes: Long): String = when {
-    bytes >= 1024L * 1024L * 1024L -> "%.1f GB".format(bytes / 1024.0 / 1024.0 / 1024.0)
-    bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
-    bytes >= 1024L -> "%.1f KB".format(bytes / 1024.0)
-    else -> "$bytes B"
 }

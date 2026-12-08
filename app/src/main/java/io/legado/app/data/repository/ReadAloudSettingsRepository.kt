@@ -25,6 +25,7 @@ data class ReadAloudPreferences(
     val ttsTimer: Int = 0,
     val ttsFollowSys: Boolean = true,
     val ttsSpeechRate: Int = 5,
+    val ttsPitch: Int = 10,
 )
 
 class ReadAloudSettingsRepository(
@@ -93,6 +94,10 @@ class ReadAloudSettingsRepository(
         ReadConfig.ttsSpeechRate = value.coerceIn(0, 80)
     }
 
+    suspend fun setTtsPitch(value: Int) {
+        ReadConfig.ttsPitch = value.coerceIn(5, 20)
+    }
+
     private fun Preferences.toReadAloudPreferences(): ReadAloudPreferences {
         return ReadAloudPreferences(
             ignoreAudioFocus = this[Keys.IgnoreAudioFocus] ?: false,
@@ -108,6 +113,7 @@ class ReadAloudSettingsRepository(
             ttsTimer = PlaybackTimer.normalize(this[Keys.TtsTimer] ?: 0),
             ttsFollowSys = this[Keys.TtsFollowSys] ?: true,
             ttsSpeechRate = this[Keys.TtsSpeechRate] ?: 5,
+            ttsPitch = this[Keys.TtsPitch] ?: 10,
         )
     }
 
@@ -127,6 +133,9 @@ class ReadAloudSettingsRepository(
         val TtsFollowSys = booleanPreferencesKey(PreferKey.ttsFollowSys)
         val TtsSpeechRate = androidx.datastore.preferences.core.intPreferencesKey(
             PreferKey.ttsSpeechRate
+        )
+        val TtsPitch = androidx.datastore.preferences.core.intPreferencesKey(
+            PreferKey.ttsPitch
         )
     }
 

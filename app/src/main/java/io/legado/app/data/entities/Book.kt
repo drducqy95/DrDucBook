@@ -229,8 +229,8 @@ data class Book(
         if (useReplaceRule != null) {
             return useReplaceRule
         }
-        //图片类书源 epub本地 默认关闭净化
-        if (isImage || isEpub) {
+        //图片类书源默认关闭净化，EPUB tôn trọng cấu hình toàn cục AppConfig.replaceEnableDefault
+        if (isImage) {
             return false
         }
         return AppConfig.replaceEnableDefault
@@ -337,6 +337,22 @@ data class Book(
             ?: if (config.translationMode) fallback else ReaderContentMode.RAW
     }
 
+    fun setBilingualMode(enabled: Boolean) {
+        config.bilingualMode = enabled
+    }
+
+    fun getBilingualMode(): Boolean {
+        return config.bilingualMode
+    }
+
+    fun setBilingualStyle(style: String?) {
+        config.bilingualStyle = style
+    }
+
+    fun getBilingualStyle(): String {
+        return config.bilingualStyle ?: io.legado.app.help.book.BilingualContentHelper.BilingualStyle.RUBY_FLOW.id
+    }
+
     fun setInheritSeriesMemory(enabled: Boolean) {
         config.inheritSeriesMemory = enabled
     }
@@ -398,6 +414,24 @@ data class Book(
         config.customRewritePrompt = null
         config.rewritePromptSourcePresetId = null
     }
+
+    fun setTranslationModelProfileId(id: String?) {
+        config.translationModelProfileId = id?.trim()?.ifBlank { null }
+    }
+
+    fun getTranslationModelProfileId(): String? = config.translationModelProfileId
+
+    fun setTranslationRouteProfileId(id: String?) {
+        config.translationRouteProfileId = id?.trim()?.ifBlank { null }
+    }
+
+    fun getTranslationRouteProfileId(): String? = config.translationRouteProfileId
+
+    fun setTranslationPresetId(id: String?) {
+        config.translationPresetId = id?.trim()?.ifBlank { null }
+    }
+
+    fun getTranslationPresetId(): String? = config.translationPresetId
 
     fun isVietnameseSource(): Boolean {
         val detected = config.detectedSourceLanguage
@@ -556,6 +590,8 @@ data class Book(
         var fixedType: Boolean = false, // 固定书籍类型,不随书源更新
 
         var translationMode: Boolean = false, // 是否启用翻译阅读模式
+        var bilingualMode: Boolean = false, // Chế độ đọc song ngữ (câu gốc trên câu dịch)
+        var bilingualStyle: String? = null, // RUBY_FLOW, RUBY_LINE, PARALLEL_COLUMN, BLOCK_CARD, TARGET_ONLY
         var readerContentMode: String? = null,
         var inheritSeriesMemory: Boolean = false, // Kế thừa bộ nhớ bộ truyện từ các sách cùng nhóm
         var detectedSourceLanguage: String? = null, // Ngôn ngữ nguồn tự động nhận diện ("vi", "zh", "en", ...)
@@ -566,6 +602,9 @@ data class Book(
         var rewritePromptSourcePresetId: String? = null, // ID preset gốc của rewrite prompt (UI only)
         var mlKitSourceLanguage: String? = null, // Ngôn ngữ nguồn ML Kit riêng cho sách ("auto", "zh", "ja", "ko", "en", ...)
         var mlKitTargetLanguage: String? = null, // Ngôn ngữ đích ML Kit riêng cho sách ("vi", "en", "ja", ...)
+        var translationModelProfileId: String? = null, // Model AI riêng cho sách
+        var translationRouteProfileId: String? = null, // Combo AI (Route Profile) riêng cho sách
+        var translationPresetId: String? = null, // Preset dịch thuật riêng cho sách
     ) : Parcelable
 
     class Converters {

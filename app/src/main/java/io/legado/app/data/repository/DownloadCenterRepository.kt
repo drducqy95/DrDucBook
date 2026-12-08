@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import splitties.init.appCtx
 
 class DownloadCenterRepository(
     private val bookDao: BookDao,
@@ -33,6 +34,8 @@ class DownloadCenterRepository(
             val running = state.runningIndices.size
             val paused = state.pausedIndices.size
             val failed = state.failedIndices.size + if (state.failureMessage.isNullOrBlank()) 0 else 1
+            val total = state.successCount + state.waitingCount + state.runningIndices.size +
+                state.pausedIndices.size + failed
             val displayState = when {
                 running > 0 -> DownloadDisplayState.RUNNING
                 waiting > 0 -> DownloadDisplayState.WAITING
@@ -45,15 +48,18 @@ class DownloadCenterRepository(
                 id = "book:${state.bookUrl}",
                 kind = DownloadItemKind.BOOK,
                 title = bookNames[state.bookUrl]?.name?.ifBlank { state.bookUrl } ?: state.bookUrl,
-                subtitle = "${running + waiting + paused} đang xử lý · $failed lỗi",
+                subtitle = null,
                 coverUrl = bookNames[state.bookUrl]?.getDisplayCover(),
                 state = displayState,
-                progress = null,
+                progress = total.takeIf { it > 0 }?.let { (state.successCount.toFloat() / it).coerceIn(0f, 1f) },
                 downloadedBytes = null,
                 totalBytes = null,
                 activeCount = running + waiting,
+                pausedCount = paused,
                 completedCount = state.successCount,
                 failedCount = failed,
+                totalCount = total,
+                canPause = state.waitingCount > 0 || state.runningIndices.isNotEmpty(),
                 errorMessage = state.failureMessage
                     ?: state.failureMessages.values.firstOrNull(),
                 updatedAt = System.currentTimeMillis(),
@@ -80,8 +86,10 @@ class DownloadCenterRepository(
                 downloadedBytes = downloaded,
                 totalBytes = total,
                 activeCount = active,
+                pausedCount = items.count { it.state == MediaDownloadState.PAUSED },
                 completedCount = items.count { it.state == MediaDownloadState.COMPLETED },
                 failedCount = recoverable,
+                totalCount = items.size,
                 errorMessage = task.errorMessage ?: items.firstNotNullOfOrNull { it.errorMessage },
                 updatedAt = task.updatedAt,
             )
@@ -113,6 +121,10 @@ class DownloadCenterRepository(
             is DownloadCenterAction.RetryMedia -> mediaDownloadGateway.retry(action.taskId)
             is DownloadCenterAction.CancelMedia -> mediaDownloadGateway.cancel(action.taskId)
             is DownloadCenterAction.DeleteMedia -> mediaDownloadGateway.delete(action.taskId)
+            is DownloadCenterAction.PauseBook -> CacheBook.pauseBook(appCtx, action.bookUrl)
+            is DownloadCenterAction.ResumeBook -> CacheBook.resumeBook(appCtx, action.bookUrl)
+            is DownloadCenterAction.CancelBook -> CacheBook.removeAwait(appCtx, action.bookUrl)
+            is DownloadCenterAction.ClearBook -> CacheBook.removeAwait(appCtx, action.bookUrl)
         }
     }
 

@@ -91,120 +91,145 @@ fun MlKitModelsScreen(
             )
         },
     ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = adaptiveContentPadding(
-                top = paddingValues.calculateTopPadding(),
-                bottom = 96.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            item(key = "actions") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(
-                        text = stringResource(R.string.mlkit_language_models_summary),
-                        style = LegadoTheme.typography.bodyMedium,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        MlKitModelsListContent(
+            state = state,
+            onIntent = onIntent,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+        )
+    }
+
+    MlKitModelsDialogHost(
+        dialog = state.dialog,
+        onIntent = onIntent,
+    )
+}
+
+@Composable
+fun MlKitModelsListContent(
+    state: MlKitModelsUiState,
+    onIntent: (MlKitModelsIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = adaptiveContentPadding(
+            top = 12.dp,
+            bottom = 96.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item(key = "actions") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(
+                    text = stringResource(R.string.mlkit_language_models_summary),
+                    style = LegadoTheme.typography.bodyMedium,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = { onIntent(MlKitModelsIntent.RequestDownloadAll) },
+                        enabled = !state.batchRunning,
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Button(
-                            onClick = { onIntent(MlKitModelsIntent.RequestDownloadAll) },
-                            enabled = !state.batchRunning,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Default.Download, null)
-                            AppText(
-                                stringResource(R.string.mlkit_download_all),
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { onIntent(MlKitModelsIntent.RequestDeleteAll) },
-                            enabled = !state.batchRunning,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Default.Delete, null)
-                            AppText(
-                                stringResource(R.string.mlkit_delete_all),
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
+                        Icon(Icons.Default.Download, null)
+                        AppText(
+                            stringResource(R.string.mlkit_download_all),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
-                    if (state.loading || state.batchRunning) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(3.dp))
+                    OutlinedButton(
+                        onClick = { onIntent(MlKitModelsIntent.RequestDeleteAll) },
+                        enabled = !state.batchRunning,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.Delete, null)
+                        AppText(
+                            stringResource(R.string.mlkit_delete_all),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
                 }
+                if (state.loading || state.batchRunning) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(3.dp))
+                }
             }
-            items(
-                items = state.models,
-                key = MlKitLanguageModelUi::languageTag,
-                contentType = { "language-model" },
-            ) { model ->
-                NormalCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+        }
+        items(
+            items = state.models,
+            key = MlKitLanguageModelUi::languageTag,
+            contentType = { "language-model" },
+        ) { model ->
+            NormalCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                AppText(
-                                    text = model.displayName,
-                                    style = LegadoTheme.typography.titleSmallEmphasized,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                AppText(
-                                    text = "${model.languageTag} • ${if (model.downloaded) stringResource(R.string.download_success) else stringResource(R.string.not_cached)}",
-                                    style = LegadoTheme.typography.labelSmall,
-                                    color = LegadoTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            IconButton(
-                                enabled = !model.busy && !state.batchRunning,
-                                onClick = {
-                                    onIntent(
-                                        if (model.downloaded) MlKitModelsIntent.Delete(model.languageTag)
-                                        else MlKitModelsIntent.Download(model.languageTag)
-                                    )
-                                },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (model.downloaded) {
-                                        Icons.Default.Delete
-                                    } else {
-                                        Icons.Default.Download
-                                    },
-                                    contentDescription = stringResource(
-                                        if (model.downloaded) R.string.delete else R.string.download
-                                    ),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        if (model.busy) {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(3.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            AppText(
+                                text = model.displayName,
+                                style = LegadoTheme.typography.titleSmallEmphasized,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            AppText(
+                                text = "${model.languageTag} • ${if (model.downloaded) stringResource(R.string.download_success) else stringResource(R.string.not_cached)}",
+                                style = LegadoTheme.typography.labelSmall,
+                                color = LegadoTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                        IconButton(
+                            enabled = !model.busy && !state.batchRunning,
+                            onClick = {
+                                onIntent(
+                                    if (model.downloaded) MlKitModelsIntent.Delete(model.languageTag)
+                                    else MlKitModelsIntent.Download(model.languageTag)
+                                )
+                            },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (model.downloaded) {
+                                    Icons.Default.Delete
+                                } else {
+                                    Icons.Default.Download
+                                },
+                                contentDescription = stringResource(
+                                    if (model.downloaded) R.string.delete else R.string.download
+                                ),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    if (model.busy) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                        )
                     }
                 }
             }
         }
     }
+}
 
-    val dialog = state.dialog
+@Composable
+fun MlKitModelsDialogHost(
+    dialog: MlKitModelsDialog?,
+    onIntent: (MlKitModelsIntent) -> Unit,
+) {
     AppAlertDialog(
         show = dialog != null,
         onDismissRequest = { onIntent(MlKitModelsIntent.DismissDialog) },

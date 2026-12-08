@@ -27,7 +27,7 @@ class TranslateMangaPageUseCaseTest {
         val cache = MemoryMangaCache()
         val useCase = TranslateMangaPageUseCase(
             ocr,
-            FakeMangaTranslator { text, _, _, _ -> "vi:$text" },
+            FakeMangaTranslator { text, _, _, _, _, _ -> "vi:$text" },
             cache,
         )
         val request = request(source)
@@ -47,7 +47,7 @@ class TranslateMangaPageUseCaseTest {
         val low = block("low", "\u6a21\u7cca", 10).copy(confidence = 0.2f)
         val useCase = TranslateMangaPageUseCase(
             RecordingOcrGateway(listOf(low)),
-            FakeMangaTranslator { _, _, _, _ -> "mo ho" },
+            FakeMangaTranslator { _, _, _, _, _, _ -> "mo ho" },
             MemoryMangaCache(),
         )
 
@@ -105,6 +105,67 @@ class TranslateMangaPageUseCaseTest {
         assertEquals(1, ocr.calls)
     }
 
+    @Test
+    fun staleUntranslatedCjkInCacheIsAutomaticallyRetranslated() = runBlocking {
+        val ocr = RecordingOcrGateway(listOf(block("bubble1", "\u6838\u5fc3\u5f1f\u5b50", 10)))
+        val translator = CheckpointTranslator()
+        val cache = MemoryMangaCache()
+        val useCase = TranslateMangaPageUseCase(ocr, translator, cache)
+        val req = request("test-cjk".toByteArray())
+
+        // First run: executes translation
+        val first = useCase.execute(req)
+        assertEquals(1, translator.attempts.size)
+
+        // Inject stale untranslated CJK into cache
+        val stalePage = first.copy(
+            translations = listOf(
+                first.translations.single().copy(
+                    translatedText = "\u6838\u5fc3\u5f1f\u5b50", // identical to sourceText
+                    userEdited = false,
+                )
+            )
+        )
+        cache.write(stalePage)
+
+        // Second run: should recognize it as untranslated and re-translate
+        val fixed = useCase.execute(req)
+        assertEquals(2, translator.attempts.size)
+        assertTrue(fixed.translations.single().translatedText.startsWith("vi:"))
+    }
+
+    @Test
+    fun staleUntranslatedEnglishInCacheIsAutomaticallyRetranslated() = runBlocking {
+        val ocr = RecordingOcrGateway(listOf(block("bubbleEn", "BECAUSE YOUR DAD'S A DRAGON", 10)))
+        val translator = CheckpointTranslator()
+        val cache = MemoryMangaCache()
+        val useCase = TranslateMangaPageUseCase(ocr, translator, cache)
+        val req = request("test-en".toByteArray()).copy(
+            script = MangaOcrScript.LATIN,
+            provider = "google",
+        )
+
+        // First run: executes translation
+        val first = useCase.execute(req)
+        assertEquals(1, translator.attempts.size)
+
+        // Inject stale untranslated English into cache
+        val stalePage = first.copy(
+            translations = listOf(
+                first.translations.single().copy(
+                    translatedText = "BECAUSE YOUR DAD'S A DRAGON", // identical to sourceText
+                    userEdited = false,
+                )
+            )
+        )
+        cache.write(stalePage)
+
+        // Second run: should recognize it as untranslated and re-translate
+        val fixed = useCase.execute(req)
+        assertEquals(2, translator.attempts.size)
+        assertTrue(fixed.translations.single().translatedText.startsWith("vi:"))
+    }
+
     private fun request(bytes: ByteArray) = MangaTranslationRequest(
         imageId = "page-1",
         imageBytes = bytes,
@@ -156,6 +217,8 @@ class TranslateMangaPageUseCaseTest {
             provider: String,
             targetLanguage: String,
             book: io.legado.app.data.entities.Book?,
+            aiModelId: String?,
+            customPrompt: String?,
         ): String {
             attempts += text
             if (text == failText) error("planned region failure")
@@ -177,5 +240,7 @@ private fun interface FakeMangaTranslator :
         provider: String,
         targetLanguage: String,
         book: io.legado.app.data.entities.Book?,
+        aiModelId: String?,
+        customPrompt: String?,
     ): String
 }

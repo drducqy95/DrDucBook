@@ -7,6 +7,7 @@ import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.newCallResponse
 import io.legado.app.help.http.newCallStrResponse
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.utils.CookieJsonParser
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -138,8 +139,32 @@ object GeminiWebSessionManager {
                     return@withLock current
                 }
 
-                // Support bundled JSON payload { "cookie": "...", "snlm0e": "...", "bl": "..." } with case-insensitive / alias keys
+                // Support bundled JSON payload { "cookie": "...", "snlm0e": "...", "bl": "..." } or Cookie array JSON
                 val rawTrimmed = explicitCredential?.trim().orEmpty()
+                val parsedCookie = CookieJsonParser.parse(rawTrimmed)
+                if (parsedCookie != null) {
+                    val jsonCookie = parsedCookie.cookieHeader
+                    val jsonSnlm0e = parsedCookie.snlm0e
+                    val jsonBl = parsedCookie.buildLabel
+                    val jsonAuthUser = parsedCookie.authUser?.ifBlank { authUser } ?: authUser
+
+                    if (jsonCookie.isNotBlank() && !jsonSnlm0e.isNullOrBlank()) {
+                        val cookies = parseCookies(jsonCookie)
+                        val session = GeminiWebSession(
+                            cookies = cookies,
+                            snlm0e = jsonSnlm0e,
+                            cookieHeader = jsonCookie,
+                            buildLabel = if (!jsonBl.isNullOrBlank()) jsonBl else DEFAULT_BUILD_LABEL,
+                            authUser = jsonAuthUser,
+                            sessionId = "",
+                            pushId = "feeds/mcudyrk2a4khkz",
+                            fetchedAt = now,
+                        )
+                        putSession(key, session)
+                        return@withLock session
+                    }
+                }
+
                 if (rawTrimmed.startsWith("{") && rawTrimmed.endsWith("}")) {
                     val parsed = runCatching { GSON.fromJson(rawTrimmed, JsonObject::class.java) }.getOrNull()
                     if (parsed != null) {
@@ -314,10 +339,14 @@ object GeminiWebSessionManager {
 
     internal fun resolveAuthUser(explicitCredential: String?): String {
         val raw = explicitCredential?.trim().orEmpty()
+        val parsed = CookieJsonParser.parse(raw)
+        if (!parsed?.authUser.isNullOrBlank()) {
+            return parsed.authUser!!
+        }
         if (raw.startsWith("{") && raw.endsWith("}")) {
-            val parsed = runCatching { GSON.fromJson(raw, JsonObject::class.java) }.getOrNull()
-            if (parsed != null) {
-                val user = extractJsonField(parsed, "authUser", "auth_user", "userIndex", "u")
+            val parsedJson = runCatching { GSON.fromJson(raw, JsonObject::class.java) }.getOrNull()
+            if (parsedJson != null) {
+                val user = extractJsonField(parsedJson, "authUser", "auth_user", "userIndex", "u")
                 if (user.isNotBlank()) return user
             }
         }
@@ -352,34 +381,21 @@ object GeminiWebSessionManager {
 
     private fun resolveCookieHeader(explicitCredential: String?): String {
         val raw = explicitCredential?.trim().orEmpty()
-        // 1. Support Cookie-Editor JSON array format: [{"name":"...","value":"..."}, ...]
-        if (raw.startsWith("[") && raw.endsWith("]")) {
-            val parsedCookies = runCatching {
-                val array = GSON.fromJson(raw, com.google.gson.JsonArray::class.java)
-                val list = mutableListOf<String>()
-                for (elem in array) {
-                    val obj = elem.asJsonObject
-                    val name = obj.get("name")?.asString
-                    val value = obj.get("value")?.asString
-                    if (!name.isNullOrBlank() && value != null) {
-                        list.add("$name=$value")
-                    }
-                }
-                list.joinToString("; ")
-            }.getOrNull()
-            if (!parsedCookies.isNullOrBlank()) return parsedCookies
+        val parsed = CookieJsonParser.parse(raw)
+        if (parsed != null && parsed.cookieHeader.isNotBlank()) {
+            return parsed.cookieHeader
         }
 
-        // 2. Bundled JSON object { "cookie": "..." }
+        // Bundled JSON object { "cookie": "..." }
         if (raw.startsWith("{") && raw.endsWith("}")) {
-            val parsed = runCatching { GSON.fromJson(raw, JsonObject::class.java) }.getOrNull()
-            if (parsed != null) {
-                val jsonCookie = extractJsonField(parsed, "cookie", "cookies")
+            val parsedJson = runCatching { GSON.fromJson(raw, JsonObject::class.java) }.getOrNull()
+            if (parsedJson != null) {
+                val jsonCookie = extractJsonField(parsedJson, "cookie", "cookies")
                 if (jsonCookie.isNotBlank()) return jsonCookie.trim()
             }
         }
 
-        // 3. Raw cookie string
+        // Raw cookie string
         if (raw.isNotBlank() && (raw.contains("=") || raw.contains(";"))) {
             return raw
         }

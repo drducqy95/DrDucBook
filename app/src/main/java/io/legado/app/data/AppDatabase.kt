@@ -27,6 +27,7 @@ import io.legado.app.data.dao.AiSkillDao
 import io.legado.app.data.dao.CacheDao
 import io.legado.app.data.dao.CookieDao
 import io.legado.app.data.dao.DictRuleDao
+import io.legado.app.data.dao.GameDao
 import io.legado.app.data.dao.HighlightRuleDao
 import io.legado.app.data.dao.HighlightTagRuleDao
 import io.legado.app.data.dao.TagGroupRuleDao
@@ -49,6 +50,7 @@ import io.legado.app.data.dao.SearchKeywordDao
 import io.legado.app.data.dao.SourceCheckDao
 import io.legado.app.data.dao.ServerDao
 import io.legado.app.data.dao.TxtTocRuleDao
+import io.legado.app.data.dao.TtsWordReplaceDao
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookContentProcess
@@ -58,6 +60,7 @@ import io.legado.app.data.entities.BookSourceHealth
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.data.entities.BrowserBookmarkEntity
+import io.legado.app.data.entities.game.*
 import io.legado.app.data.entities.AiAgentAudit
 import io.legado.app.data.entities.AiAgentProposal
 import io.legado.app.data.entities.AiAgentRun
@@ -109,6 +112,7 @@ import io.legado.app.data.entities.SourceBookmarkPreferenceEntity
 import io.legado.app.data.entities.sourcehealth.SourceCheckRunEntity
 import io.legado.app.data.entities.sourcehealth.SourceCheckStageResultEntity
 import io.legado.app.data.entities.TxtTocRule
+import io.legado.app.data.entities.TtsWordReplace
 import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordDetail
 import io.legado.app.data.entities.readRecord.ReadRecordSession
@@ -127,7 +131,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 112,
+    version = 114,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -149,7 +153,10 @@ val appDb by lazy {
         SourceCheckRunEntity::class, SourceCheckStageResultEntity::class,
         MediaDownloadTaskEntity::class, MediaDownloadItemEntity::class,
         BrowserBookmarkEntity::class, SourceBookmarkPreferenceEntity::class,
-        CookieVaultEntity::class, AiCustomTool::class, AiCustomToolVersion::class],
+        CookieVaultEntity::class, AiCustomTool::class, AiCustomToolVersion::class,
+        TtsWordReplace::class,
+        WorldMetaEntity::class, MapNodeEntity::class, GameCharacterEntity::class,
+        RelationshipEntity::class, WorldEventEntity::class],
     views = [BookSourcePart::class],
     autoMigrations = [
         AutoMigration(from = 43, to = 44),
@@ -254,6 +261,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val aiSkillDao: AiSkillDao
     abstract val quickDictionaryDao: QuickDictionaryDao
     abstract val mediaDownloadDao: MediaDownloadDao
+    abstract val ttsWordReplaceDao: TtsWordReplaceDao
+    abstract val gameDao: GameDao
 
     companion object {
 

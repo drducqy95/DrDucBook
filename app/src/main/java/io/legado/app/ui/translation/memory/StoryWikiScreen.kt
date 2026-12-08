@@ -100,7 +100,7 @@ fun StoryWikiScreen(
         topBar = {
             GlassTopAppBar(
                 title = if (selectedBook != null) {
-                    selectedBook.bookName
+                    selectedBook.displayName.ifBlank { selectedBook.bookName }
                 } else {
                     stringResource(R.string.story_wiki_title)
                 },
@@ -165,7 +165,8 @@ private fun StoryWikiBookListContent(
             state.books
         } else {
             state.books.filter { book ->
-                book.bookName.contains(query, ignoreCase = true) ||
+                book.displayName.contains(query, ignoreCase = true) ||
+                    book.bookName.contains(query, ignoreCase = true) ||
                     book.bookAuthor.contains(query, ignoreCase = true) ||
                     book.glossaryRecords.any { it.title.contains(query, ignoreCase = true) || it.raw.contains(query, ignoreCase = true) }
             }
@@ -260,7 +261,7 @@ private fun StoryWikiBookCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             CoilBookCover(
-                name = book.bookName,
+                name = book.displayName.ifBlank { book.bookName },
                 author = book.bookAuthor,
                 path = book.bookCoverUrl,
                 modifier = Modifier.width(54.dp),
@@ -270,7 +271,7 @@ private fun StoryWikiBookCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = book.bookName,
+                    text = book.displayName.ifBlank { book.bookName },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -476,8 +477,9 @@ private fun WikiRecordDialog(
                 record.category.takeIf(String::isNotBlank)?.let { Text("Category: $it") }
                 record.description.takeIf(String::isNotBlank)?.let { Text(it) }
                 related.forEach { tag ->
+                    val appSuffix = if (tag.appellation.isNotBlank()) " (${tag.appellation})" else ""
                     Text(
-                        "${tag.relation}: ${tag.targetTarget.ifBlank { tag.targetRaw }}",
+                        "${tag.relation}: ${tag.targetTarget.ifBlank { tag.targetRaw }}$appSuffix",
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -512,7 +514,8 @@ private fun GraphNodeDialog(
                 Text("Raw: ${node.raw}")
                 Text("Category: ${node.category}")
                 related.forEach { tag ->
-                    Text("${tag.relation}: ${tag.targetTarget.ifBlank { tag.targetRaw }}")
+                    val appSuffix = if (tag.appellation.isNotBlank()) " (${tag.appellation})" else ""
+                    Text("${tag.relation}: ${tag.targetTarget.ifBlank { tag.targetRaw }}$appSuffix")
                 }
             }
         },

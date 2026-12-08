@@ -7,6 +7,7 @@ import io.legado.app.domain.model.AiTranslationStoryWikiRecord
 import io.legado.app.domain.model.StoryWikiCharacterGraph
 import io.legado.app.domain.model.StoryWikiSnapshot
 import io.legado.app.domain.usecase.TranslationStoryMemoryUseCase
+import io.legado.app.domain.usecase.TranslateChapterUseCase
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 
 class StoryWikiViewModel(
     private val storyMemoryUseCase: TranslationStoryMemoryUseCase,
+    private val translateChapterUseCase: TranslateChapterUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StoryWikiUiState())
@@ -37,10 +39,17 @@ class StoryWikiViewModel(
                     }
                 }
                 .collect { snapshots ->
-                    allSnapshots = snapshots
+                    val mappedSnapshots = snapshots.map { snapshot ->
+                        val dynamicName = translateChapterUseCase.executeDynamicBookName(snapshot.bookUrl, snapshot.bookName)
+                            .getOrNull()
+                            ?.takeIf(String::isNotBlank)
+                            ?: snapshot.bookName
+                        snapshot.copy(displayName = dynamicName)
+                    }
+                    allSnapshots = mappedSnapshots
                     val selected = _uiState.value.selectedBookUrl
-                        ?.takeIf { url -> snapshots.any { it.bookUrl == url } }
-                    _uiState.update { it.copy(books = snapshots.toImmutableList(), selectedBookUrl = selected) }
+                        ?.takeIf { url -> mappedSnapshots.any { it.bookUrl == url } }
+                    _uiState.update { it.copy(books = mappedSnapshots.toImmutableList(), selectedBookUrl = selected) }
                     publishFilteredRecords()
                 }
         }

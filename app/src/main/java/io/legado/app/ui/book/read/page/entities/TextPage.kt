@@ -50,7 +50,7 @@ data class TextPage(
     val lines: List<TextLine> get() = textLines
     val lineSize: Int get() = textLines.size
     val charSize: Int get() = text.length.coerceAtLeast(1)
-    val chapterPosition: Int get() = textLines.first().chapterPosition
+    val chapterPosition: Int get() = textLines.firstOrNull()?.chapterPosition ?: 0
     val searchResult = hashSetOf<TextBaseColumn>()
     var isMsgPage: Boolean = false
     var canvasRecorder = CanvasRecorderFactory.create(true)
@@ -71,7 +71,8 @@ data class TextPage(
         get() {
             val paragraphs = arrayListOf<TextParagraph>()
             val lines = textLines.filter { it.paragraphNum > 0 }
-            val offset = lines.first().paragraphNum - 1
+            val firstLine = lines.firstOrNull() ?: return paragraphs
+            val offset = firstLine.paragraphNum - 1
             lines.forEach { line ->
                 if (paragraphs.lastIndex < line.paragraphNum - offset - 1) {
                     paragraphs.add(TextParagraph(0))
@@ -88,7 +89,7 @@ data class TextPage(
 
     fun getLine(index: Int): TextLine {
         return textLines.getOrElse(index) {
-            textLines.last()
+            textLines.lastOrNull() ?: TextLine()
         }
     }
 
@@ -292,7 +293,7 @@ data class TextPage(
      * @return
      */
     fun containPos(chapterPos: Int): Boolean {
-        val line = lines.first()
+        val line = lines.firstOrNull() ?: return false
         val startPos = line.chapterPosition
         val endPos = startPos + charSize
         return chapterPos in startPos..<endPos
@@ -373,7 +374,12 @@ data class TextPage(
         } else {
             0
         }
-        renderHeight = ceil(lines.last().lineBottom).toInt() + underlineExtraHeight
+        val lastLine = lines.lastOrNull()
+        if (lastLine == null) {
+            renderHeight = 0
+            return
+        }
+        renderHeight = ceil(lastLine.lineBottom).toInt() + underlineExtraHeight
         if (leftLineSize > 0 && leftLineSize != lines.size) {
             val leftHeight = ceil(lines[leftLineSize - 1].lineBottom).toInt() + underlineExtraHeight
             renderHeight = max(renderHeight, leftHeight)

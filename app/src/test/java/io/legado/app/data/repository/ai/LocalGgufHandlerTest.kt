@@ -129,6 +129,8 @@ class LocalGgufHandlerTest {
         ): Result<LocalAiModelMetadata> =
             error("Not used")
 
+        override suspend fun listInstalledModels(): List<LocalAiModelMetadata> = emptyList()
+
         override suspend fun unload() = Unit
     }
 }

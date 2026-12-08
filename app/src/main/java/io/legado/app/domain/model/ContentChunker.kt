@@ -48,11 +48,18 @@ object ContentChunker {
                 flush()
                 val pieces = splitOversizedParagraph(paragraph.content, maxChars)
                 pieces.forEachIndexed { pieceIndex, piece ->
+                    val separatorLength = piece.takeWhile(Char::isWhitespace).length
+                    val separatorBefore = piece.substring(0, separatorLength)
+                    val pieceContent = piece.substring(separatorLength)
                     chunks += TextChunk(
                         index = chunks.size,
-                        content = piece,
+                        content = pieceContent,
                         paragraphIndices = listOf(paragraph.index),
-                        leadingWhitespace = if (pieceIndex == 0) paragraph.separatorBefore else "",
+                        leadingWhitespace = if (pieceIndex == 0) {
+                            paragraph.separatorBefore + separatorBefore
+                        } else {
+                            separatorBefore
+                        },
                         trailingWhitespace = if (
                             isLastParagraph && pieceIndex == pieces.lastIndex
                         ) {
@@ -60,6 +67,9 @@ object ContentChunker {
                         } else {
                             ""
                         },
+                        joinTranslatedWithSpaceBefore = pieceIndex > 0 &&
+                            separatorBefore.isEmpty() &&
+                            pieces[pieceIndex - 1].lastOrNull()?.let { it in sentenceDelimiters } == true,
                     )
                 }
                 return@forEachIndexed
@@ -169,6 +179,23 @@ object ContentChunker {
         return chunks.sortedBy { it.index }.joinToString(separator = "") { it.content }
     }
 
+    fun mergeTranslated(
+        sourceChunks: List<TextChunk>,
+        translatedByIndex: Map<Int, String>,
+        targetLanguage: String,
+    ): String = buildString {
+        sourceChunks.sortedBy { it.index }.forEach { chunk ->
+            val translated = translatedByIndex[chunk.index]
+            val content = translated ?: sourceWithLayout(chunk)
+            TranslationFragmentJoiner.appendFragment(
+                output = this,
+                fragment = content,
+                targetLanguage = targetLanguage,
+                insertMissingSeparator = translated != null && chunk.joinTranslatedWithSpaceBefore,
+            )
+        }
+    }
+
     private fun splitForExpectedCount(value: String, expectedParts: Int): List<String>? {
         val paragraphParts = value.split(paragraphBreak)
         return paragraphParts.takeIf { it.size == expectedParts }
@@ -234,7 +261,14 @@ object ContentChunker {
                 flush()
                 var offset = 0
                 while (offset < sentence.length) {
-                    val end = (offset + maxCharsPerChunk).coerceAtMost(sentence.length)
+                    var end = (offset + maxCharsPerChunk).coerceAtMost(sentence.length)
+                    if (end < sentence.length) {
+                        val wordBoundary = (offset until end)
+                            .lastOrNull { sentence[it].isWhitespace() }
+                        if (wordBoundary != null && wordBoundary > offset) {
+                            end = wordBoundary
+                        }
+                    }
                     output += sentence.substring(offset, end)
                     offset = end
                 }

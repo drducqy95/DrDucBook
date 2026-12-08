@@ -32,6 +32,7 @@ data class TextHtmlColumn(
     override val bgImageScale: Float = 1f,
     override val fontPath: String = "",
     override val italic: Boolean = false,
+    val bold: Boolean = false,
 ) : TextBaseColumn {
 
     override val textColor: Int? get() = mTextColor
@@ -42,6 +43,7 @@ data class TextHtmlColumn(
         TextPaint(ChapterProvider.contentPaint).apply {
             textSize = mTextSize
             if (italic && textSkewX == 0f) textSkewX = -0.25f
+            if (bold) isFakeBoldText = true
         }
     }
 
@@ -69,9 +71,22 @@ data class TextHtmlColumn(
     override fun draw(view: ContentTextView, canvas: Canvas) {
         val y = textLine.lineBase - textLine.lineTop
         if (linkUrl != null) {
+            val pageTitle = textLine.textPage.title
+            val chapUrl = textLine.textPage.textChapter.chapter.url
+            val isTocLink = pageTitle.contains("mục lục", ignoreCase = true) ||
+                pageTitle.contains("toc", ignoreCase = true) ||
+                chapUrl.contains("toc", ignoreCase = true) ||
+                linkUrl.endsWith(".xhtml", ignoreCase = true) ||
+                linkUrl.endsWith(".html", ignoreCase = true) ||
+                linkUrl.contains("chapter", ignoreCase = true)
             textPaint.run {
-                color = ReadBookConfig.textAccentColor
-                isUnderlineText = true
+                if (isTocLink) {
+                    color = mTextColor ?: ReadBookConfig.textColor
+                    isUnderlineText = false
+                } else {
+                    color = ReadBookConfig.textAccentColor
+                    isUnderlineText = true
+                }
             }
             drawText(view, canvas, y, textPaint)
             return

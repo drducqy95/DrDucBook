@@ -21,6 +21,7 @@ import io.legado.app.help.vbook.VbookPluginAdapter
 import io.legado.app.help.vbook.VbookPluginAliasStore
 import io.legado.app.help.vbook.VbookPluginImporter
 import io.legado.app.help.vbook.VbookPluginInspector
+import io.legado.app.help.vbook.VbookTtsEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -32,7 +33,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.UUID
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 import kotlin.coroutines.coroutineContext
 
 class VbookImportRepository(
@@ -96,23 +97,29 @@ class VbookImportRepository(
                     }
                 }
             }
-            inspectArchivePluginId(temp)
-            val source = VbookPluginImporter.import(context, Uri.fromFile(temp))
-            source.bookSourceUrl
-                .removePrefix(VbookPluginAdapter.SOURCE_PREFIX)
-                .takeIf { it != source.bookSourceUrl }
-                ?.let { installedPluginId ->
-                    VbookPluginAliasStore.record(context, item.pluginId, installedPluginId)
+            val archivePluginId = inspectArchivePluginId(temp)
+            if (item.declaredKind == VbookPluginKind.TTS) {
+                val ttsList = VbookTtsEngine.importPlugin(context, Uri.fromFile(temp))
+                VbookPluginAliasStore.record(context, item.pluginId, archivePluginId)
+                ttsList.firstOrNull()?.name ?: item.name
+            } else {
+                val source = VbookPluginImporter.import(context, Uri.fromFile(temp))
+                source.bookSourceUrl
+                    .removePrefix(VbookPluginAdapter.SOURCE_PREFIX)
+                    .takeIf { it != source.bookSourceUrl }
+                    ?.let { installedPluginId ->
+                        VbookPluginAliasStore.record(context, item.pluginId, installedPluginId)
+                    }
+                bookSourceDao.getBookSource(source.bookSourceUrl)?.let { existing ->
+                    source.bookSourceGroup = existing.bookSourceGroup
+                    source.customOrder = existing.customOrder
+                    source.enabled = existing.enabled
+                    source.enabledExplore = existing.enabledExplore
+                    source.enabledCookieJar = existing.enabledCookieJar
                 }
-            bookSourceDao.getBookSource(source.bookSourceUrl)?.let { existing ->
-                source.bookSourceGroup = existing.bookSourceGroup
-                source.customOrder = existing.customOrder
-                source.enabled = existing.enabled
-                source.enabledExplore = existing.enabledExplore
-                source.enabledCookieJar = existing.enabledCookieJar
+                bookSourceDao.insert(source)
+                source.bookSourceName
             }
-            bookSourceDao.insert(source)
-            source.bookSourceName
         } finally {
             temp.delete()
         }
@@ -124,16 +131,25 @@ class VbookImportRepository(
         val existing = bookSourceDao.getBookSource(sourceUrl)
         val pluginDirectory = File(context.filesDir, "vbook_plugins/$installedPluginId")
         val installedVersion = VbookPluginInspector.readProfile(pluginDirectory)?.pluginVersion
-        val action = when {
-            existing == null -> VbookImportAction.INSTALL
-            !pluginDirectory.isDirectory -> VbookImportAction.DUPLICATE_URL_WARNING
-            installedVersion == item.version -> VbookImportAction.SKIP_SAME
-            installedVersion != null && installedVersion > item.version ->
-                VbookImportAction.DOWNGRADE_WARNING
-            else -> VbookImportAction.UPDATE
+        val action = if (item.declaredKind == VbookPluginKind.TTS) {
+            when {
+                !pluginDirectory.isDirectory -> VbookImportAction.INSTALL
+                installedVersion == item.version -> VbookImportAction.SKIP_SAME
+                installedVersion != null && installedVersion > item.version ->
+                    VbookImportAction.DOWNGRADE_WARNING
+                else -> VbookImportAction.UPDATE
+            }
+        } else {
+            when {
+                existing == null -> VbookImportAction.INSTALL
+                !pluginDirectory.isDirectory -> VbookImportAction.DUPLICATE_URL_WARNING
+                installedVersion == item.version -> VbookImportAction.SKIP_SAME
+                installedVersion != null && installedVersion > item.version ->
+                    VbookImportAction.DOWNGRADE_WARNING
+                else -> VbookImportAction.UPDATE
+            }
         }
         val compatible = item.declaredKind !in setOf(
-            VbookPluginKind.TTS,
             VbookPluginKind.TRANSLATOR,
         )
         return VbookImportPreviewItem(
@@ -149,7 +165,7 @@ class VbookImportRepository(
             action = action,
             compatible = compatible,
             compatibilityMessage = if (compatible) null else {
-                "This extension is not a compatible book source"
+                "Loại extension này chưa được hỗ trợ"
             },
         )
     }
@@ -189,10 +205,11 @@ class VbookImportRepository(
     }
 
     private fun inspectArchivePluginId(file: File): String {
-        ZipInputStream(file.inputStream().buffered()).use { zip ->
-            var entry = zip.nextEntry
+        ZipFile(file).use { zip ->
             var entries = 0
-            while (entry != null) {
+            val elements = zip.entries()
+            while (elements.hasMoreElements()) {
+                val entry = elements.nextElement()
                 entries++
                 require(entries <= MAX_ARCHIVE_ENTRIES) { "VBook archive has too many files" }
                 val name = entry.name.replace('\\', '/')
@@ -200,7 +217,8 @@ class VbookImportRepository(
                     "Unsafe VBook archive path"
                 }
                 if (!entry.isDirectory && name.substringAfterLast('/') == "plugin.json") {
-                    val manifest = JSONObject(readUtf8Bounded(zip, MAX_MANIFEST_BYTES))
+                    val manifestText = zip.getInputStream(entry).use { readUtf8Bounded(it, MAX_MANIFEST_BYTES) }
+                    val manifest = JSONObject(manifestText)
                     val metadata = manifest.optJSONObject("metadata")
                         ?: throw IOException("VBook plugin manifest is missing metadata")
                     return VbookPluginImporter.stablePluginId(
@@ -209,8 +227,6 @@ class VbookImportRepository(
                         metadata.optString("name"),
                     )
                 }
-                zip.closeEntry()
-                entry = zip.nextEntry
             }
         }
         throw IOException("VBook archive does not contain plugin.json")

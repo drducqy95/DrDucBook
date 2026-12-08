@@ -147,6 +147,10 @@ data class TranslationProgressUiState(
     val targetLanguage: String = "",
     val providerOptions: ImmutableList<TranslationOptionUi> = persistentListOf(),
     val targetLanguageOptions: ImmutableList<TranslationOptionUi> = persistentListOf(),
+    val perBookModelProfileId: String? = null,
+    val perBookRouteProfileId: String? = null,
+    val availableAiModels: ImmutableList<TranslationOptionUi> = persistentListOf(),
+    val availableAiCombos: ImmutableList<TranslationOptionUi> = persistentListOf(),
     val quickTranslationPronounMode: String = "",
     val quickTranslationPronounModeOptions: ImmutableList<TranslationOptionUi> = persistentListOf(),
     val mlKitSourceLanguage: String = "auto",
@@ -159,6 +163,8 @@ data class TranslationProgressUiState(
     val errorMessage: String? = null,
     val logs: ImmutableList<String> = persistentListOf(),
     val hasCachedTranslation: Boolean = false,
+    val bilingualMode: Boolean = false,
+    val bilingualStyle: String = "RUBY_FLOW",
     val revisionStatus: RevisionStatus? = null,
     val revisionStale: Boolean = false,
     val displayTranslation: Boolean = false,
@@ -258,6 +264,7 @@ data class AiRewritePresetConfigUiState(
 data class ReadBookUiState(
     val book: Book? = null,
     val bookSource: BookSource? = null,
+    val dynamicSourceDisplayName: String? = null,
     val bookName: String = "",
     val chapterName: String = "",
     val chapterUrl: String = "",
@@ -343,8 +350,11 @@ data class ReadBookUiState(
     val readAloudStreamAudio: Boolean = false,
     val readAloudTtsFollowSys: Boolean = false,
     val readAloudTtsSpeechRate: Int = 10,
+    val readAloudTtsPitch: Int = 10,
     val readAloudTtsTimer: Int = 0,
     val readAloudParagraphInterval: Int = 0,
+    val readAloudTtsBgmEnabled: Boolean = false,
+    val readAloudTtsBgmVolume: Int = 30,
     // Style config (reactive state for ReadBookConfig)
     val styleConfig: ReadBookStyleConfig = ReadBookStyleConfig(),
     // Menu config (from ReadBookConfig via repository)
@@ -509,12 +519,16 @@ sealed interface ReadBookIntent {
     data object RefreshContentAfter : ReadBookIntent
     data class ChangeReplaceRule(val enabled: Boolean) : ReadBookIntent
     data object ToggleTranslation : ReadBookIntent
+    data object ToggleBilingualMode : ReadBookIntent
+    data class SetBilingualStyle(val style: String) : ReadBookIntent
     data class SelectReaderContentMode(val mode: ReaderContentMode) : ReadBookIntent
     data object OpenTranslation : ReadBookIntent
     data object StartCurrentChapterTranslation : ReadBookIntent
     data object CancelCurrentChapterTranslation : ReadBookIntent
     data class SelectTranslationProvider(val provider: String) : ReadBookIntent
     data class SelectTranslationTargetLanguage(val language: String) : ReadBookIntent
+    data class SelectPerBookAiModel(val modelProfileId: String?) : ReadBookIntent
+    data class SelectPerBookAiCombo(val routeProfileId: String?) : ReadBookIntent
     data class SelectQuickTranslationPronounMode(val mode: String) : ReadBookIntent
     data class SelectMlKitSourceLanguage(val language: String) : ReadBookIntent
     data class SelectMlKitTargetLanguage(val language: String) : ReadBookIntent
@@ -637,6 +651,10 @@ sealed interface ReadBookIntent {
     data class SaveUserChapterTitle(val chapterIndex: Int, val newTitle: String) : ReadBookIntent
     data class SetContentEditText(val text: String) : ReadBookIntent
     data class SetContentEditSaveToSource(val value: Boolean) : ReadBookIntent
+    data class OpenAddTtsPronounce(val word: String) : ReadBookIntent
+    data class SaveTtsPronounce(val pattern: String, val replacement: String) : ReadBookIntent
+    data class QuickCleanSpam(val text: String) : ReadBookIntent
+    data class SaveQuickCleanSpam(val text: String, val isGlobal: Boolean) : ReadBookIntent
 
     // Tools
     data class RefreshImage(val src: String) : ReadBookIntent
@@ -790,6 +808,7 @@ sealed interface ReadBookIntent {
 
     // Dialog callback bridge
     data object ReadAloudAction : ReadBookIntent
+    data object OpenTtsAudiobook : ReadBookIntent
     data object ConfirmAddCurrentBookToBookshelf : ReadBookIntent
     data object ExitWithoutAddingCurrentBookToBookshelf : ReadBookIntent
 
@@ -841,7 +860,11 @@ sealed interface ReadBookIntent {
     data class SetReadAloudTtsTimer(val value: Int) : ReadBookIntent
     data class SetReadAloudTtsFollowSys(val value: Boolean) : ReadBookIntent
     data class SetReadAloudTtsSpeechRate(val value: Int) : ReadBookIntent
+    data class SetReadAloudTtsPitch(val value: Int) : ReadBookIntent
+    data class SetReadAloudTtsBgmEnabled(val value: Boolean) : ReadBookIntent
+    data class SetReadAloudTtsBgmVolume(val value: Int) : ReadBookIntent
     data object OpenSystemTtsSettings : ReadBookIntent
+    data object OpenTtsWordReplace : ReadBookIntent
     data object ClearTtsCache : ReadBookIntent
     data class SelectFont(val path: String) : ReadBookIntent
     data class SelectTitleFont(val path: String) : ReadBookIntent
@@ -907,6 +930,7 @@ sealed interface ReadBookEffect {
 
     // Read aloud / auto page
     data object ToggleReadAloud : ReadBookEffect
+    data class OpenTtsAudiobook(val bookUrl: String) : ReadBookEffect
     data object ToggleAutoPage : ReadBookEffect
     data object StopAutoPage : ReadBookEffect
 
@@ -983,6 +1007,7 @@ sealed interface ReadBookEffect {
     data class OpenMenuCustomIconPicker(val id: String) : ReadBookEffect
     data class OpenTitleBarCustomIconPicker(val id: String) : ReadBookEffect
     data object OpenSystemTtsSettings : ReadBookEffect
+    data object OpenTtsWordReplace : ReadBookEffect
     data object OpenHttpTtsImportPicker : ReadBookEffect
     data object OpenLocalTtsModelImportPicker : ReadBookEffect
     data object OpenHttpTtsExportPicker : ReadBookEffect
@@ -1070,6 +1095,8 @@ sealed interface ReadBookDialog {
     data class ConfirmChapterPay(val chapterTitle: String) : ReadBookDialog
     data class ConfirmAddToBookshelf(val bookName: String) : ReadBookDialog
     data class EditChapterTitle(val chapterIndex: Int, val currentTitle: String) : ReadBookDialog
+    data class AddTtsPronounce(val word: String) : ReadBookDialog
+    data class ConfirmQuickCleanSpam(val text: String) : ReadBookDialog
 }
 
 /**

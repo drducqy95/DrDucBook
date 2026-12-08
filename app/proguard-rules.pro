@@ -217,3 +217,7 @@ cn.hutool.core.util.**{*;}
 -dontwarn edu.umd.cs.findbugs.annotations.**
 -dontwarn org.apache.logging.log4j.**
 -dontwarn org.apache.poi.**
+
+# VBook DRM Crypto runtime (protects JNI bindings from R8 stripping - ref: ERR_0006)
+-keep class com.reader.crypto.** { *; }
+

@@ -326,6 +326,89 @@ class VbookPluginAdapterTest {
         )
     }
 
+    @Test
+    fun `resolveMedia injects default user agent and referer headers into media variants`() = runBlocking {
+        val pluginId = "222222222222222222222222"
+        writePlugin(
+            pluginId = pluginId,
+            type = "video",
+            scripts = mapOf(
+                "chap.js" to """
+                    function execute() {
+                        return Response.success([
+                            { title: "Server 1", data: "server-data-1" }
+                        ]);
+                    }
+                """.trimIndent(),
+                "track.js" to """
+                    function execute(data) {
+                        return Response.success({
+                            data: "https://cdn.example.test/stream.m3u8",
+                            type: "hls"
+                        });
+                    }
+                """.trimIndent(),
+            ),
+            scriptMap = """"chap": "chap.js", "track": "track.js"""",
+        )
+        val source = source(pluginId, BookSourceType.video)
+        val book = book(pluginId)
+        val chapter = io.legado.app.data.entities.BookChapter(
+            url = "https://vbook.test/episode/1",
+            title = "Episode 1",
+            bookUrl = book.bookUrl,
+        )
+
+        val resolved = VbookPluginAdapter.resolveMedia(source, book, chapter)
+        assertNotNull(resolved)
+        assertEquals(1, resolved.variants.size)
+        val variant = resolved.variants.single()
+        assertEquals("https://cdn.example.test/stream.m3u8", variant.uri)
+        assertTrue(variant.headers.containsKey("User-Agent"))
+        assertTrue(variant.headers["User-Agent"]!!.contains("Mozilla/5.0"))
+        assertEquals("https://vbook.test/episode/1", variant.headers["Referer"])
+        assertEquals("https://vbook.test/episode/1", variant.referer)
+    }
+
+    @Test
+    fun `resolveMedia fallbacks to direct candidate stream when track script fails`() = runBlocking {
+        val pluginId = "333333333333333333333333"
+        writePlugin(
+            pluginId = pluginId,
+            type = "video",
+            scripts = mapOf(
+                "chap.js" to """
+                    function execute() {
+                        return Response.success([
+                            { title: "Direct Stream", data: "https://direct.cdn.test/video.mp4" }
+                        ]);
+                    }
+                """.trimIndent(),
+                "track.js" to """
+                    function execute(data) {
+                        throw new Error("Track resolver server down");
+                    }
+                """.trimIndent(),
+            ),
+            scriptMap = """"chap": "chap.js", "track": "track.js"""",
+        )
+        val source = source(pluginId, BookSourceType.video)
+        val book = book(pluginId)
+        val chapter = io.legado.app.data.entities.BookChapter(
+            url = "https://vbook.test/episode/2",
+            title = "Episode 2",
+            bookUrl = book.bookUrl,
+        )
+
+        val resolved = VbookPluginAdapter.resolveMedia(source, book, chapter)
+        assertNotNull(resolved)
+        assertEquals(1, resolved.variants.size)
+        val variant = resolved.variants.single()
+        assertEquals("https://direct.cdn.test/video.mp4", variant.uri)
+        assertTrue(variant.headers.containsKey("User-Agent"))
+        assertEquals("https://vbook.test/episode/2", variant.headers["Referer"])
+    }
+
     private fun writePlugin(
         pluginId: String,
         type: String,

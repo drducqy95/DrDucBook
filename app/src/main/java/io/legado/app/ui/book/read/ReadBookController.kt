@@ -202,6 +202,12 @@ class ReadBookController(
         }
         newRefs.readView.upTime()
         newRefs.readView.upBattery(activity.sysBattery)
+        newRefs.readView.upBg()
+        if (ReadBook.curTextChapter != null) {
+            newRefs.readView.post {
+                newRefs.readView.upContent(resetPageOffset = false)
+            }
+        }
         refreshActionMenuItems()
     }
 
@@ -702,6 +708,16 @@ class ReadBookController(
                 return true
             }
 
+            R.id.menu_tts_pronounce -> {
+                viewModel.onIntent(ReadBookIntent.OpenAddTtsPronounce(selectedText))
+                return true
+            }
+
+            R.id.menu_clean_spam -> {
+                viewModel.onIntent(ReadBookIntent.QuickCleanSpam(selectedText))
+                return true
+            }
+
             R.id.menu_ai_clean -> {
                 refs?.readView?.curPage?.createBookmark()?.let { selection ->
                     viewModel.onIntent(
@@ -775,6 +791,8 @@ class ReadBookController(
             items.add(ActionMenuItem(R.id.menu_aloud, activity.getString(R.string.read_aloud)))
             items.add(ActionMenuItem(R.id.menu_bookmark, activity.getString(R.string.bookmark)))
             items.add(ActionMenuItem(R.id.menu_replace, activity.getString(R.string.replace)))
+            items.add(ActionMenuItem(R.id.menu_tts_pronounce, activity.getString(R.string.menu_tts_pronounce)))
+            items.add(ActionMenuItem(R.id.menu_clean_spam, activity.getString(R.string.menu_clean_spam)))
             items.add(ActionMenuItem(R.id.menu_edit, activity.getString(R.string.edit)))
             items.add(ActionMenuItem(R.id.menu_ai_clean, activity.getString(R.string.ai_text_clean)))
             items.add(ActionMenuItem(R.id.menu_ai_rewrite, activity.getString(R.string.ai_text_rewrite)))
@@ -833,24 +851,31 @@ class ReadBookController(
 
     private fun filterModeSpecificItems(items: List<ActionMenuItem>): List<ActionMenuItem> {
         val supportsQuickDict = viewModel.uiState.value.readerContentMode.supportsQuickDictionaryEditing()
-        if (!supportsQuickDict) {
-            return items.filterNot { it.id == R.id.menu_quick_dictionary }
+        val mutable = if (!supportsQuickDict) {
+            items.filterNot { it.id == R.id.menu_quick_dictionary }.toMutableList()
+        } else {
+            val qdIndex = items.indexOfFirst { it.id == R.id.menu_quick_dictionary }
+            if (qdIndex > 1) {
+                val qdItem = items[qdIndex].copy(showState = 0)
+                val m = items.toMutableList()
+                m.removeAt(qdIndex)
+                val copyIndex = m.indexOfFirst { it.id == R.id.menu_copy }
+                val insertAt = if (copyIndex >= 0) copyIndex + 1 else 0
+                m.add(insertAt, qdItem)
+                m
+            } else if (qdIndex >= 0 && items[qdIndex].showState != 0) {
+                val m = items.toMutableList()
+                m[qdIndex] = m[qdIndex].copy(showState = 0)
+                m
+            } else {
+                items.toMutableList()
+            }
         }
-        val qdIndex = items.indexOfFirst { it.id == R.id.menu_quick_dictionary }
-        if (qdIndex > 1) {
-            val qdItem = items[qdIndex].copy(showState = 0)
-            val mutable = items.toMutableList()
-            mutable.removeAt(qdIndex)
-            val copyIndex = mutable.indexOfFirst { it.id == R.id.menu_copy }
-            val insertAt = if (copyIndex >= 0) copyIndex + 1 else 0
-            mutable.add(insertAt, qdItem)
-            return mutable
-        } else if (qdIndex >= 0 && items[qdIndex].showState != 0) {
-            val mutable = items.toMutableList()
-            mutable[qdIndex] = mutable[qdIndex].copy(showState = 0)
-            return mutable
+        val dictIndex = mutable.indexOfFirst { it.id == R.id.menu_dict }
+        if (dictIndex >= 0 && mutable[dictIndex].showState != 0) {
+            mutable[dictIndex] = mutable[dictIndex].copy(showState = 0)
         }
-        return items
+        return mutable
     }
 
     fun refreshActionMenuItems() {
@@ -1140,6 +1165,7 @@ class ReadBookController(
             is ReadBookEffect.OpenSearchActivity,
             is ReadBookEffect.OpenEntityAnalyzer,
             is ReadBookEffect.OpenTranslationRevision,
+            is ReadBookEffect.OpenTtsAudiobook,
             is ReadBookEffect.ShowLogin,
             is ReadBookEffect.OpenWebView,
             is ReadBookEffect.MenuSettingReplace,
@@ -1156,6 +1182,7 @@ class ReadBookController(
             is ReadBookEffect.OpenMenuCustomIconPicker,
             is ReadBookEffect.OpenTitleBarCustomIconPicker,
             is ReadBookEffect.OpenSystemTtsSettings,
+            is ReadBookEffect.OpenTtsWordReplace,
             is ReadBookEffect.OpenHttpTtsImportPicker,
             is ReadBookEffect.OpenLocalTtsModelImportPicker,
             is ReadBookEffect.OpenUrl,
@@ -1185,9 +1212,11 @@ class ReadBookController(
         val aloudSpanStart = chapterStart - textChapter.getReadLength(pageIndex)
         textChapter.getPage(pageIndex)?.upPageAloudSpan(aloudSpanStart)
         if (pageIndex != ReadBook.durPageIndex) {
-            ReadBook.skipToPage(pageIndex) {
-                refs?.readView?.upContent(resetPageOffset = false)
-            }
+            ReadBook.skipToPage(
+                index = pageIndex,
+                success = { refs?.readView?.upContent(resetPageOffset = false) },
+                preserveReadAloudPosition = true,
+            )
             return
         }
         refs?.readView?.upContent(resetPageOffset = false)
@@ -1514,11 +1543,14 @@ class ReadBookController(
         if (pos[0] < 0) return
         val readView = refs?.readView ?: return
         pendingSearchResultMark = pos
-        ReadBook.skipToPage(pos[0]) {
-            readView.post {
-                consumePendingSearchResultMark()
-            }
-        }
+        ReadBook.skipToPage(
+            index = pos[0],
+            success = {
+                readView.post {
+                    consumePendingSearchResultMark()
+                }
+            },
+        )
     }
 
     private fun consumePendingSearchResultMark(): Boolean {
@@ -1590,6 +1622,8 @@ data class ActionMenuItem(
                 R.id.menu_dict -> "menu_dict"
                 R.id.menu_quick_dictionary -> "menu_quick_dictionary"
                 R.id.menu_replace -> "menu_replace"
+                R.id.menu_tts_pronounce -> "menu_tts_pronounce"
+                R.id.menu_clean_spam -> "menu_clean_spam"
                 R.id.menu_edit -> "menu_edit"
                 R.id.menu_ai_clean -> "menu_ai_clean"
                 R.id.menu_ai_rewrite -> "menu_ai_rewrite"

@@ -33,13 +33,6 @@ class QuickTranslationRepositoryTest {
     }
 
     @Test
-    fun jiebaIsDisabledWhenHeapCannotAbsorbItsDictionary() {
-        assertFalse(shouldEnableJiebaTokenizer(memoryClassMb = 192, isLowRamDevice = false))
-        assertFalse(shouldEnableJiebaTokenizer(memoryClassMb = 512, isLowRamDevice = true))
-        assertTrue(shouldEnableJiebaTokenizer(memoryClassMb = 256, isLowRamDevice = false))
-    }
-
-    @Test
     fun constructorCompilesStaticPatterns() {
         assertNotNull(QuickTranslationRepository())
     }
@@ -754,6 +747,12 @@ class QuickTranslationRepositoryTest {
         assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('|', 'p'))
         assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('+', 'p'))
         assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('a', 'b'))
+        assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('”', 'H'))
+        assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('…', 'H'))
+        assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('—', 'T'))
+        assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('-', 'T'))
+        assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator('i', '“'))
+        assertTrue(QuickTranslationTextPostProcessor.needsWordSeparator(':', '“'))
     }
 
     @Test
@@ -761,6 +760,9 @@ class QuickTranslationRepositoryTest {
         assertFalse(QuickTranslationTextPostProcessor.needsWordSeparator(' ', 'b'))
         assertFalse(QuickTranslationTextPostProcessor.needsWordSeparator('\n', 'b'))
         assertFalse(QuickTranslationTextPostProcessor.needsWordSeparator('(', 'b'))
+        assertFalse(QuickTranslationTextPostProcessor.needsWordSeparator('“', 'b'))
+        assertFalse(QuickTranslationTextPostProcessor.needsWordSeparator('b', '”'))
+        assertFalse(QuickTranslationTextPostProcessor.needsWordSeparator('b', ')'))
         assertFalse(QuickTranslationTextPostProcessor.needsWordSeparator(null, 'b'))
     }
 

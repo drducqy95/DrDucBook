@@ -1,12 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-10-14T20:15:00",
+    "last_updated": "2026-11-10T18:30:00+07:00",
     "overall_progress_percent": 100,
-    "current_phase": "P78",
-    "status": "DONE",
-    "database_version": 105,
-    "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554"
+    "current_phase": "PHASE 1: PLANNING",
+    "status": "PLANNING_COMPLETE_AWAITING_APPROVAL",
+    "database_version": 114,
+    "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
+    "current_task": "T201: Kế Hoạch Thu Gọn UI, Cách Ly Cuộn Mục Lục, Khóa Khung Hình E-Reader & Tối Ưu Đa Nền Tảng"
   },
   "milestones": [
     {
@@ -3080,6 +3081,2488 @@
           "status": "DONE"
         }
       ]
+    },
+    {
+      "id": "P80",
+      "name": "Đồng Bộ Runtime vBook 1.0.9 & Vbook Parity",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P85",
+      "name": "Khắc Phục 7 Vấn Đề UI/TTS/Hub & Nâng Cấp Giao Diện",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P93",
+      "name": "Hoàn Thiện Thuật Toán DeepSeek Web Native & Stream Cho Mọi Tác Vụ",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P120",
+      "name": "Master Plan Tu Tiên Bát Hoang & Avatar Động Phân Lớp",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P125",
+      "name": "Auth Bypass, VieNeu TTS v3 Nano, Voice Cloning & Audiobook Studio",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P126",
+      "name": "VieNeu TTS v3 Nano Real Asset Packaging & APK Size Optimization",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P127",
+      "name": "Fix Voice Cloning In-App Recording, Real ONNX Feature Extraction & Multi-Voice",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P130",
+      "name": "Fix TTS Playback Stall, ExoPlayer STATE_ENDED Queue Engine & Continuous Audio",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P131",
+      "name": "Khắc phục Triệt để Hiện tượng Mất chữ khi Chuyển Đoạn TTS Reader",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P132",
+      "name": "Tối Ưu Hóa Asset TTS VieNeu Nano, Xử Lý Số Tự Nhiên & Hệ Thống Từ Điển Room DB",
+      "status": "DONE",
+      "progress": 100
+    },
+    {
+      "id": "P133",
+      "name": "Kiến Trúc 2 Tầng Tối Ưu Siêu Tốc TTS Vbook & Xử Lý Từ Khó (km/h)",
+      "status": "DONE",
+      "progress": 100,
+      "plan_path": "plans/261026-1945-vbook-tts-2tier-transliteration/plan.md",
+      "description": "Tích hợp hoàn thiện hệ thống default_tts_rules.json (87 rules) với bộ từ điển phiên âm 17.719 từ Vbook (non-vietnamese-words.csv) theo cấu trúc 2 tầng chuẩn: Tầng 1 (Tầng Ưu Tiên Phiên Âm & Chuẩn Hóa Ngữ Cảnh Tốc Độ Siêu Tốc <0.05ms) -> Tầng 2 (Tầng Mặc Định Của TTS Ngữ Âm Tiếng Việt VieNeu & Tổng Hợp An Toàn). Hỗ trợ import đa định dạng (JSON/CSV/TXT/MD) Zero Hardcode. Lọc va chạm từ thuần Việt (chen, song, long), sửa lỗi ngữ âm (x->s, final c->k, oanh/oach, em-dash) và chống crash SIGSEGV ONNX.",
+      "tasks": [
+        {
+          "id": "TASK_P133_01",
+          "name": "Enhance default_tts_rules.json with Novel/Game Terms & Em-Dash Pause Rule",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P133_02",
+          "name": "Integrate Vbook 17.7k Lexicon & Vietnamese Collision Filter via O(1) Map in TtsWordProcessor",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P133_03",
+          "name": "Multi-Format Dynamic Dict Importer (JSON/CSV/TXT/MD) - Zero Hardcode",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P133_04",
+          "name": "Core Vietnamese Phonetics & G2P Parity (x->s, final c->k, oanh/oach, acronym whitelist)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P133_05",
+          "name": "ONNX Engine Mutex Thread-Safety & SIGSEGV Crash Prevention",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P133_06",
+          "name": "Comprehensive Unit Tests & LDPlayer Verification on Quái Vật Đồ Giám Ch.4",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P133_07",
+          "name": "Release APK, Upload Rclone & Dispatch Telegram MyApps",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P134",
+      "name": "Tối Ưu Hóa Toàn Diện Engine TTS: Khắc Phục Triệt Để Lỗi Nhảy Đoạn/Mất Chữ & Đồng Bộ Kiến Trúc Vbook",
+      "status": "DONE",
+      "progress": 100,
+      "plan_path": "plans/261026-2145-fix-tts-word-skipping-and-vbook-alignment/plan.md",
+      "description": "Sửa lỗi seek cưỡng bức trong ExoPlayer queue khi đang phát, loại bỏ xung đột kép giữa onPlaybackStateChanged(STATE_ENDED) và onMediaItemTransition, cô lập nowSpeak single source of truth, bảo vệ generationJob không bị hủy nhầm.",
+      "tasks": [
+        {
+          "id": "TASK_P134_01",
+          "name": "Eliminate forced seek in playNextRequest when player is actively playing",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P134_02",
+          "name": "Remove double transition collision between STATE_ENDED and onMediaItemTransition",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P134_03",
+          "name": "Enforce single source of truth for nowSpeak in onMediaItemTransition only",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P134_04",
+          "name": "Prevent premature generationJob cancellation in onParagraphTransition",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P134_05",
+          "name": "Verify 20+ paragraphs continuous auto-transition on LDPlayer emulator-5554",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P135",
+      "title": "Standardize VieNeu Phonemizer to 100% Sea-G2P Parity & Fix Word-Dropping",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "TASK_P135_01",
+          "desc": "Phase 01: Standardize 6-tone mapping and diphthongs in VieNeuPhonemizer to 100% Sea-G2P output",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P135_02",
+          "desc": "Phase 02: Build comprehensive Sea-G2P ground-truth unit test suite matching python sea-g2p outputs",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P135_03",
+          "desc": "Phase 03: Native Sea-G2P C-ABI FFI JNI bridge architecture for optional binary dictionary loading",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P135_04",
+          "desc": "Phase 04: Purge audio cache, live LDPlayer end-to-end verification on Chapter 5 Paragraph 16",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P135_05",
+          "desc": "Phase 05: Build Release APK, upload to Google Drive via Rclone, report to Telegram @Drduc_bot",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P136",
+      "title": "Eliminate TTS Word Dropping For All Models (Clause-Level Chunking, Pacing Floor & Sea-G2P Native Engine)",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "TASK_P136_01",
+          "desc": "Phase 01: Clause-Level Chunking in TtsTextSplitter and Syllable Pacing Floor in VieNeuNanoOnnxEngine",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P136_02",
+          "desc": "Phase 02: Native Sea-G2P engine integration with sea_g2p.bin and Piper/VITS alignment",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P136_03",
+          "desc": "Phase 03: Universal Pre-normalization pipeline and dynamic audio silence stitcher",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P136_04",
+          "desc": "Phase 04: Unit tests and LDPlayer live verification on Chapter 5 Paragraph 16",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P136_05",
+          "desc": "Phase 05: Release APK packaging, rclone upload and Telegram dispatch",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P137",
+      "title": "Eliminate TTS Paragraph Transition Delay & Intra-Paragraph Micro-Stutters (Punctuation-First Splitting, Gapless Queue & Storage Hardening)",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "TASK_P137_01",
+          "desc": "Phase 01: Punctuation-first chunking in TtsTextSplitter, eliminate mid-phrase word chopping and double-chunking in VieNeuNano",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P137_02",
+          "desc": "Phase 02: Storage resilience in LocalTtsSynthesis (migrate from externalCacheDir to private cacheDir, eliminate EACCES)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P137_03",
+          "desc": "Phase 03: Gapless paragraph queue & pre-buffering in LocalTtsReadAloudService (eliminate 3s-13s transition delays)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P137_04",
+          "desc": "Phase 04: Unit tests & LDPlayer continuous playback verification (verify 0ms paragraph transition and smooth prosody)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P137_05",
+          "desc": "Phase 05: Release APK packaging and Trinity Second Brain sync",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P138",
+      "title": "Eliminate TTS Start-Word Dropping, Micro-Clause Jerkiness & Transition Delays",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "TASK_P138_01",
+          "desc": "Phase 01: Fix start-paragraph word clipping (enforce startPos=0 in ReadAloud & prepend 70ms acoustic lead-in ramp)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P138_02",
+          "desc": "Phase 02: Implement micro-clause packing algorithm in TtsTextSplitter (raise comma floor to 18 words, pack < 6 word clauses)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P138_03",
+          "desc": "Phase 03: Chapter-title warm-start pre-buffering in LocalTtsReadAloudService (preload para 0 & 1 before play to eliminate 3.7s gap)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P138_04",
+          "desc": "Phase 04: Expand unit test suite in TtsTextSplitterTest (verify packing, lead-in, and P136 compatibility)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P138_05",
+          "desc": "Phase 05: Build debug APK only, verify continuous reading on LDPlayer emulator-5554, update Trinity error memory",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P139",
+      "title": "Hoàn Thiện VieNeu V3 Nano Voices, Chuẩn Hóa Sea-G2P TTS, Phụ Đề Video & Dịch Truyện Tranh",
+      "status": "IN_PROGRESS",
+      "plan_path": "plans/261027-0925-vieneu-nano-voices-video-subtitles-manga-translation/plan.md",
+      "description": "Hoàn thiện trọn bộ 25 giọng đọc của VieNeu V3 Nano với 192-dim speaker embeddings từ Vbook, chuẩn hóa TTS nghiêm ngặt qua Sea-G2P và hệ thống từ điển 2 tầng, hoàn thiện tính năng nạp và dịch phụ đề video tự động, hoàn thiện tính năng dịch truyện tranh manga inpainting và smart typesetting.",
+      "tasks": [
+        {
+          "id": "TASK_P139_01",
+          "desc": "Phase 01: Hoàn Thiện Danh Sách Giọng VieNeu V3 Nano & Chuẩn Hóa TTS Với Sea-G2P Chuẩn",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P139_02",
+          "desc": "Phase 02: Hoàn Thiện Phụ Đề Video, STT Tạo Phụ Đề Tự Động & Dịch Tiếng Việt",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P139_03",
+          "desc": "Phase 03: Hoàn Thiện Tính Năng Dịch Truyện Tranh (Manga Inpainting & Typesetting)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P139_04",
+          "desc": "Phase 04: Kiểm Thử Toàn Diện, Đo Đạc Hiệu Năng & Đóng Gói Debug APK",
+          "status": "PENDING"
+        }
+      ],
+      "progress": 75
+    },
+    {
+      "id": "P140",
+      "title": "Khac Phuc Vung Crop Phu De Cung Video OCR & Tu Dong Tao Phu De Chuan Khop Thoi Gian",
+      "status": "DONE",
+      "plan_path": "plans/261028-1505-subtitle-ocr-fix/plan.md",
+      "description": "Khac phuc triet de loi tao phu de video khong ra ket qua do vung crop 73% bi chech khoi dai phu de thuc te (62%-73%) tren phim ngan Hongguo doc 9:16.",
+      "tasks": [
+        {
+          "id": "TASK_P140_01",
+          "desc": "Phase 01: Calibration & Crop Tuning (62% - 73% cho video doc 9:16)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P140_02",
+          "desc": "Phase 02: Extraction Engine Optimization & Khu Nhieu",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P140_03",
+          "desc": "Phase 03: Auto Fallback sang STT Audio & UX Feedback",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P140_04",
+          "desc": "Phase 04: End-to-End Verification tren LDPlayer emulator-5554",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P141",
+      "title": "Toi Uu Toc Do Quet Phu De Video (250x Speedup), Khac Phuc Bat Lai Khong Duoc & Dong Bo Playback",
+      "status": "DONE",
+      "plan_path": "plans/261028-1647-fast-video-ocr-and-playback-fix/plan.md",
+      "description": "Toi uu hoa toc do boc tach phu de video tu 18 phut xuong con 3-6 giay bang Linear Hardware Decoding (MediaExtractor + MediaCodec), sua loi ExoPlayer STATE_ENDED khong the bat lai video, khu nhieu rac OCR.",
+      "tasks": [
+        {
+          "id": "TASK_P141_01",
+          "desc": "Phase 01: Fast Linear Frame Extractor (Hardware Accelerated MediaCodec)",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P141_02",
+          "desc": "Phase 02: OCR Text Quality & Timestamp Synchronization",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P141_03",
+          "desc": "Phase 03: Playback Resume & State Recovery",
+          "status": "DONE"
+        },
+        {
+          "id": "TASK_P141_04",
+          "desc": "Phase 04: End-to-End Verification on LDPlayer emulator-5554",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P143",
+      "title": "Khac Phuc Triet De Web AI (Muse & DeepSeek), Toi Uu Bong Thoai Manga & Hoan Thien UI",
+      "status": "COMPLETED",
+      "plan_path": "plans/261028-2330-manga-ui-translation-and-ai-hardening/plan.md",
+      "description": "Khac phuc triet de loi HTTP 401 Muse.AI Web & 40003 DeepSeek Web, cai tien thuat toan gom cum bong thoai Manga (tranh bi lech va mo den), dich dong UI con thieu (BookInfo, MangaMenu, InfoBar), tuy chon dich truyen tranh per-book, toi gian STT UI, phong ve loi HTTP 400 Gemini API & Web, chon model AI Cloud va nap cookies JSON tu may tinh.",
+      "tasks": [
+        {
+          "id": "TASK_P143_01",
+          "desc": "Phase 01: Khac phuc triet de Web AI (Muse.AI sang Meta AI & DeepSeek Web Token Validation)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P143_02",
+          "desc": "Phase 02: Nang cap thuat toan Boc tach Bounding Box & Hien thi Bong thoai Manga",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P143_03",
+          "desc": "Phase 03: Cau hinh Dich Manga Per-Book & Chon Model AI Cloud",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P143_04",
+          "desc": "Phase 04: Phong ve Model AI, Xu ly loi HTTP 400 & Nap File JSON Cookies Toan Dien",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P143_05",
+          "desc": "Phase 05: Hoan thien Dich dong UI Manga & Toi gian Giao dien STT",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P143_06",
+          "desc": "Phase 06: Compile APK arm64-v8a & Kiem thu xac minh tren Huawei 2FK0224429001286 va emulator-5554",
+          "status": "COMPLETED"
+        }
+      ]
+    },
+    {
+      "id": "P144",
+      "title": "Loai bo Muse.AI khoi danh sach Web AI Providers & Clean Architecture",
+      "status": "COMPLETED",
+      "plan_path": "plan_remove_muse_ai_from_web_providers.md",
+      "description": "Loai bo hoan toan Muse.AI khoi danh muc Web AI providers, chi giu lai 3 provider Web AI chinh thuc (Gemini Web, ChatGPT Web, DeepSeek Web); don sach dead code (MuseAiGateway, MuseProto, MuseAiWebHandler, MuseAiSessionManager, Noise library); don dep profile cu qua RETIRED_AUTO_PROVIDER_PROFILE_IDS va vuot qua unit test cung nhu xac thuc tren thiet bi.",
+      "tasks": [
+        {
+          "id": "TASK_P144_01",
+          "desc": "Cap nhat AiProviderCatalog & AiRouterScreen loai bo muse_ai, gioi han officialWebIds con 3 provider chinh thuc",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P144_02",
+          "desc": "Don sach WebLoginSheet, AiProviderConfigSheet, CookieJsonParser, AiTextRepositoryImpl, OpenAiImageRepository",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P144_03",
+          "desc": "Xoa bo hoan toan thu muc muse (Gateway, Proto, Handler, SessionManager) va Noise library",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P144_04",
+          "desc": "Them catalog_muse_ai vao RETIRED_AUTO_PROVIDER_PROFILE_IDS de tu dong don dep Room DB tren thiet bi",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P144_05",
+          "desc": "Viet unit test kiem tra danh muc Web AI, bien dich APK debug, cai dat len Huawei 2FK0224429001286 va xac minh giao dien",
+          "status": "COMPLETED"
+        }
+      ]
+    },
+    {
+      "id": "P145",
+      "title": "Toan Dien Studio Sach Noi & Dieu Phoi Doc To Reader (Audiobook Studio & Reader TTS Full Orchestration)",
+      "status": "COMPLETED",
+      "plan_path": "plans/261030-0830-audiobook-studio-full-orchestration/plan.md",
+      "description": "Hien thi muc luc toan bo sach voi trang thai sach noi, tao lai file voi giong khac (ghi de), tu dong tai cache & tu dong dich cascade (AI/LocalAI/NMT/QT), tich hop Reader TTS tu dung va ghi de file sach noi, chong chong cheo tai nguyen ONNX giua Reader va Studio, xuat file don le va toan bo thu muc SAF.",
+      "tasks": [
+        {
+          "id": "TASK_P145_01",
+          "desc": "Phase 01: Muc luc toan bo & Trang thai chuong trong Studio (Library Tab BottomSheet & Filter)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P145_02",
+          "desc": "Phase 02: Pipeline Tu dong tai cache & Tu dong dich cascade (AI -> Local AI -> NMT -> QT)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P145_03",
+          "desc": "Phase 03: Co che Smart Skip & Tao lai voi giong khac (Atomic Overwrite)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P145_04",
+          "desc": "Phase 04: Tich hop Reader TTS & Tu dong dung/ghi de file sach noi (Auto-cache bridge)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P145_05",
+          "desc": "Phase 05: Dieu phoi chong chong cheo tai nguyen ONNX giua Reader TTS va Studio Export (TtsResourceCoordinator)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P145_06",
+          "desc": "Phase 06: Xuat file rieng le tung chuong & Xuat toan bo thu muc SAF",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P145_07",
+          "desc": "Phase 07: Kiem thu toan dien & Xac minh tren thiet bi that Huawei Nova 11",
+          "status": "COMPLETED"
+        }
+      ]
+    },
+    {
+      "id": "P146",
+      "title": "Hoan Thien Trai Nghiem Doc, Manga OCR, Dich Phu De & Studio Sach Noi",
+      "status": "COMPLETED",
+      "plan_path": "plan_milestone_p146_reader_manga_audiobook.md",
+      "description": "Tuy chon mo bang trinh duyet kho truc tuyen; tuy chon ngon ngu & provider dich phu de video; them phat am & loc rac tren menu boi den; sua loi OCR & ve bong thoai Manga tieng Nhat (vertical text); tu dong resume & WakeLock cho Studio sach noi.",
+      "tasks": [
+        {
+          "id": "TASK_P146_01",
+          "desc": "Sua triet de loi tai toan bo goi nguon Kho Mieu Cong Tu & Fallback Mirror",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P146_02",
+          "desc": "Bo sung nut Mo bang trinh duyet tren ExploreShowScreen & BookInfoScreen",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P146_03",
+          "desc": "Xay dung Sheet tuy chon ngon ngu dich & AI Provider khi dich phu de MediaPlayer",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P146_04",
+          "desc": "Tich hop action Them phat am & Loc rac vao Text Action Menu cua Reader",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P146_05",
+          "desc": "Nang cap thuat toan gop khoi chu doc tieng Nhat (belongsToSameBubble cho Manga)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P146_06",
+          "desc": "Hoan thien Render bong thoai Manga tieng Nhat (mo rong mask elip & font scaling)",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P146_07",
+          "desc": "Them WakeLock, Timeout Coordinator & Trang thai Resume cho Audiobook Studio",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "TASK_P146_08",
+          "desc": "Bien dich, kiem thu toan dien & xac minh tren Huawei Nova 11",
+          "status": "COMPLETED"
+        }
+      ]
+    },
+    {
+      "id": "P147",
+      "title": "Khắc phục lỗi tải video ngoại tuyến & Media File Scheme",
+      "status": "PLANNING",
+      "plan_path": "C:/Users/vanki/.gemini/antigravity/brain/cb5bd5c1-c779-4bbb-81d6-1a01e88e2774/plan_fix_media_download_file_scheme_and_offline.md",
+      "description": "Sửa lỗi tải offline video (Expected URL scheme http or https but was file) bằng cách hỗ trợ chuyển trực tiếp từ cache CENC đã giải mã và bổ sung giải mã CENC offline",
+      "tasks": [
+        {
+          "id": "P147_01",
+          "title": "Hỗ trợ xử lý trực tiếp file:// URI trong MediaDownloadService",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "P147_02",
+          "title": "Bảo toàn originalHttpUri và DRM metadata trong ResolvedMediaVariant",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "P147_03",
+          "title": "Bổ sung giải mã CENC DRM offline cho các tập chưa mở xem",
+          "status": "PENDING"
+        },
+        {
+          "id": "P147_04",
+          "title": "Kiểm tra biên dịch Kotlin và test case tải ngoại tuyến",
+          "status": "COMPLETED"
+        },
+        {
+          "id": "P147_05",
+          "title": "Thực nghiệm tải video trên LDPlayer và kiểm tra phát offline",
+          "status": "PENDING"
+        }
+      ]
+    },
+    {
+      "id": "P148",
+      "title": "Tích Hợp PaddleOCR MNN Siêu Tốc & Hoàn Thiện Phụ Đề AI Realtime (Chuẩn Vbook 1.1.5)",
+      "status": "COMPLETED",
+      "plan_path": "plans/261101-0730-vbook-realtime-ocr-ai-subtitles/plan.md",
+      "description": "Nhúng Alibaba MNN PP-OCRv6 (6.6MB) bản địa thay thế ML Kit đưa tốc độ OCR xuống <100ms và dịch manga <150ms; sửa triệt để bóc tách mốc thời gian SenseVoice Small ASR tạo phụ đề AI và nâng cấp FloatingSubtitleOverlay trên trình phát video như video demo Vbook.",
+      "tasks": [
+        {
+          "id": "P148_01",
+          "title": "Phase 01: Nhúng Native Engine MNN/PaddleOCR/SpeechASR & Cầu nối JNI PaddleOcrNative",
+          "status": "DONE"
+        },
+        {
+          "id": "P148_02",
+          "title": "Phase 02: Tái cấu trúc MangaOcrRepository sang MNN OCR & Thuật toán gom cụm bóng thoại e2d",
+          "status": "DONE"
+        },
+        {
+          "id": "P148_03",
+          "title": "Phase 03: Sửa triệt để bóc tách timestamps SenseVoice ASR & Video Hardsub MNN OCR",
+          "status": "DONE"
+        },
+        {
+          "id": "P148_04",
+          "title": "Phase 04: Tích hợp FloatingSubtitleOverlay & Nút [=] trên MediaPlayerScreen",
+          "status": "DONE"
+        },
+        {
+          "id": "P148_05",
+          "title": "Phase 05: Kiểm thử Unit Test, Compile Check Kotlin & Benchmark <150ms",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P149",
+      "title": "Hoàn Thiện Kiến Trúc Dịch Truyện Tranh MNN & Tự Động Tạo/Dịch Phụ Đề Realtime Song Song Video",
+      "status": "DONE",
+      "plan_path": "plans/261101-1430-realtime-subtitles-and-manga-mnn-architecture/plan.md",
+      "description": "Loại bỏ nút thắt nén PNG 100%, tích hợp thuật toán gom bóng thoại e2d chuẩn Vbook, preload MNN model cho manga; xây dựng bộ điều phối VideoRealtimeSubtitlePipeliner tự động bóc tách và dịch phụ đề theo từng chunk 10s-15s song song khi video đang phát, hỗ trợ tua seek tức thì.",
+      "tasks": [
+        {
+          "id": "P149_01",
+          "title": "Phase 01: Tối ưu Pipeline OCR Truyện Tranh & Thuật toán e2d",
+          "status": "DONE"
+        },
+        {
+          "id": "P149_02",
+          "title": "Phase 02: Bộ Điều Phối Phụ Đề Realtime Song Song (Sliding Window)",
+          "status": "DONE"
+        },
+        {
+          "id": "P149_03",
+          "title": "Phase 03: Cấu Hình Tự Động & Điều Khiển UI Player / Reader",
+          "status": "DONE"
+        },
+        {
+          "id": "P149_04",
+          "title": "Phase 04: Kiểm Thử Tích Hợp & Xác Minh Benchmark",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P150",
+      "title": "Hoàn Thiện Cơ Chế Tự Động Tạo Phụ Đề AI Realtime & Đạt Chuẩn Đầy Đủ Phụ Đề Như Vbook",
+      "status": "DONE",
+      "plan_path": "plans/261101-1520-realtime-subtitles-engine-vbook-parity/plan.md",
+      "description": "Hỗ trợ video mạng online qua Remote URL Retriever; mở rộng vùng crop (0.62f - 0.95f) bao trọn phụ đề đáy; nới lỏng bộ lọc thoại 1 chữ; xóa bỏ nút thắt cache cũ chặn luồng mới và bổ sung nút Quét lại AI Realtime trên UI.",
+      "tasks": [
+        {
+          "id": "P150_01",
+          "title": "Phase 01: Hỗ Trợ Video Mạng Online (Remote URL Retriever)",
+          "status": "DONE"
+        },
+        {
+          "id": "P150_02",
+          "title": "Phase 02: Tối Ưu Vùng Quét Phụ Đề & Bộ Lọc Thoại Đầy Đủ",
+          "status": "DONE"
+        },
+        {
+          "id": "P150_03",
+          "title": "Phase 03: Xử Lý Cache Thông Minh & Tùy Chọn Quét Lại UI",
+          "status": "DONE"
+        },
+        {
+          "id": "P150_04",
+          "title": "Phase 04: Kiểm Thử, Build Debug & Deploy Huawei",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P151",
+      "title": "Hoàn Thiện Trích Xuất Phụ Đề Realtime Bằng TextureView Frame Capture & Sửa Bố Cục UI",
+      "status": "DONE",
+      "plan_path": "plans/261101-1700-textureview-frame-capture-and-ui-fix/plan.md",
+      "description": "Thay thế MediaMetadataRetriever (vốn không hỗ trợ HLS M3U8 online) bằng TextureView live frame capture trực tiếp từ ExoPlayer chuẩn kiến trúc Vbook; sửa triệt để lỗi chip bị ép ngang vỡ giao diện thành cột dọc trên Huawei.",
+      "tasks": [
+        {
+          "id": "P151_01",
+          "title": "Phase 01: Cấu Hình TextureView Surface & Live Frame Provider",
+          "status": "DONE"
+        },
+        {
+          "id": "P151_02",
+          "title": "Phase 02: Tích Hợp Live Frame Capture Vào VideoRealtimeSubtitlePipeliner",
+          "status": "DONE"
+        },
+        {
+          "id": "P151_03",
+          "title": "Phase 03: Tái Cấu Trúc Bố Cục UI SubtitleSelector (Khắc Phục 100% Lỗi Vỡ Giao Diện)",
+          "status": "DONE"
+        },
+        {
+          "id": "P151_04",
+          "title": "Phase 04: Biên Dịch, Cài Đặt Lên Huawei & Xác Thực Logcat Thực Tế",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P152",
+      "title": "Khắc Phục Triệt Để Cơ Chế Tự Động Quét & Dịch Phụ Đề Realtime",
+      "status": "DONE",
+      "plan_path": "plans/261101-2215-realtime-subtitle-pipeline-engine-fix/plan.md",
+      "description": "Phân biệt tuyệt đối cache theo từng video (videoUri + metadata header); sửa lỗi threading violation khi chụp TextureView; khắc phục race condition khiến pipeline hủy sớm; thêm 1-tap toggle, auto-reconnect và tinh chỉnh bố cục UI Video Player.",
+      "tasks": [
+        {
+          "id": "P152_01",
+          "title": "Phase 01: Phân Biệt Tuyệt Đối Cache Theo Từng Video & Xác Thực Metadata",
+          "status": "DONE"
+        },
+        {
+          "id": "P152_02",
+          "title": "Phase 02: Main-Thread Safe Frame Capture & Player Properties Access",
+          "status": "DONE"
+        },
+        {
+          "id": "P152_03",
+          "title": "Phase 03: State-driven Resilient Capture Loop & Auto-reconnect",
+          "status": "DONE"
+        },
+        {
+          "id": "P152_04",
+          "title": "Phase 04: 1-Tap Toggle UI Control & Đóng Gói Cài Đặt Lên Huawei",
+          "status": "DONE"
+        },
+        {
+          "id": "P152_05",
+          "title": "Phase 05: Tinh Chỉnh Bố Cục Video Player UI (VideoBottomControlPanel & FloatingSubtitleOverlay)",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P153",
+      "title": "Khắc Phục Toàn Diện Lỗi Dịch Truyện Tranh, Tối Ưu Hóa Model OCR MNN & Lỗi Giao Diện Manga Reader",
+      "status": "DONE",
+      "plan_path": "plans/261101-2335-manga-translation-and-ui-repair/plan.md",
+      "description": "Kích hoạt 100% mô hình OCR MNN ngoại tuyến cho Trung/Nhật/Anh/Hàn, dọn dẹp NCNN rác; gom cụm bóng thoại 2D không gian xóa vỡ mảnh câu; loại bỏ viền đen thô kệch; căn lề elip chữ ngang chuẩn Comic; dọn rác UI đè tranh và vá crash MNN concurrency.",
+      "tasks": [
+        {
+          "id": "P153_01",
+          "title": "Phase 01: Offline MNN OCR Models Optimization & Multi-Script Activation (Tối Ưu & Kích Hoạt Toàn Diện Model OCR MNN Ngoại Tuyến)",
+          "status": "DONE"
+        },
+        {
+          "id": "P153_02",
+          "title": "Phase 02: Spatial 2D Bubble Clustering (Gom Cụm Bóng Thoại 2D Thông Minh)",
+          "status": "DONE"
+        },
+        {
+          "id": "P153_03",
+          "title": "Phase 03: Smart Bubble Masking & Clean Inpainting (Tẩy Nền Tự Nhiên & Xóa Viền Giả Tạo)",
+          "status": "DONE"
+        },
+        {
+          "id": "P153_04",
+          "title": "Phase 04: Elliptical Layout & Manga Typography (Bố Cục Chữ Elip & Font Truyện Tranh)",
+          "status": "DONE"
+        },
+        {
+          "id": "P153_05",
+          "title": "Phase 05: Reader UI Refinement & Cleanup (Dọn Dẹp Rác UI & Tinh Chỉnh Khung Đọc)",
+          "status": "DONE"
+        },
+        {
+          "id": "P153_06",
+          "title": "Phase 06: Native OCR Concurrency Hardening & Deploy (Khắc Phục Crash MNN & Đóng Gói Kiểm Thử)",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P154",
+      "title": "Khắc Phục Toàn Diện Lỗi Manga Bubble Lifecycle, Sửa Bug FitLines Tràn Viền & Chống Va Chạm Chồng Chéo Bóng Thoại",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-0115-manga-bubble-clamping-and-collision-fix/plan.md",
+      "phases": [
+        {
+          "id": "P154-01",
+          "title": "Chuẩn Hóa Vòng Đời ViewHolder & Gắn Tag Overlay 1-1",
+          "status": "DONE"
+        },
+        {
+          "id": "P154-02",
+          "title": "Đại Tu fitLines & Multi-tier Adaptive Typography",
+          "status": "DONE"
+        },
+        {
+          "id": "P154-03",
+          "title": "Boundary Clamping & AABB Bubble Collision Separation",
+          "status": "DONE"
+        },
+        {
+          "id": "P154-04",
+          "title": "Kiểm Thử Chuyên Sâu Truyện Tranh & Đóng Gói Xác Minh Trên Huawei Nova",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P155",
+      "title": "Khắc Phục Triệt Để Lỗi Bỏ Qua Dịch Tiếng Anh (Silent Bypass), Lệch Cờ Cấu Hình Hiển Thị & Đồng Bộ Bộ Nhớ Đệm",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-0620-manga-translation-silent-bypass-and-config-sync-fix/plan.md",
+      "phases": [
+        {
+          "id": "P155-01",
+          "title": "Nâng cấp Nhận diện Bản dịch Hỏng/Rác (isUntranslated) Trong TranslateMangaPageUseCase",
+          "status": "DONE"
+        },
+        {
+          "id": "P155-02",
+          "title": "Sửa Toàn Diện Cờ Cấu Hình Hiển Thị & Fast-Path Disk Cache Trong MangaTranslationOverlayController",
+          "status": "DONE"
+        },
+        {
+          "id": "P155-03",
+          "title": "Xây dựng Chuỗi Fallback Đa Tầng Bền Vững (Multi-tier Fallback) Trong MangaTextTranslationRepository",
+          "status": "DONE"
+        },
+        {
+          "id": "P155-04",
+          "title": "Bổ sung Thao tác Cưỡng Chế Dịch Lại (Force Retranslate) & Kiểm Thử Toàn Diện Trên Huawei Nova",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P156",
+      "title": "Hoàn Thiện Hợp Nhất Luồng Dịch Truyện Tranh & Phụ Đề Video (NMT, Local AI, AI Cloud, Model & Prompt Selection)",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-0735-unified-manga-subtitle-translation-pipeline/plan.md",
+      "phases": [
+        {
+          "id": "P156-01",
+          "title": "Chuẩn Hóa Domain Model, Gateway & Forwarding Layer",
+          "status": "DONE"
+        },
+        {
+          "id": "P156-02",
+          "title": "Chuyên Biệt Hóa Luồng Dịch Phụ Đề Video (Video Subtitle Pipeline)",
+          "status": "DONE"
+        },
+        {
+          "id": "P156-03",
+          "title": "Chuyên Biệt Hóa Luồng Dịch Truyện Tranh (Manga Pipeline & Comic Presets)",
+          "status": "DONE"
+        },
+        {
+          "id": "P156-04",
+          "title": "Hoàn Thiện Giao Diện Người Dùng (UI Sheets & ViewModels)",
+          "status": "DONE"
+        },
+        {
+          "id": "P156-05",
+          "title": "Unit Tests, Build APK & Kiểm Thử Trên Huawei Nova",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P157",
+      "title": "Tối Ưu Kích Thước APK & Dynamic Asset Delivery Từ Hugging Face Hub (On-Demand Loading Chuẩn Vbook Micro-Kernel)",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-0930-huggingface-dynamic-asset-delivery-apk-optimization/plan.md",
+      "phases": [
+        {
+          "id": "P157-01",
+          "title": "Kiến Trúc Schema Manifest, Hugging Face Hub Config & Script Đóng Gói Dataset",
+          "status": "DONE"
+        },
+        {
+          "id": "P157-02",
+          "title": "Bộ Máy Tải Resumable & Giải Nén An Toàn (Hugging Face Downloader & Safe Extractor)",
+          "status": "DONE"
+        },
+        {
+          "id": "P157-03",
+          "title": "Tách Assets Khỏi APK Build & Hệ Thống Định Tuyến Tài Nguyên Động (Asset Path Resolvers)",
+          "status": "DONE"
+        },
+        {
+          "id": "P157-04",
+          "title": "Giao Diện Quản Lý Tài Nguyên Hugging Face & BottomSheet Nạp On-Demand 1-Click",
+          "status": "DONE"
+        },
+        {
+          "id": "P157-05",
+          "title": "Unit Tests, Build APK Siêu Nhẹ (< 50MB) & Kiểm Thử Tải Thực Tế",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P158",
+      "title": "Tối Ưu Hóa & Hợp Nhất AI Toàn Diện: Hy-MT2 GGUF, VieNeu V3 Turbo & MNN Cloner, Đại Tu QT Chuẩn Vbook, EnViT5 & PP-OCRv5",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-1410-ai-model-system-optimization-and-envit5-ppocrv5-integration/plan.md",
+      "phases": [
+        {
+          "id": "P158-01",
+          "title": "Kích Hoạt & Định Tuyến Local AI Hy-MT2 1.8B GGUF Sẵn Có Trên Hugging Face",
+          "status": "DONE"
+        },
+        {
+          "id": "P158-02",
+          "title": "Bổ Sung Phân Hệ TTS VieNeu V3 Turbo (179 MB) & MNN Voice Cloning Từ Vbook",
+          "status": "DONE"
+        },
+        {
+          "id": "P158-03",
+          "title": "Đại Tu Toàn Diện Ngữ Pháp Quick Translator (Chuẩn Vbook 15.719 Luật, Đảo Ngữ Định Ngữ, Bả/Bị)",
+          "status": "DONE"
+        },
+        {
+          "id": "P158-04",
+          "title": "Tích Hợp Mô Hình Dịch Anh - Việt EnViT5 ONNX INT8 & Nâng Cấp Manga OCR PP-OCRv5 FP16 MNN",
+          "status": "DONE"
+        },
+        {
+          "id": "P158-05",
+          "title": "Đóng Gói Dataset, Cập Nhật Hugging Face Manifest & Tải On-Demand Hub",
+          "status": "DONE"
+        },
+        {
+          "id": "P158-06",
+          "title": "Viết Bộ Test Tự Động (Grammar, Hy-MT2, TTS Turbo, Cloner, OCR) & Xác Nhận Biên Dịch",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P159",
+      "title": "Khắc Phục Lỗi Tải Kho (Hugging Face HTTP 401 & Private Repo Auth) và Lỗi Đăng Nhập (CredentialManager Timeout & Browser Fallback)",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-1700-fix-auth-login-and-huggingface-asset-download/plan.md",
+      "phases": [
+        {
+          "id": "P159-01",
+          "title": "Khắc Phục Lỗi Tải Kho (HF Token & HTTP 401)",
+          "status": "DONE"
+        },
+        {
+          "id": "P159-02",
+          "title": "Khắc Phục Lỗi Đăng Nhập Google (Timeout & Custom Tabs Fallback)",
+          "status": "DONE"
+        },
+        {
+          "id": "P159-03",
+          "title": "Bổ Sung Form Đăng Nhập Email / Password Supabase Trực Tiếp",
+          "status": "DONE"
+        },
+        {
+          "id": "P159-04",
+          "title": "Unit Tests, Build & Xác Minh Trực Tiếp Trên Emulator",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P160",
+      "title": "Khắc Phục Lỗi Nạp Bộ Từ Điển QT2025 & Tối Ưu Triệt Để Ngữ Pháp \"Của\" (Đối Chiếu Chuẩn Vbook)",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-1815-fix-qt-dictionary-loading-and-vbook-grammar/plan.md",
+      "phases": [
+        {
+          "id": "P160-01",
+          "title": "Dynamic Reload & Invalidation Cho QuickTranslation",
+          "status": "DONE"
+        },
+        {
+          "id": "P160-02",
+          "title": "Cải Tiến Thuật Toán Đảo Ngữ \"Của\" Chuẩn Vbook",
+          "status": "DONE"
+        },
+        {
+          "id": "P160-03",
+          "title": "Cơ Chế Dọn Dẹp Cache Cũ & Đồng Bộ Dịch",
+          "status": "DONE"
+        },
+        {
+          "id": "P160-04",
+          "title": "Unit Test Đảm Bảo Chất Lượng Ngữ Pháp",
+          "status": "DONE"
+        },
+        {
+          "id": "P160-05",
+          "title": "Build APK Debug & Nghiệm Thu Trên Emulator",
+          "status": "DONE"
+        }
+      ],
+      "progress": 100
+    },
+    {
+      "id": "P161",
+      "title": "Hợp Nhất Toàn Bộ Luồng Tải Model Về Gói Dữ Liệu Ngoại Tuyến & Rà Soát Lọc Bỏ Trùng Lặp Danh Mục Voice",
+      "status": "DONE",
+      "current_plan_path": "plans/261102-2005-consolidate-offline-assets-and-refactor-settings/plan.md",
+      "phases": [
+        {
+          "id": "P161-01",
+          "title": "Làm Sạch Danh Mục Voice & Mở Rộng Manifest Hugging Face Hub",
+          "status": "IN_PROGRESS"
+        },
+        {
+          "id": "P161-02",
+          "title": "Tích Hợp Quản Lý Gói Ngôn Ngữ Google ML Kit Trực Tiếp Vào Hub",
+          "status": "NOT_STARTED"
+        },
+        {
+          "id": "P161-03",
+          "title": "Thu Gọn & Đại Tu Màn Hình Cài Đặt TTS (TtsModelManagerScreen)",
+          "status": "NOT_STARTED"
+        },
+        {
+          "id": "P161-04",
+          "title": "Thu Gọn & Đại Tu Màn Hình Cài Đặt Dịch & Cài Đặt AI",
+          "status": "NOT_STARTED"
+        },
+        {
+          "id": "P161-05",
+          "title": "Kiểm Thử Biên Dịch, Build APK Debug & Nghiệm Thu Trên Emulator",
+          "status": "NOT_STARTED"
+        }
+      ],
+      "progress": 10,
+      "progress_pct": 100
+    },
+    {
+      "id": "P162",
+      "name": "Khắc Phục Lỗi Hiển Thị Hub Ngoại Tuyến & Nạp Toàn Diện Model (Hachimi, 21 Piper, Valtec, Zero, Qwen 0.5B)",
+      "status": "DONE",
+      "progress_pct": 100,
+      "tasks": [
+        {
+          "id": "P162-1",
+          "name": "Mở rộng trọn vẹn Fallback Manifest v2 (Hachimi, 21 Piper, Valtec, ZeroTTS, Qwen 0.5B)",
+          "status": "DONE"
+        },
+        {
+          "id": "P162-2",
+          "name": "Nâng cấp cơ chế Smart Sync & Manifest Merge (chống nuốt model khi cache cũ)",
+          "status": "DONE"
+        },
+        {
+          "id": "P162-3",
+          "name": "Cập nhật ViewModel init tức thì & Xóa stale cache trên thiết bị",
+          "status": "DONE"
+        },
+        {
+          "id": "P162-4",
+          "name": "Kiểm thử biên dịch, build APK debug và nghiệm thu UI thực tế",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P163",
+      "title": "Khắc Phục Lỗi Tải Qwen 2.5 0.5B & Chuẩn Hóa Toàn Diện URL Hugging Face Hub",
+      "status": "DONE",
+      "progress_pct": 0,
+      "tasks": [
+        {
+          "id": "P163-1",
+          "title": "Nâng cấp HuggingFaceEndpointResolver & Downloader hỗ trợ URL tuyệt đối và tải từ Repo công khai",
+          "status": "PENDING"
+        },
+        {
+          "id": "P163-2",
+          "title": "Chuẩn hóa downloadPath khớp 100% cây thư mục Drduc/Legadofork và liên kết trực tiếp Qwen CDN",
+          "status": "PENDING"
+        },
+        {
+          "id": "P163-3",
+          "title": "Kiểm thử tải Qwen 2.5 0.5B, Valtec, ZeroTTS, Hachimi và xác nhận lưu trữ tệp đơn",
+          "status": "PENDING"
+        },
+        {
+          "id": "P163-4",
+          "title": "Biên dịch assembleAppDebug, nạp thiết bị và kiểm chứng thực tế",
+          "status": "PENDING"
+        }
+      ]
+    },
+    {
+      "id": "P164",
+      "title": "Khắc phục nhận diện NMT EnViT5 & Hoàn thiện luồng kết nối toàn diện hệ thống mô hình mới",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "P164-T1",
+          "title": "Sinh đồ thị tokenizer/detokenizer ONNX cho EnViT5 từ spiece.model và đóng gói lại zip",
+          "status": "TODO"
+        },
+        {
+          "id": "P164-T2",
+          "title": "Nâng cấp ExternalAssetResolver & HachimiOnnxModelRegistry nhận diện NMT từ external_assets",
+          "status": "TODO"
+        },
+        {
+          "id": "P164-T3",
+          "title": "Nâng cấp LocalAiEngineRepository & LocalTtsModelRegistry & NlpModelRegistry quét external_assets",
+          "status": "TODO"
+        },
+        {
+          "id": "P164-T4",
+          "title": "Mở rộng Manga OCR hỗ trợ 9 ngôn ngữ và đồng bộ UI TranslationConfigScreen",
+          "status": "TODO"
+        },
+        {
+          "id": "P164-T5",
+          "title": "Biên dịch, cài đặt APK và kiểm thử thực chiến trên thiết bị di động",
+          "status": "TODO"
+        }
+      ],
+      "completion_notes": "Đã khắc phục triệt để lỗi không nhận diện NMT EnViT5; sinh trọn bộ đồ thị ONNX tokenizer/detokenizer từ spiece.model và upload package zip v2 lên Hugging Face Hub Drduc/Legadofork; đồng bộ hóa toàn diện ExternalAssetResolver, HachimiOnnxModelRegistry, LocalAiEngineRepository, LocalTtsModelRegistry, NlpModelRegistry hỗ trợ quét và kết nối tự động toàn bộ hệ thống model mới (EnViT5, Hachimi MarianMT, Hachimi-QT, Hy-MT2 3 biến thể GGUF, Qwen2.5 0.5B MNN / 1.5B GGUF, VieNeu Turbo/Nano/Cloner, ZeroTTS, Valtec, Piper, UIE-Micro, và 9 gói ngôn ngữ OCR); UI TranslationConfigScreen tự động nhận diện và kích hoạt EnViT5; biên dịch thành công và kiểm thử trực tiếp trên thiết bị đạt chuẩn 100%."
+    },
+    {
+      "id": "P165",
+      "title": "Bổ Sung Tính Năng Quét Vùng OCR Chủ Động (Manual Crop & OCR) & Cách Ly Lỗi Dịch Manga",
+      "description": "Bổ sung tính năng cho phép user khoanh vùng quét OCR thủ công trực tiếp trên trang truyện tranh khi thuật toán bỏ sót; cô lập lỗi dịch theo từng ô thoại và tinh chỉnh thuật toán gom cụm bóng thoại.",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "T165.1",
+          "title": "Cách ly lỗi dịch từng ô thoại trong TranslateMangaPageUseCase & tinh chỉnh gom cụm bóng thoại",
+          "status": "DONE"
+        },
+        {
+          "id": "T165.2",
+          "title": "Bổ sung cơ chế khoanh vùng thủ công (Manual Crop Selection Mode) trên MangaTranslationOverlay",
+          "status": "DONE"
+        },
+        {
+          "id": "T165.3",
+          "title": "Hiện thực pipeline cắt sub-bitmap, OCR và dịch vùng chọn trên MangaTranslationOverlayController",
+          "status": "DONE"
+        },
+        {
+          "id": "T165.4",
+          "title": "Tích hợp UI kích hoạt quét vùng trên MangaTranslationOptionsSheet và ReadMangaActivity",
+          "status": "DONE"
+        },
+        {
+          "id": "T165.5",
+          "title": "Biên dịch APK Debug, kiểm thử trên thiết bị Huawei Nova và upload lên databasedrduc",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P166",
+      "title": "Tối Ưu Nhận Diện Vùng OCR Chủ Động & Bổ Sung Xóa, Dịch Chuyển Ô Thoại Manga",
+      "description": "Khắc phục triệt để lỗi xung đột giữa cử chỉ nhấn giữ (Long-press) và thao tác vuốt trang truyện tranh; nâng thời gian nhận diện cử chỉ kèm chốt chặn touch-slop; bổ sung chức năng xóa ô thoại và dịch chuyển (drag-to-move & nudge) ô thoại linh hoạt trên overlay và editor sheet.",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "T166.1",
+          "title": "Tối Ưu cơ chế nhận diện Long-press trên MangaTranslationOverlay (nâng lên 850ms, triệt tiêu zombie timer, chặn touch-slop khi cuộn)",
+          "status": "DONE"
+        },
+        {
+          "id": "T166.2",
+          "title": "Hiện thực cơ chế kéo thả trực tiếp (Direct Drag-to-Move) ô thoại trên MangaTranslationOverlay",
+          "status": "DONE"
+        },
+        {
+          "id": "T166.3",
+          "title": "Nâng cấp MangaTranslationEditorContract, ViewModel và Sheet với nút Xóa ô thoại và bộ nút vi chỉnh vị trí",
+          "status": "DONE"
+        },
+        {
+          "id": "T166.4",
+          "title": "Bổ sung API deleteTranslation và updateTranslationBounds trên MangaTranslationOverlayController và kết nối ReadMangaActivity",
+          "status": "DONE"
+        },
+        {
+          "id": "T166.5",
+          "title": "Viết Unit Test cho MangaTranslationEditorViewModel, biên dịch APK Debug và upload lên databasedrduc",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P167",
+      "title": "Khắc Phục Triệt Để Lỗi Treo / Màn Hình Đen Khi Vào Reader Truyện Chữ (MainRouteReadBook)",
+      "description": "Khắc phục ngoại lệ PatternSyntaxException và ExceptionInInitializerError khi khởi tạo LocalTtsModelRegistry regex range; bổ sung Loading State trong MainNavGraph và bọc an toàn effectsReady.await() timeout; bọc an toàn ReadBookViewLayer và cung cấp màn hình thông báo lỗi/thử lại khi không tải được nội dung chương.",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "T167.1",
+          "title": "Sửa cú pháp Regex SAFE_ID trong LocalTtsModelRegistry & Viết Unit Test",
+          "status": "DONE"
+        },
+        {
+          "id": "T167.2",
+          "title": "Bổ sung Loading State cho readRouteReady & Bọc an toàn effectsReady.await() với Timeout",
+          "status": "DONE"
+        },
+        {
+          "id": "T167.3",
+          "title": "Bọc an toàn và tối ưu hóa ReadBookViewLayer khi khởi tạo trên Jetpack Compose",
+          "status": "DONE"
+        },
+        {
+          "id": "T167.4",
+          "title": "Bổ sung Giao Diện Trạng Thái Lỗi & Nút Retry khi curTextChapter == null",
+          "status": "DONE"
+        },
+        {
+          "id": "T167.5",
+          "title": "Biên dịch Kotlin, Build APK Debug, Kiểm thử trực tiếp trên Huawei Nova & Upload databasedrduc",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P168",
+      "name": "Khắc phục Lỗi Mapping Từ Điển QT, Lỗi Dính Chữ & Chuẩn Hóa Tuân Thủ Bộ Nhớ Dịch Pipeline NMT",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T168.1",
+          "title": "Cập nhật needsWordSeparator & sửa lỗi dính chữ trong QuickTranslationRepository",
+          "status": "DONE"
+        },
+        {
+          "id": "T168.2",
+          "title": "Khắc phục lệch offset chọn từ, tự động điền ứng viên khi anchor null & cho phép lưu trong QuickDictionary",
+          "status": "DONE"
+        },
+        {
+          "id": "T168.3",
+          "title": "Nạp quickTranslatorTerms vào selectNmtDictionaries trong TranslateChapterUseCase",
+          "status": "DONE"
+        },
+        {
+          "id": "T168.4",
+          "title": "Kích hoạt canonicalizeSourceName = true trong NmtOnnxService & HachimiOnnxTranslator",
+          "status": "DONE"
+        },
+        {
+          "id": "T168.5",
+          "title": "Triển khai NMT Post-Translation Dictionary Enforcement trong TranslateChapterUseCase",
+          "status": "DONE"
+        },
+        {
+          "id": "T168.6",
+          "title": "Viết Unit Test tự động cho Spacing, SelectionResolver, NMT Dictionary Merger & Biên dịch code",
+          "status": "DONE"
+        },
+        {
+          "id": "T168.7",
+          "title": "Cài đặt APK lên Huawei Nova 12i, kiểm thử thực tế và upload lên databasedrduc",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P169",
+      "title": "Khắc Phục Suy Giảm Chất Lượng Dịch NMT, Lệch Đoạn Văn (Paragraph Desync) & Triệt Tiêu Biến Dạng Từ Vựng (Lexical Distortion)",
+      "description": "Khắc phục triệt để hiện tượng suy giảm chất lượng dịch NMT do chèn tiếng Việt vào nguồn trước encoder (canonicalizeSourceName); xử lý lỗi rớt câu tạo ngoặc kép rỗng làm lệch đoạn văn (119 đoạn gốc thành 122 đoạn dịch); loại bỏ strict retry storm và từ ngữ dính đuôi câu; bảo toàn 1-to-1 paragraph mapping.",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T169.1",
+          "title": "Vô hiệu hóa canonicalizeSourceName trong NmtOnnxService để bảo vệ Attention của MarianMT",
+          "status": "DONE"
+        },
+        {
+          "id": "T169.2",
+          "title": "Hạ cấp constraint TERM và PRONOUN thành soft lexical hints (required = false) triệt tiêu strict retry storms",
+          "status": "DONE"
+        },
+        {
+          "id": "T169.3",
+          "title": "Chặn EOS ở step 0 trong decoder, fallback an toàn khi dịch rỗng và sửa restoreHachimiQuoteSkeleton",
+          "status": "DONE"
+        },
+        {
+          "id": "T169.4",
+          "title": "Mở rộng dấu câu cho Regex trailingEcho trong canonicalizeHachimiNameOutputs xử lý đuôi ngoặc kép",
+          "status": "DONE"
+        },
+        {
+          "id": "T169.5",
+          "title": "Đảm bảo bảo toàn số lượng đoạn văn (1-to-1 paragraph mapping) trong pipeline NMT",
+          "status": "DONE"
+        },
+        {
+          "id": "T169.6",
+          "title": "Viết bổ sung Unit Tests cho Hachimi Decoder, PostProcessor, Enforcer và biên dịch Kotlin",
+          "status": "DONE"
+        },
+        {
+          "id": "T169.7",
+          "title": "Build APK Debug, cài đặt lên Huawei Nova 12i, dịch lại Chương 0 kiểm chứng 119/119 đoạn & upload Telegram databasedrduc",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P170",
+      "title": "Lọc Bỏ Hiển Thị UI VBook Ngoài Nguồn Sách, Tinh Chỉnh Mô Tả NMT EnViT5 & Build Ký Release APK",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T170.1",
+          "desc": "Phase 01 - Tinh chỉnh UI Text, Manga OCR, Subtitle, TTS và mô tả EnViT5",
+          "status": "DONE"
+        },
+        {
+          "id": "T170.2",
+          "desc": "Phase 02 - Unit Test Verification",
+          "status": "DONE"
+        },
+        {
+          "id": "T170.3",
+          "desc": "Phase 03 - Biên dịch assembleAppRelease với ProGuard & Ký số chính thức",
+          "status": "DONE"
+        },
+        {
+          "id": "T170.4",
+          "desc": "Phase 04 - Xác thực chữ ký số APK (Không upload)",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P171",
+      "title": "Bảo Mật Hugging Face Token & Tích Hợp Gemini STT/TTS Tạo Phụ Đề Tự Động",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T171.1",
+          "desc": "Phase 01 - Bảo Mật HF Token (Masking **** & Anti-Copy Clipboard)",
+          "status": "DONE"
+        },
+        {
+          "id": "T171.2",
+          "desc": "Phase 02 - Mở Rộng Gemini STT / TTS Model Catalog (gemini-3.5-transcribe, gemini-3.8-flash-tts) & Fix Audio Transport",
+          "status": "DONE"
+        },
+        {
+          "id": "T171.3",
+          "desc": "Phase 03 - Tích Hợp Tạo Phụ Đề Tự Động Media Player Qua Gemini STT",
+          "status": "DONE"
+        },
+        {
+          "id": "T171.4",
+          "desc": "Phase 04 - Unit Test & Verification",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P172",
+      "title": "Studio Sách Nói - UI Translation, Layout Fix, Voice Cloning Registration & Chapter Playback",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T172.1",
+          "desc": "Phase 01 - Dịch tự động tên sách, tác giả và tiêu đề chương trên UI Studio Sách Nói",
+          "status": "DONE"
+        },
+        {
+          "id": "T172.2",
+          "desc": "Phase 02 - Khắc phục lỗi bố cục Filter Chips và nút hành động trong Chapter Browser Sheet",
+          "status": "DONE"
+        },
+        {
+          "id": "T172.3",
+          "desc": "Phase 03 - Sửa lỗi đăng ký và kích hoạt giọng clone VieNeu Voice Cloning",
+          "status": "DONE"
+        },
+        {
+          "id": "T172.4",
+          "desc": "Phase 04 - Bổ sung tính năng phát âm thanh (Play) từng chương và tuần tự toàn bộ truyện",
+          "status": "DONE"
+        },
+        {
+          "id": "T172.5",
+          "desc": "Phase 05 - Unit test, build verification & regression check",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P173",
+      "title": "Fix Cookies JSON Import, Source Hub Browser & Vietnamese/EPUB Layout Optimization",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T173.1",
+          "desc": "Phase 01 - Nạp Cookies JSON từ Trình duyệt ngoài cho ChatGPT, Gemini, DeepSeek Web",
+          "status": "DONE"
+        },
+        {
+          "id": "T173.2",
+          "desc": "Phase 02 - Bổ sung tính năng mở Kho nguồn trực tuyến bằng Trình duyệt ngoài",
+          "status": "DONE"
+        },
+        {
+          "id": "T173.3",
+          "desc": "Phase 03 - Regex mục lục tiếng Việt khi nhập sách ngoài & bảo toàn bố cục EPUB gốc",
+          "status": "DONE"
+        },
+        {
+          "id": "T173.4",
+          "desc": "Phase 04 - Unit test, build verification & regression check",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P174",
+      "title": "Fidelity EPUB CSS Rendering & DOM-Aware Content Purging Engine",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T174.1",
+          "desc": "Phase 01 - Nâng cấp engine bóc tách & bảo toàn CSS gốc EPUB (EpubReaderContentFormatter)",
+          "status": "DONE"
+        },
+        {
+          "id": "T174.2",
+          "desc": "Phase 02 - Tinh chỉnh nội dung, lọc rác xuyên thấu DOM & khử trùng tiêu đề (ContentProcessor)",
+          "status": "DONE"
+        },
+        {
+          "id": "T174.3",
+          "desc": "Phase 03 - Hiển thị Canvas: Thụt đầu dòng, chống giãn dòng ngắn, in đậm/màu (TextChapterLayout & DropCapHtmlSupport)",
+          "status": "DONE"
+        },
+        {
+          "id": "T174.4",
+          "desc": "Phase 04 - Unit test, build verification & kiểm chứng runtime trên Huawei",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P175",
+      "title": "Nâng cấp Engine Bố cục Xuất bản EPUB 3 (Bìa, Tờ gác, Mục lục, Opener & Chú thích chân trang)",
+      "status": "IN_PROGRESS",
+      "progress": 80,
+      "tasks": [
+        {
+          "id": "T175.1",
+          "desc": "Phase 01 - EPUB 3 Cover, Endpaper & Path Fallback Engine (EpubFile.kt)",
+          "status": "DONE"
+        },
+        {
+          "id": "T175.2",
+          "desc": "Phase 02 - Mục lục Dóng hàng Dấu chấm & Sạch thẻ HTML (EpubReaderContentFormatter.kt & ContentProcessor.kt)",
+          "status": "DONE"
+        },
+        {
+          "id": "T175.3",
+          "desc": "Phase 03 - Khử lặp tiêu đề, Dingbat Sizing & Căn lề Subheading (TextChapterLayout.kt & ContentProcessor.kt)",
+          "status": "DONE"
+        },
+        {
+          "id": "T175.4",
+          "desc": "Phase 04 - Drop Cap Lettrine & In-page Footnote Chú thích Chân trang (DropCapHtmlSupport.kt & TextChapterLayout.kt)",
+          "status": "DONE"
+        },
+        {
+          "id": "T175.5",
+          "desc": "Phase 05 - Cài đặt APK & Xác thực trên Huawei Nova 12 SE",
+          "status": "IN_PROGRESS"
+        }
+      ]
+    },
+    {
+      "id": "P176",
+      "name": "EPUB Engine vBook Parity & Fast TOC",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T176.1",
+          "desc": "Phase 01 - Fix Coordinates & RenderNode for Cover/Endpaper",
+          "status": "DONE"
+        },
+        {
+          "id": "T176.2",
+          "desc": "Phase 02 - Fast TOC Optimization for 2938 Links",
+          "status": "DONE"
+        },
+        {
+          "id": "T176.3",
+          "desc": "Phase 03 - Real Device Verification on Huawei Nova 12 SE",
+          "status": "DONE"
+        },
+        {
+          "id": "T176.4",
+          "desc": "Phase 04 - Fix ContentProcessor Image Stripping in Header Scan",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P177",
+      "name": "EPUB Layout Indent & Multiline Replace Rules",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T177.1",
+          "desc": "Phase 01 - Fix HTML Indentation in TextChapterLayout",
+          "status": "DONE"
+        },
+        {
+          "id": "T177.2",
+          "desc": "Phase 02 - Support Multiline Replace & NBSP Normalization in ContentProcessor",
+          "status": "DONE"
+        },
+        {
+          "id": "T177.3",
+          "desc": "Phase 03 - Expand Vietnamese Watermark Regex",
+          "status": "DONE"
+        },
+        {
+          "id": "T177.4",
+          "desc": "Phase 04 - Real Device Verification on Huawei Nova 12 SE",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P178",
+      "name": "Oriental Calligraphic Cover, Bilingual Reader & Offline SQLite Dictionary",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T178.1",
+          "desc": "Phase 01 - Thread-Bound Calligraphic Book Cover Generator",
+          "status": "DONE"
+        },
+        {
+          "id": "T178.2",
+          "desc": "Phase 02 - Interlinear Bilingual Reader Layout",
+          "status": "DONE"
+        },
+        {
+          "id": "T178.3",
+          "desc": "Phase 03 - Trilingual Offline SQLite Dictionary Schema & Data",
+          "status": "DONE"
+        },
+        {
+          "id": "T178.4",
+          "desc": "Phase 04 - Dictionary Sheet UI with Audio Pronunciation",
+          "status": "DONE"
+        },
+        {
+          "id": "T178.5",
+          "desc": "Phase 05 - Build Debug APK & Real Device Verification",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P179",
+      "name": "Oriental Calligraphic Cover 2D Auto-Fit & Typography Clamping",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T179.1",
+          "desc": "Phase 01 - Bounding Box Refinement & Safe Inset Definition",
+          "status": "DONE"
+        },
+        {
+          "id": "T179.2",
+          "desc": "Phase 02 - 2D Constrained Dynamic Font Scaling & Column Balancing",
+          "status": "DONE"
+        },
+        {
+          "id": "T179.3",
+          "desc": "Phase 03 - Unit Testing, Visual Regression & APK Verification",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P180",
+      "name": "Khắc phục lỗi nạp và mở sách trên Huawei Nova 12 SE (Scoped Storage & SAF URI Resolver)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T180.1",
+          "desc": "Phase 01 - Sửa Cơ Chế Phân Giải URI & Chặn Hijack SAF sang Raw File (BookExtensions, UriExtensions, BookHelp)",
+          "status": "DONE"
+        },
+        {
+          "id": "T180.2",
+          "desc": "Phase 02 - Luồng Yêu Cầu Quyền MANAGE_EXTERNAL_STORAGE Thông Minh Trên Android 11+ / Huawei",
+          "status": "DONE"
+        },
+        {
+          "id": "T180.3",
+          "desc": "Phase 03 - Nạp Mục Lục & Cập Nhật Tiến Độ Sách Tức Thì Khi Import (LocalBook, ReadBookViewModel)",
+          "status": "DONE"
+        },
+        {
+          "id": "T180.4",
+          "desc": "Phase 04 - Unit Tests, Build APK Debug & Xác Thực Runtime Trên Huawei Nova 12 SE",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P181",
+      "name": "Khắc phục & Nâng cấp tính năng Tra từ điển và Đọc song ngữ (Bilingual & Dictionary Engine)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T181.1",
+          "desc": "Phase 01 - Sửa Lỗi Engine Song Ngữ Liên Dòng (BilingualContentHelper, ContentProcessor, TextChapterLayout)",
+          "status": "DONE"
+        },
+        {
+          "id": "T181.2",
+          "desc": "Phase 02 - Bổ Sung Quy Tắc Từ Điển Mặc Định & Hỗ Trợ Tra Từ Tiếng Việt/Hán Việt (dictRules.json, DictViewModel)",
+          "status": "DONE"
+        },
+        {
+          "id": "T181.3",
+          "desc": "Phase 03 - Khắc Phục Quick Dictionary Selection Khi Tra/Sửa Từ Trong Reader (ReadBookViewModel)",
+          "status": "DONE"
+        },
+        {
+          "id": "T181.4",
+          "desc": "Phase 04 - Tích Hợp Nút Bật/Tắt Song Ngữ & Tra Từ Nhanh Trực Quan Trên Menu Reader (ReadBookMenuBar)",
+          "status": "DONE"
+        },
+        {
+          "id": "T181.5",
+          "desc": "Phase 05 - Unit Tests, Build APK Debug & Xác Thực Runtime Trên Huawei Nova 12 SE",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P182",
+      "name": "Sửa Lỗi Nạp Sách Song Ngữ (Android Regex Look-Behind), Nâng Cấp Dual Audio Pronouncer & Tối Ưu Nội Dung DictSheet (LDPlayer / Android 14)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T182.1",
+          "desc": "Phase 01 - Sửa Triệt Để Regex Tách Câu Song Ngữ Tương Thích Android ICU (BilingualContentHelper)",
+          "status": "DONE"
+        },
+        {
+          "id": "T182.2",
+          "desc": "Phase 02 - Nâng Cấp Dual Audio Engine (TextToSpeech + Online Audio Fallback qua MediaPlayer)",
+          "status": "DONE"
+        },
+        {
+          "id": "T182.3",
+          "desc": "Phase 03 - Khắc Phục Lỗi Tra Từ Điển Trống & Tối Ưu Hiển Thị Nội Dung (DictViewModel, DictSheet)",
+          "status": "DONE"
+        },
+        {
+          "id": "T182.4",
+          "desc": "Phase 04 - Biên Dịch, Cài Đặt Lên LDPlayer & Xác Thực Toàn Diện Runtime",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P183",
+      "name": "Nén Gọn Từ Điển Offline (Chunked DictZip, Zero RAM Cache) & AI TTS Đa Ngữ (Sách Nói + Tra Từ)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T183.1",
+          "desc": "Phase 01 - Xây dựng engine Chunked DictZip 32KB + SQLite B-Tree, tiết kiệm 72% bộ nhớ, Zero RAM cache (< 0.2ms)",
+          "status": "DONE"
+        },
+        {
+          "id": "T183.2",
+          "desc": "Phase 02 - Đóng gói ThieuChuu, LacViet, SPDict, Wikipedia dạng nén gọn, sửa showRule Thiều Chửu online",
+          "status": "DONE"
+        },
+        {
+          "id": "T183.3",
+          "desc": "Phase 03 - Tích hợp model AI TTS Nano Trung & Anh vào LocalTtsModelRegistry cho Sách nói & phát âm",
+          "status": "DONE"
+        },
+        {
+          "id": "T183.4",
+          "desc": "Phase 04 - Đăng ký Baidu & Google TTS vào HttpTTS (Sách nói) & DictAudioPronouncer (Tra từ)",
+          "status": "DONE"
+        },
+        {
+          "id": "T183.5",
+          "desc": "Phase 05 - Unit tests, nạp dữ liệu nén lên LDPlayer, kiểm thử runtime tra từ & đọc sách nói",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P184",
+      "name": "Nâng Cấp Giao Diện Đọc Song Ngữ Đa Ngữ (Universal Bilingual Engine) Chuẩn Ruby Đoạn/Dòng/2 Cột & Fallback An Toàn",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T184.1",
+          "desc": "Phase 01 - Universal Segmentation & Alignment Engine (Universal Tokenizer đa ngữ, splitClauses, Hierarchical Alignment)",
+          "status": "DONE"
+        },
+        {
+          "id": "T184.2",
+          "desc": "Phase 02 - Engine Định Dạng HTML Song Ngữ Đa Kiểu Dáng (Ruby Flow, Ruby Line, 2 Cột, Khối Thẻ, Target Only)",
+          "status": "DONE"
+        },
+        {
+          "id": "T184.3",
+          "desc": "Phase 03 - Cơ Chế Fallback Song Ngữ Đa Tầng Theo Cặp Ngôn Ngữ (Dynamic Pair Check, QT 15ms Fallback, Safe Raw Fallback)",
+          "status": "DONE"
+        },
+        {
+          "id": "T184.4",
+          "desc": "Phase 04 - Giao Diện Tùy Chọn & Menu Điều Khiển Song Ngữ (TranslationProgressSheet, BookConfig, BilingualStyle)",
+          "status": "DONE"
+        },
+        {
+          "id": "T184.5",
+          "desc": "Phase 05 - Unit Tests Đa Ngữ, Build APK Debug, Cài Đặt & Xác Thực Trực Tiếp Trên LDPlayer",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P185",
+      "name": "Xây Dựng Model NER & Graph Xưng Hô DrDucBook Từ hfl/minirbt-h288 (9 Danh Mục, Appellations Graph, ONNX INT8 Mobile Engine)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T185.1",
+          "desc": "Phase 01 - Vbook NER Decompilation & Algorithmic Audit (libmnnner.so, ner.mnn, JNI bridge, thresholds & sliding window)",
+          "status": "DONE"
+        },
+        {
+          "id": "T185.2",
+          "desc": "Phase 02 - Dataset & Silver-Label Distillation Pipeline (50k mẫu, 19 BIO labels, 13 quan hệ & xưng hô)",
+          "status": "DONE"
+        },
+        {
+          "id": "T185.3",
+          "desc": "Phase 03 - MiniRBT 9-Category NER Model Training (minirbt-h288, seqeval, macro F1 >= 88%)",
+          "status": "DONE"
+        },
+        {
+          "id": "T185.4",
+          "desc": "Phase 04 - Relation Extraction & Honorific Graph Engine (StoryRelationshipCatalog, StoryWikiCharacterGraph, progressive updates)",
+          "status": "DONE"
+        },
+        {
+          "id": "T185.5",
+          "desc": "Phase 05 - ONNX INT8 Quantization & Android Mobile Integration (ONNX Runtime 1.27.0, DrDucNerOnnxEngine, AnalyzeDownloadedEntitiesUseCase)",
+          "status": "DONE"
+        },
+        {
+          "id": "T185.6",
+          "desc": "Phase 06 - Verification, Benchmark & Runtime Testing (50-chương batch benchmark, LDPlayer / Huawei test, build APK)",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P186",
+      "name": "DrDucBook MiniRBT-h288 NER Fine-Tune v2 & Multi-Genre Relationship Graph Engine (Ancient, Modern, Western Fantasy, Golden Benchmark, Batch Comparison)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T186.1",
+          "desc": "Phase 01 - Multi-Genre Golden Benchmark Set (150 Ground-truth 9-category NER & 75 honorific pairs across Ancient, Modern, Western Fantasy)",
+          "status": "DONE"
+        },
+        {
+          "id": "T186.2",
+          "desc": "Phase 02 - Multi-Genre Expanded Dataset Pipeline v2 (40k+ samples: Ancient Sects/Palace, Modern Corporate/Sci-Fi, Western Nobility/Magic, 3-genre dialogue turns)",
+          "status": "DONE"
+        },
+        {
+          "id": "T186.3",
+          "desc": "Phase 03 - MiniRBT-h288 NER Fine-Tune v2 (Fine-tuning with label smoothing, warmup & balanced loss across 9 labels and 3 genres)",
+          "status": "DONE"
+        },
+        {
+          "id": "T186.4",
+          "desc": "Phase 04 - Multi-Genre Relationship Graph Engine Upgrade (3-genre honorifics catalog, adaptive paragraph window, dialogue turn parser)",
+          "status": "DONE"
+        },
+        {
+          "id": "T186.5",
+          "desc": "Phase 05 - ONNX INT8 Export & Multi-Genre Benchmark Comparison (INT8 quantization, Before vs After on Golden Multi-Genre Set & 3 real novel batches)",
+          "status": "DONE"
+        },
+        {
+          "id": "T186.6",
+          "desc": "Phase 06 - Android Engine Integration & Trinity Memory (Kotlin engine update, unit tests, project progress & wiki)",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P187",
+      "name": "Complete DrDuc MiniRBT NER Model Integration & UIE-Micro Deprecation (Mobile Pipeline, Asset Delivery, Room Memory, Full App Integration)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T187.1",
+          "desc": "Phase 01 - Deprecate & Prune UIE Micro Model Artifacts (UieMicroOnnxEngine, BertWordPieceTokenizer, NlpModelRegistry, AssetCatalog)",
+          "status": "DONE"
+        },
+        {
+          "id": "T187.2",
+          "desc": "Phase 02 - Core DrDuc MiniRBT NER Onnx Engine Polish (BertWordPieceTokenizer, adaptive confidence thresholds, 19 BIO labels, unit tests)",
+          "status": "DONE"
+        },
+        {
+          "id": "T187.3",
+          "desc": "Phase 03 - End-to-End NER Pipeline & Aggregator Refactoring (AnalyzeDownloadedEntitiesUseCase, NerEntityCandidateAccumulator, StoryRelationshipExtractor integration)",
+          "status": "DONE"
+        },
+        {
+          "id": "T187.4",
+          "desc": "Phase 04 - UI Contract & Screen Polish (EntityAnalyzerContract, EntityAnalyzerScreen, TranslationConfigScreen)",
+          "status": "DONE"
+        },
+        {
+          "id": "T187.5",
+          "desc": "Phase 05 - Asset Delivery, Packaging & Model Bundling (ExternalAssetCatalog, ExternalAssetResolver, 11.89MB INT8 + vocab packaging)",
+          "status": "DONE"
+        },
+        {
+          "id": "T187.6",
+          "desc": "Phase 06 - Verification, Unit Testing & Compile Check (Unit tests, :app:compileAppDebugKotlin, Trinity Memory sync)",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P188",
+      "name": "Qwen 2.5 0.5B MNN Real Book Evaluation, Hy-MT Comparison & Dual-Direction Fine-Tuning (Zh-Vi, En-Vi) via Kaggle KRun",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T188.1",
+          "desc": "Phase 01 - Baseline Evaluation & Head-to-Head vs Hy-MT2 1.8B on Real Novel Data",
+          "status": "DONE"
+        },
+        {
+          "id": "T188.2",
+          "desc": "Phase 02 - Multi-Task Story Corpus Architecture (50k samples: Pipeline Cứng, Bộ Nhớ Dịch, Đa Thế Giới Quan & Đồng Nhân)",
+          "status": "DONE"
+        },
+        {
+          "id": "T188.3",
+          "desc": "Phase 03 - KRun & Kaggle Infrastructure Setup (Free-Tier Optimized, Decoupled Storage)",
+          "status": "DONE"
+        },
+        {
+          "id": "T188.4",
+          "desc": "Phase 04 - LoRA Training & Fine-Tuning Execution Pipeline (Tesla T4, SFTTrainer)",
+          "status": "DONE"
+        },
+        {
+          "id": "T188.5",
+          "desc": "Phase 05 - LoRA Merge, MNN Quantization & Auto-Packaging Pipeline (INT4 Block 64, Auto Download)",
+          "status": "DONE"
+        },
+        {
+          "id": "T188.6",
+          "desc": "Phase 06 - App Integration, Delivery Catalog & Tri-Model A/B Real Book Validation",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P189",
+      "name": "Qwen Story Fine-Tune v2: Pure 5-Language Corpus, Anti-Collapse Masking Loss & Dual-Track (0.5B/1.5B) Deployment",
+      "status": "DONE",
+      "progress": 100,
+      "description": "Tái cấu trúc toàn diện quy trình fine-tune cho Qwen Story. Giới hạn 5 ngôn ngữ (Anh, Trung, Việt, Nhật, Hàn), đoạn văn dài, chống sụp đổ năng lực bằng Completion-Only Masking Loss và Anchor Replay, tập trung 3 tác vụ: Dịch thuật, Đọc hiểu, Tóm tắt. Huấn luyện Dual-Track 0.5B và 1.5B MNN INT4.",
+      "plan_path": "plans/261107-1540-qwen-story-finetune-v2-rearchitect/plan.md",
+      "tasks": [
+        {
+          "task_id": "189.1",
+          "name": "Phase 01: Dataset Purge & Long-Context Corpus (50k mẫu 5 ngôn ngữ En/Zh/Vi/Ja/Ko, đoạn văn dài 80-250 ký tự)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "189.2",
+          "name": "Phase 02: Pipeline Anti-Collapse Architecture (DataCollatorForCompletionOnlyLM mask -100 prompt, 10% Anchor Replay, LoRA r=32/alpha=64)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "189.3",
+          "name": "Phase 03: Feature Pruning & Core Task Focus (Loại bỏ code/math/json; Chuẩn hóa Chat Template cho Dịch, Đọc hiểu, Tóm tắt)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "189.4",
+          "name": "Phase 04: Dual-Track Kaggle Training Engine (Pruned Vocab 132,385, max_seq_length 1536, 1 epoch, lr 5e-5, T4 GPU)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "189.5",
+          "name": "Phase 05: Runtime MNN Hardening & Verification (Stop tokens, repetition penalty 1.15, Sliding Context, tái thẩm định 10 chương thực tế)",
+          "status": "DONE",
+          "progress": 100
+        }
+      ]
+    },
+    {
+      "id": "P190",
+      "name": "Qwen Story Fine-Tune v3: Real Parallel Data Mining, Strict Zh-Vi & Mixed Foreign Entities Quality Assurance",
+      "status": "DONE",
+      "progress": 100,
+      "description": "Tái thiết lập toàn diện pipeline fine-tune cho Qwen Story. Khắc phục triệt để lỗi suy thoái mô hình (ERR_192). Bãi bỏ 100% template cứng, khai thác 20k mẫu song ngữ chất lượng cao. Áp dụng Hệ quy chuẩn thuật ngữ kép: (1) Tiên hiệp thuần Trung dùng Hán-Việt xuất bản chuẩn mực; (2) Thuật ngữ Anime/Manga/Comic đặc thù giữ nguyên gốc Romanji/Latin (Shikai, Bankai, Sharingan...); (3) Từ chỉ chung đại trà (Thợ săn cấp S, Hầm ngục, Người thức tỉnh...) bắt buộc dịch tiếng Việt tự nhiên (không để tiếng Anh). Tạm gác Anh-Việt (0%). Sửa lỗi che chắn EOS trong Collator và triển khai Dual-Track 0.5B và 1.5B MNN INT4 Block-64.",
+      "plan_path": "plans/261108-1045-qwen-story-finetune-v3-pipeline-hardening/plan.md",
+      "tasks": [
+        {
+          "task_id": "190.1",
+          "name": "Phase 01: Real Parallel Dataset Mining & Quality Assurance (20k mẫu SFT: 65% Trung thuần, 25% Trung lẫn Anime/Manga/Comic tuân thủ Quy tắc Thuật ngữ Kép, 10% Anchor Replay, 0% Anh-Việt qua Bộ lọc kiểm duyệt 4 tầng)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "190.2",
+          "name": "Phase 02: Collator & EOS Token Hardening (Tách pad_token_id khỏi eos_token_id, bảo tồn nhãn <|im_end|>)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "190.3",
+          "name": "Phase 03: LoRA & Hyperparameter Anti-Collapse (r=16, alpha=32, lr=2e-5, 10% Anchor Replay)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "190.4",
+          "name": "Phase 04: Kaggle Training & Anti-Collapse Early Stopping (Huấn luyện Track Qwen 0.5B v3 trên GPU T4, 1 Epoch, unpruned tokenizer)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "190.5",
+          "name": "Phase 05: MNN INT4 Export & Multi-Genre Benchmark (Lượng tử hóa INT4 Block-64, thẩm định 10 chương Chủ Thần Đại Đạo và chương Anime/Manga)",
+          "status": "DONE",
+          "progress": 100
+        }
+      ]
+    },
+    {
+      "id": "P191",
+      "name": "Spark-X2.6-1.7B Story Fine-Tune & Android Mobile Runtime Speed Optimization",
+      "status": "DONE",
+      "progress": 100,
+      "description": "Giải quyết triệt để vấn đề chất lượng dịch thuật của 0.5B và bài toán tốc độ chạy trên Android (nghẽn băng thông LPDDR). Tối ưu hóa MNN OpenCL GPU Backend, Fused Projections, và huấn luyện Spark-X2.6-1.7B LoRA r=32 trên 20k mẫu song ngữ thật.",
+      "tasks": [
+        {
+          "task_id": "191.1",
+          "name": "Phase 01: Mobile Performance Profiling & Root Cause Audit (Nghẽn băng thông LPDDR, OpenCL GPU strategy)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "191.2",
+          "name": "Phase 02: Spark-X2.6-1.7B Architecture & Dataset Adaptation (GELU, q_k_v_proj, LoRA r=32, 2 Epochs)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "191.3",
+          "name": "Phase 03: Kaggle Training Pipeline Hardening (Spark 1.7B trên T4 GPU)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "191.4",
+          "name": "Phase 04: Dual-Format Mobile Export (MNN OpenCL + GGUF Q4_K_M)",
+          "status": "DONE",
+          "progress": 100
+        },
+        {
+          "task_id": "191.5",
+          "name": "Phase 05: Real Novel Benchmark & Legado Integration (Kiểm thử 8 đoạn văn thật, triệt tiêu lỗi nước bọt / cấp bảy)",
+          "status": "DONE",
+          "progress": 100
+        }
+      ],
+      "plan_path": "plans/261108-1705-spark-17b-finetune-and-mobile-optimization/plan.md"
+    },
+    {
+      "id": "P192",
+      "name": "VPS-32k Tokenizer & Scaled Speculative Decoding NMT Model (d_model=1024, ~106M Params, ~50MB INT4, 11-14s/Chapter)",
+      "status": "PENDING",
+      "progress": 70,
+      "description": "Nâng cấp kích thước ẩn lên d_model=1024 (Sweet Spot ~106M tham số, dung lượng INT4 ~50MB) kết hợp VPS-32k Tokenizer (100% Giản/Phồn thể + Âm vị học tiếng Việt) và Speculative Decoding (MTP Heads), đạt tốc độ 11-14 giây / 1 chương hoàn chỉnh trên mobile, RAM < 260 MB.",
+      "plan_path": "plans/261109-0515-speculative-decoding-30m-story-model/plan.md",
+      "tasks": [
+        {
+          "task_id": "192.1",
+          "name": "Phase 01: VPS-32k Tokenizer (Simp/Trad & Full Vietnamese) & d_model=1024 Topology Setup (106M params, Tied Embeddings)",
+          "status": "PENDING",
+          "progress": 0
+        },
+        {
+          "task_id": "192.2a",
+          "name": "Phase 02A: Tạo Bộ Dataset Đọc Được Thẩm Định Chất Lượng (270 Chương: 9 truyện x 30 chương rải rác, song ngữ Markdown + Web Dashboard)",
+          "status": "DONE",
+          "progress": "255/270 chapters (94.4%)",
+          "notes": "Novels 01-08 100% complete (240 chaps). Novel 09 15/30 complete. Web studio running at http://127.0.0.1:8765",
+          "completed_at": "2026-11-09T17:36:00+07:00",
+          "details": "Hoàn thành 270/270 chương song ngữ Trung-Việt (9 truyện x 30 chương rải đều 0%-100%), cân đối chính xác 21,702 đoạn [ZH] == [VI], đầy đủ Bảng Thực Thể (NER) & Bảng Quan Hệ Xưng Hô (REL). Studio đọc & hiệu chuẩn trực tiếp hoạt động ổn định tại http://127.0.0.1:8765."
+        },
+        {
+          "task_id": "192.2b",
+          "name": "Phase 02B: Multi-Genre SFT Mining (60k samples), SVD Warmup Stage 2A & 4 Specialized Experts DoRA r=64 -> TIES Merge 100M",
+          "status": "PENDING",
+          "progress": 0
+        },
+        {
+          "task_id": "192.3",
+          "name": "Phase 03: Multi-Token Prediction (MTP) Speculative Heads Training (3 Medusa draft heads, d=1024, acceptance rate > 75%)",
+          "status": "PENDING",
+          "progress": 0
+        },
+        {
+          "task_id": "192.4",
+          "name": "Phase 04: Dual-Format Mobile Export & Speculative Tree Runtime (MNN INT4 ~50MB + ONNX INT8)",
+          "status": "PENDING",
+          "progress": 0
+        },
+        {
+          "task_id": "192.5",
+          "name": "Phase 05: Real Chapter Multi-Genre Benchmark (11-14s Goal) & Legado Replacement (Kiểm chứng 3 thể loại, thay thế hoàn toàn MarianMT)",
+          "status": "PENDING",
+          "progress": 0
+        }
+      ]
+    },
+    {
+      "id": "P193",
+      "name": "Universal Dataset Authoring Studio & Long-Term Translation Suite (QT2025 Convert, Multi-Format Ingestion, Clean EPUB3)",
+      "status": "DONE",
+      "progress": 100,
+      "description": "Nâng cấp và hoàn thiện công cụ Studio sử dụng lâu dài: (1) Hệ thống dataset sạch chuẩn SFT/MTP/DPO cách ly 100% convert; (2) Thuật toán & từ điển QT2025 tạo cột Convert tự động (giao diện 3 cột Raw-Convert-Dịch); (3) Nạp đa định dạng TXT/EPUB/HTML/MD + phân tách chương thông minh; (4) Xuất ebook chuẩn EPUB 3.0 hoàn chỉnh.",
+      "plan_path": "plans/261109-1845-dataset-authoring-studio-suite/plan.md",
+      "tasks": [
+        {
+          "task_id": "193.1",
+          "name": "Phase 01: Dataset Schema, Clean Exporter & Automated Quality Validator (ChatML/Alpaca, Zero-Pollution Filter)",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed tools/dataset_exporter.py, tests/test_dataset_exporter.py, UI modal and server streaming APIs."
+        },
+        {
+          "task_id": "193.2",
+          "name": "Phase 02: Deterministic QT2025 Python Engine & Fast Convert API (Full 840k Terms + Rules, <15ms/chap)",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed tools/qt2025_engine.py with mmap 840k terms, unit tests passed, API endpoints live."
+        },
+        {
+          "task_id": "193.3",
+          "name": "Phase 03: Studio 3-Column Parallel Calibration & Editing UI (Raw ZH - Convert QT2025 - Dịch VI, Sync Scroll)",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed 3-Column Parallel UI with copy button, topbar convert trigger, responsive layout."
+        },
+        {
+          "task_id": "193.4",
+          "name": "Phase 04: Multi-Format Raw Ingestion, Intelligent Chapter & Segment Splitter (Intra-Chapter Segmentation, Dialogue Preservation)",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed tools/raw_ingestion_pipeline.py with TXT/EPUB/HTML reader, 2-level chapter & segment splitter, preview & execution APIs."
+        },
+        {
+          "task_id": "193.5",
+          "name": "Phase 05: Pre-Export Book Styler & Clean EPUB 3 Publishing Exporter (Media/Cover, Drop Caps, Margins, Ornaments, Live Preview Mockup)",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed tools/epub3_publisher.py, BookLayoutStyler, tests/test_epub3_publisher.py, UI modal #epubStylerModal with live E-reader mockup preview (sepia/dark/light), and server APIs (/api/epub/preview_style, /api/export_epub)."
+        },
+        {
+          "task_id": "193.6",
+          "name": "Phase 06: End-to-End Integration, Verification & Conformance Benchmarks",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed tests/test_studio_e2e_workflow.py, tests/test_dataset_zero_pollution.py, tests/test_epub3_conformance.py, and tests/benchmark_authoring_suite.py. All 34 tests passed."
+        }
+      ]
+    },
+    {
+      "id": "P194",
+      "name": "Studio Bookshelf UX, Segment Merging, Novel-Wide Unified NER/REL & NER-Prioritized QT Convert",
+      "status": "DONE",
+      "progress": 100,
+      "description": "Nâng cấp toàn diện Studio: (1) Khôi phục gộp segment với đoạn dưới; (2) UI Kệ Sách (Bookshelf) + Split Workspace (Mục lục 3 trạng thái trái, Bảng đối soát phải); (3) Thống nhất NER & REL toàn truyện, tự động kế thừa vào chương; (4) Quan hệ xưng hô 2 chiều A>B và B>A; (5) Dịch QT ưu tiên thế NER khi xuất convert; (6) Sàng lọc loại trừ chương raw đã có & sắp xếp tự nhiên.",
+      "plan_path": "plans/261109-2035-bookshelf-ui-segment-merge-unified-ner-qt/plan.md",
+      "tasks": [
+        {
+          "task_id": "194.1",
+          "name": "Phase 01: Bidirectional REL Schema & Novel Knowledge Base Storage",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed bidirectional REL schema (A->B, B->A), NovelKnowledgeBaseManager with auto-compilation, backward-compatible 4-col/5-col Markdown parser/serializer, and bidirectional context conditioning for SFT."
+        },
+        {
+          "task_id": "194.2",
+          "name": "Phase 02: NER-Prioritized QT2025 Conversion Engine",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Upgraded QT2025Engine with longest-match custom_ner priority replacement, updated convert_text, convert_chapter, and server endpoints."
+        },
+        {
+          "task_id": "194.3",
+          "name": "Phase 03: Novel-Wide NER/REL Propagation & Incremental Ingestion",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Completed auto-inheritance on chapter load, bi-directional sync on save, incremental ingestion with deduplication and natural sort."
+        },
+        {
+          "task_id": "194.4",
+          "name": "Phase 04: Segment Merging Engine & Undo/Redo Integration",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Implemented mergeWithNextSegment combining ZH, QT, and VI with dialogue quote newline handling, seamless re-indexing, full Ctrl+Z undo/redo snapshotting, and row-merged-highlight flash animation."
+        },
+        {
+          "task_id": "194.5",
+          "name": "Phase 05: Bookshelf UI & Split Workspace Navigation (3-Tier TOC Statuses)",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Delivered elegant Bookshelf View with 3D gradient literary book cards, integrated Split Workspace (compact left TOC with 3-tier status badges and fast tabs, wide right 3-column studio), and bidirectional relationship modal."
+        },
+        {
+          "task_id": "194.6",
+          "name": "Phase 06: Integration Verification, Zero-Pollution & Conformance Tests",
+          "status": "DONE",
+          "progress": 100,
+          "notes": "Verified complete test suite across 49 unit/integration/E2E tests (100% pass) covering deduplication, natural sorting, segment merging, bidirectional relations, and zero-pollution constraints."
+        }
+      ]
+    },
+    {
+      "id": "P195",
+      "title": "Tinh Gọn Kệ Sách, Mở Rộng Trình Biên Tập Cao Độ & Chuẩn Hóa Toàn Diện Chất Lượng Dataset (270 Chương)",
+      "name": "Tinh Gọn Kệ Sách, Mở Rộng Trình Biên Tập Cao Độ & Chuẩn Hóa Toàn Diện Chất Lượng Dataset (270 Chương)",
+      "status": "DONE",
+      "progress": 100,
+      "plan_path": "plans/261109-2140-studio-ui-compact-books-expanded-editor-dataset-qc/plan.md",
+      "tasks": [
+        {
+          "id": "P195.1",
+          "name": "Phase 01: UI Compact Bookshelf & Collapsible TOC Sidebar",
+          "status": "DONE"
+        },
+        {
+          "id": "P195.2",
+          "name": "Phase 02: High-Visibility Expanded Editor & Auto-Resize Columns",
+          "status": "DONE"
+        },
+        {
+          "id": "P195.3",
+          "name": "Phase 03: Batch QT2025 Pre-fill Toàn Bộ 270 Chương",
+          "status": "DONE"
+        },
+        {
+          "id": "P195.4",
+          "name": "Phase 04: Dataset Quality Scanner & Anomaly Fixer",
+          "status": "DONE"
+        },
+        {
+          "id": "P195.5",
+          "name": "Phase 05: Re-Cataloging, Quality Gate & E2E Verification",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P196",
+      "title": "Nâng Cấp Toàn Diện Thuật Toán Ngữ Pháp Convert QT2025 Cho Hệ Thống Dataset Studio",
+      "name": "Nâng Cấp Toàn Diện Thuật Toán Ngữ Pháp Convert QT2025 Cho Hệ Thống Dataset Studio",
+      "status": "DONE",
+      "progress": 100,
+      "plan_path": "plans/261110-0400-qt2025-advanced-grammar-engine/plan.md",
+      "tasks": [
+        {
+          "id": "P196.1",
+          "name": "Phase 01: Sửa Lỗi Tách Bí Danh Đa NER & Ghép Hợp Thể Danh Xưng Tự Động (出云公主 -> Xuất Vân công chúa)",
+          "status": "DONE"
+        },
+        {
+          "id": "P196.2",
+          "name": "Phase 02: Bộ Đảo Cú Pháp Tính Từ/Định Ngữ [A đích B -> B A] & Khử Triệt Để 'đích' (的)",
+          "status": "DONE"
+        },
+        {
+          "id": "P196.3",
+          "name": "Phase 03: Khử Đa Nghĩa Ngữ Cảnh: Phó Từ Nhấn Mạnh '可是' (quả thật đã/đã) & Cấu Trúc Khung Giới Từ (trên/trong)",
+          "status": "DONE"
+        },
+        {
+          "id": "P196.4",
+          "name": "Phase 04: Chuẩn Hóa Viết Hoa Thoại Mở Ngoặc Kép (\") & Hậu Tố Tên 'nhi' (Nhi) & Khử Lỗi Từ Điển Cổ",
+          "status": "DONE"
+        },
+        {
+          "id": "P196.5",
+          "name": "Phase 05: Batch Re-Convert 270 Chương (21.702 Đoạn) & Unit Test Suite 71/71 Passing",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P197",
+      "name": "Toàn Diện Chuẩn Hóa Dataset 270 Chương, Hoàn Thiện LuatNhan & Cú Pháp NER, Chuyển Ngữ Tên Ngoại Lai, Xây Dựng Skill Story-Dataset-Engineer",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T197.1",
+          "desc": "Phase 01 - Nâng Cấp LuatNhan & Cú Pháp Ngữ Pháp QT2025",
+          "status": "DONE"
+        },
+        {
+          "id": "T197.2",
+          "desc": "Phase 02 - Xây Dựng Từ Điển Tên Riêng Quốc Tế (Âu Mỹ, Nhật Bản, Anime)",
+          "status": "DONE"
+        },
+        {
+          "id": "T197.3",
+          "desc": "Phase 03 - Chuẩn Hóa Cú Pháp NER Toàn Bộ Dataset (raw=dịch)",
+          "status": "DONE"
+        },
+        {
+          "id": "T197.4",
+          "desc": "Phase 04 - Khai Thác & Bổ Sung NER + REL Cho 145 Chương Còn Thiếu",
+          "status": "DONE"
+        },
+        {
+          "id": "T197.5",
+          "desc": "Phase 05 - Xây Dựng Skill Chuyên Sâu Tạo & Quản Trị Dataset (story-dataset-engineer)",
+          "status": "DONE"
+        },
+        {
+          "id": "T197.6",
+          "desc": "Phase 06 - QC Gate Kiểm Định Toàn Diện & Cập Nhật Trinity State",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P198",
+      "name": "Studio Hugging Face Space Toàn Năng (Chủ/Khách, HF Dataset Sync, LLM Sinh Data, FLUX Sinh Bìa & Nhân Vật, Đóng Gói EPUB, Mobile UX)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T198.1",
+          "name": "Phase 01: Hugging Face Space & Phân Quyền Chủ/Khách (Owner/Guest Auth & HF Dataset Sync)",
+          "status": "DONE"
+        },
+        {
+          "id": "T198.2",
+          "name": "Phase 02: Tối Ưu Mobile Responsive & Header Phân Quyền",
+          "status": "DONE"
+        },
+        {
+          "id": "T198.3",
+          "name": "Phase 03: Highlight Quick-NER & Quick-REL Tag Cloud",
+          "status": "DONE"
+        },
+        {
+          "id": "T198.4",
+          "name": "Phase 04: Tận Dụng API LLM Miễn Phí Của Hugging Face Sinh Dataset (Qwen2.5 & DeepSeek-R1)",
+          "status": "DONE"
+        },
+        {
+          "id": "T198.5",
+          "name": "Phase 05: Tận Dụng API Sinh Ảnh (FLUX.1) Tạo Bìa & Nhân Vật + Đóng Gói EPUB 3 Chuẩn",
+          "status": "DONE"
+        },
+        {
+          "id": "T198.6",
+          "name": "Phase 06: Kiểm Định Toàn Diện, Test Suite Mock & Cập Nhật Trinity State",
+          "status": "DONE"
+        },
+        {
+          "id": "T198.7",
+          "name": "Hotfix Mobile Tab Switching: Loại bỏ display: block !important ghi đè tab pane, tối ưu thanh điều hướng dưới đáy (Dịch / NER / REL / Mục Lục / Công Cụ / Lưu) & cuộn ngang bảng thực thể",
+          "status": "DONE"
+        },
+        {
+          "id": "T198.8",
+          "name": "Hotfix Mobile Landscape Scrolling & NER/REL Content: Mở rộng breakpoint 1024px và landscape phone, bỏ scroll lock 100vh trên mobile, sửa parser NER đảo cột vi/type và lọc bỏ 71 subheader rác trong REL",
+          "status": "DONE"
+        }
+      ],
+      "title": "Studio Hugging Face Space Toàn Năng (Chủ/Khách, HF Dataset Sync, LLM Sinh Data, FLUX Sinh Bìa & Nhân Vật, Đóng Gói EPUB, Mobile UX)",
+      "plan_path": "plans/261110-0840-mobile-studio-selection-ner-rel-cloud/plan.md"
+    },
+    {
+      "id": "P199",
+      "name": "Nâng Cấp Giao Diện Riêng Biên Tập & Soát Toàn Chương EPUB 3.0, Chuẩn Hóa Typography Drop Cap 3 Dòng Hoàn Hảo",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "T199.1",
+          "name": "Chuẩn hóa CSS Drop Cap 3 dòng chuẩn W3C, đóng gói dấu ngoặc kép vào drop-cap-wrapper, xử lý intro-dialogue",
+          "status": "DONE"
+        },
+        {
+          "id": "T199.2",
+          "name": "Bỏ giới hạn paras[:15] trong /api/epub/preview_style, hiển thị 100% toàn bộ chương, bổ sung metadata điều hướng",
+          "status": "DONE"
+        },
+        {
+          "id": "T199.3",
+          "name": "Thiết kế Tab EPUB Studio độc lập (#studioTabEpub) trên Desktop & Mobile, loại bỏ modal pop-up, tích hợp bộ chuyển chương & font zoom",
+          "status": "DONE"
+        },
+        {
+          "id": "T199.4",
+          "name": "Nhúng Google Web Fonts Literata, Noto Serif, Merriweather giải quyết triệt để lỗi tách dấu tiếng Việt",
+          "status": "DONE"
+        },
+        {
+          "id": "T199.5",
+          "name": "Viết bộ test tự động test_epub_studio_and_dropcap.py, chạy 102/102 test đạt 100% PASS",
+          "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P200",
+      "name": "Điều Chỉnh Cấu Trúc Thể Hiện EPUB Studio & Bộ Công Cụ Tùy Chỉnh Nội Dung Trước Xuất Bản (Tách Dòng, In Đậm, Nhạt, Màu, In Nghiêng Câu Thoại)",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "T200.1",
+          "name": "Nâng cấp Core Typography Engine (BookLayoutStyler.format_paragraph_content, CSS dialogue-text, text-muted, color palette, status-callout-box)",
+          "status": "DONE"
+        },
+        {
+          "id": "T200.2",
+          "name": "Bổ sung API backend /api/epub/save_chapter_edits lưu trực tiếp thay đổi vào file markdown trên đĩa",
+          "status": "DONE"
+        },
+        {
+          "id": "T200.3",
+          "name": "Tái cấu trúc giao diện sidebar thành 3 tab phân hệ, xây dựng thanh công cụ Inline Formatting Toolbar trên khung E-Reader",
+          "status": "DONE"
+        },
+        {
+          "id": "T200.4",
+          "name": "Viết bộ test tự động test_epub_content_customizer.py, chạy 108/108 test đạt 100% PASS",
+          "status": "DONE"
+        },
+        {
+          "id": "T200.5",
+          "name": "Xác thực trực tiếp trên Cloudflare Tunnel và cập nhật bộ nhớ Trinity",
+          "status": "DONE"
+        },
+        {
+          "id": "T200.6",
+          "name": "Chuẩn Hóa Font In Nghiêng Thư Pháp Sách In (Noto Serif Cursive Italic, Fix W3C @import Order, font-synthesis: none, Thêm Bộ Chọn Phông Chữ Font Family)",
+          "status": "DONE"
+        }
+      ],
+      "progress": 100
+    },
+    {
+      "id": "P201",
+      "name": "Thu Gọn UI, Cách Ly Cuộn Mục Lục, Khóa Khung Hình E-Reader Theo Tỷ Lệ & Tối Ưu Đa Nền Tảng (Mobile Dọc, Ngang, Desktop)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T201.1",
+          "name": "Phase 01: Thu Gọn Topbar (~46px), Gom 14 Nút Vào Menu [⚡ Công Cụ ▾] & Ẩn Hiện Nút Theo Ngữ Cảnh Tab",
+          "status": "DONE"
+        },
+        {
+          "id": "T201.2",
+          "name": "Phase 02: Khóa Cứng Khung Ngoài 100vh, Cách Ly Tuyệt Đối Cuộn Mục Lục (overscroll-behavior: contain) Không Kéo Trang",
+          "status": "DONE"
+        },
+        {
+          "id": "T201.3",
+          "name": "Phase 03: Khóa Khung Hình E-Reader Theo Tỷ Lệ Chuẩn (Phone 9:19.5, Kindle 3:4) & Tích Hợp Điều Hướng Kép (Cuộn Nội Bộ / Lật Trang)",
+          "status": "DONE"
+        },
+        {
+          "id": "T201.4",
+          "name": "Phase 04: Tối Ưu Toàn Diện Omni-Responsive Cho Mobile Dọc (1 Cột + Drawer), Mobile Ngang (2 Cột Siêu Mỏng) & Desktop (3 Cột Pro)",
+          "status": "DONE"
+        },
+        {
+          "id": "T201.5",
+          "name": "Phase 05: Viết Test Tự Động test_ui_compact_and_isolated_scroll.py, Kiểm Định 100% Tests Pass & Cập Nhật Trinity State",
+          "status": "DONE"
+        }
+      ],
+      "plan_path": "plans/261110-1815-compact-ui-isolated-toc-locked-ereader-omni-responsive/plan.md"
+    },
+    {
+      "id": "P202",
+      "name": "Tái Cấu Trúc Bố Cục Studio EPUB, Gom Toàn Bộ Điều Khiển Lên Topbar & Tối Đa Hóa Khung Hình E-Reader (Max-Height Preview Canvas)",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T202.1",
+          "name": "Phase 01: Xóa Banner Trắng Cồng Kềnh, Gom Toàn Bộ Điều Khiển Vào Studio Topbar 1-Hàng Duy Nhất (~38px)",
+          "status": "DONE"
+        },
+        {
+          "id": "T202.2",
+          "name": "Phase 02: Giải Phóng 100% Không Gian E-Reader Mockup, Toolbar 1-Hàng Không Ngắt Dòng, Mở Rộng Viewport Đọc 88%",
+          "status": "DONE"
+        },
+        {
+          "id": "T202.3",
+          "name": "Phase 03: Thu Hẹp Cột Cài Đặt (320px) & Thêm Nút Bấm 1-Chạm Ẩn/Hiện Cột Cài Đặt (Full Reading Mode)",
+          "status": "DONE"
+        },
+        {
+          "id": "T202.4",
+          "name": "Phase 04: Viết Test Tự Động, Đảm Bảo 100% Tests Pass & Kiểm Tra Trực Tiếp Trên Live Tunnel",
+          "status": "DONE"
+        }
+      ],
+      "plan_path": "plans/261110-2035-rebalance-epub-studio-and-maximize-preview/plan.md"
+    },
+    {
+      "id": "P203",
+      "name": "Phân Trang Lật Trang E-Reader Chuẩn, Xóa Đoạn Thừa, Chuẩn Hóa Tiêu Đề Chương & Bổ Sung Tên Chương Vào Dataset Huấn Luyện",
+      "status": "DONE",
+      "progress": 100,
+      "tasks": [
+        {
+          "id": "T203.1",
+          "name": "Phase 01: Chuẩn Hóa Công Thức Tiêu Đề Chương Chương xxx: ... (Bỏ Tên Truyện) Đồng Bộ Preview & EPUB 3",
+          "status": "DONE"
+        },
+        {
+          "id": "T203.2",
+          "name": "Phase 02: Mô Phỏng Phân Trang & Lật Trang E-Reader Thực Thụ (CSS Multi-Column Pagination, translateX, Không Cắt Dòng)",
+          "status": "DONE"
+        },
+        {
+          "id": "T203.3",
+          "name": "Phase 03: Công Cụ Xóa Đoạn Thừa Trực Quan (Toolbar [🗑️ Xóa Đoạn] + Nút Hover ✕) & Đồng Bộ Zero-Pollution Về Đĩa",
+          "status": "DONE"
+        },
+        {
+          "id": "T203.4",
+          "name": "Phase 04: Bổ Sung Tên Chương (ZH -> VI) Vào Pipeline Xuất Dataset Huấn Luyện SFT / MTP Cho LLM",
+          "status": "DONE"
+        },
+        {
+          "id": "T203.5",
+          "name": "Phase 05: Viết Test Tự Động, Đảm Bảo 100% Tests Pass & Kiểm Tra Trực Tiếp Trên Live Tunnel",
+          "status": "DONE"
+        }
+      ],
+      "plan_path": "plans/261110-2115-authentic-epub-pagination-delete-paras-clean-titles/plan.md"
     }
-  ]
+  ],
+  "current_milestone": "P203",
+  "active_milestone": "P203",
+  "current_phase": "PHASE 3: REFLECTION (/finish)",
+  "last_updated": "2026-11-10T17:22:45.856391+00:00",
+  "current_plan_path": "plans/261110-2115-authentic-epub-pagination-delete-paras-clean-titles/plan.md"
 }

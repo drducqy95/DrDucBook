@@ -1,0 +1,38 @@
+# Cấu hình huấn luyện mô hình DrDucBook NER từ hfl/minirbt-h288
+model:
+  base_model_name: "hfl/minirbt-h288"
+  num_labels: 19
+  hidden_size: 288
+  num_hidden_layers: 6
+  num_attention_heads: 6
+  intermediate_size: 1152
+  max_seq_len: 192
+  vocab_size: 21128
+  dropout_prob: 0.1
+
+dataset:
+  train_path: "data/ner/train.jsonl"
+  val_path: "data/ner/val.jsonl"
+  test_path: "data/ner/test.jsonl"
+  schema_path: "data/ner/drduc_ner_schema.json"
+  vocab_path: "tools/Vbook/ner_model/vocab.txt"
+
+training:
+  output_dir: "models/drduc_minirbt_ner_v1"
+  batch_size: 16
+  learning_rate: 8e-5
+  weight_decay: 0.01
+  num_train_epochs: 4
+  warmup_ratio: 0.1
+  focal_loss_gamma: 2.0
+  max_train_samples: 3200
+  max_val_samples: 400
+  eval_steps: 40
+  save_steps: 40
+  save_total_limit: 2
+  fp16: false
+  seed: 42
+
+thresholds:
+  threshold_name: 0.70
+  threshold_term: 0.50

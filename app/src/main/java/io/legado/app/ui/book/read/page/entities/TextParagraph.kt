@@ -7,8 +7,8 @@ data class TextParagraph(
 ) {
     val text: String get() = textLines.joinToString("") { it.text }
     val length: Int get() = text.length
-    val firstLine: TextLine get() = textLines.first()
-    val lastLine: TextLine get() = textLines.last()
+    val firstLine: TextLine get() = textLines.firstOrNull() ?: TextLine()
+    val lastLine: TextLine get() = textLines.lastOrNull() ?: TextLine()
     val chapterIndices: IntRange get() = firstLine.chapterPosition..lastLine.chapterPosition + lastLine.charSize
     val chapterPosition: Int get() = firstLine.chapterPosition
     val realNum: Int get() = firstLine.paragraphNum

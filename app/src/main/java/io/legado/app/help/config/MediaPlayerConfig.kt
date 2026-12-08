@@ -22,6 +22,7 @@ data class MediaPlayerConfigSnapshot(
     val subtitleFontScale: Float,
     val subtitleBottomPaddingDp: Int,
     val subtitleFontWeight: Int,
+    val autoRealtimeSubtitles: Boolean,
 )
 
 object MediaPlayerConfig {
@@ -44,6 +45,10 @@ object MediaPlayerConfig {
     var subtitleFontScale by prefDelegate(PreferKey.mediaPlayerSubtitleFontScale, 1f)
     var subtitleBottomPaddingDp by prefDelegate(PreferKey.mediaPlayerSubtitleBottomPaddingDp, 0)
     var subtitleFontWeight by prefDelegate(PreferKey.mediaPlayerSubtitleFontWeight, SubtitleFontWeightMedium)
+    var autoRealtimeSubtitles by prefDelegate(PreferKey.mediaPlayerAutoRealtimeSubtitles, true)
+    var subtitleTranslationAiModelId: String? by prefDelegate(PreferKey.mediaPlayerSubtitleTranslationAiModelId, null)
+    var subtitleTranslationCustomPrompt: String? by prefDelegate(PreferKey.mediaPlayerSubtitleTranslationCustomPrompt, null)
+    var subtitleTranslationPromptPresetId: String? by prefDelegate(PreferKey.mediaPlayerSubtitleTranslationPromptPresetId, null)
 
     fun normalizeSeekSeconds(value: Int): Int {
         return seekOptions.minBy { kotlin.math.abs(it - value) }
@@ -70,6 +75,7 @@ object MediaPlayerConfig {
             SubtitleFontWeightNormal,
             SubtitleFontWeightBold,
         ),
+        autoRealtimeSubtitles = autoRealtimeSubtitles,
     )
 
     const val SubtitleFontWeightNormal = 0

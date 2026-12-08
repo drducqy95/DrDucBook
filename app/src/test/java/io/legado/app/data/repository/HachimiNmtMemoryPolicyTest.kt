@@ -206,6 +206,34 @@ class HachimiNmtMemoryPolicyTest {
     }
 
     @Test
+    fun canonicalizeHachimiNameOutputsRemovesTrailingOrphanedEchoAcrossClosingQuotes() {
+        val constraints = listOf(
+            HachimiLexicalConstraint(
+                sourceKeys = listOf("玄清公"),
+                target = "Huyền Thanh Công",
+                required = true,
+            )
+        )
+        val rawOutput = "tránh cho tên trộm kia chạy đến chỗ chúng ta gây chuyện.” Huyền Thanh Công”"
+        val cleaned = canonicalizeHachimiNameOutputs(
+            source = "村长让我们近期多看着点玄清公神像，避免那贼人跑来我们这惹事",
+            translated = rawOutput,
+            constraints = constraints
+        )
+        assertEquals(
+            "tránh cho tên trộm kia chạy đến chỗ chúng ta gây chuyện.”",
+            cleaned
+        )
+    }
+
+    @Test
+    fun restoreHachimiQuoteSkeletonReturnsEmptyWhenTranslatedIsBlank() {
+        val source = "“谁知道那贼人怕不怕，反正刘家村的人是怕了”"
+        val skeleton = restoreHachimiQuoteSkeleton(source, "")
+        assertEquals("", skeleton)
+    }
+
+    @Test
     fun encodedConstraintIsSatisfiedMatchesLowercaseVariant() {
         val c = EncodedConstraint(
             sourceKeys = listOf("玉简"),
@@ -218,6 +246,27 @@ class HachimiNmtMemoryPolicyTest {
         )
         val generated = listOf(1, 2, 101, 200, 3)
         assertTrue(c.isSatisfied(generated))
+    }
+
+    @Test
+    fun canonicalizeHachimiNameOutputsRemovesLeadingEchoOfTailNoun() {
+        val constraints = listOf(
+            HachimiLexicalConstraint(
+                sourceKeys = listOf("香火成神证道系统"),
+                target = "Hương Hỏa Thành Thần Chứng Đạo Hệ Thống",
+                required = true,
+            )
+        )
+        val rawOutput = "[Hệ thống Hương Hỏa Thành Thần Chứng Đạo Hệ Thống"
+        val cleaned = canonicalizeHachimiNameOutputs(
+            source = "【香火成神证道系统",
+            translated = rawOutput,
+            constraints = constraints
+        )
+        assertEquals(
+            "[Hương Hỏa Thành Thần Chứng Đạo Hệ Thống",
+            cleaned
+        )
     }
 
     private companion object {

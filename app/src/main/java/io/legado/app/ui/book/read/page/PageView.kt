@@ -19,6 +19,7 @@ import io.legado.app.constant.AppConst.timeFormat
 import io.legado.app.data.entities.Bookmark
 import com.drducbook.app.databinding.ViewBookPageBinding
 import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.help.book.isEpub
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
@@ -482,6 +483,34 @@ class PageView(
             val pageSize = if (pageSizeInt <= 0) "-" else "~$pageSizeInt"
             tvPageAndTotal?.setTextIfNotEqual("${index.plus(1)}/$pageSize  $readProgress")
             tvPage?.setTextIfNotEqual("${index.plus(1)}/$pageSize")
+        }
+        val isFullPageIllustration = ReadBook.book?.isEpub == true &&
+            textPage.lines.any { it.isImage } &&
+            textPage.lines.none { !it.isImage && it.text.trim().isNotBlank() } &&
+            (textPage.title.contains("bìa", ignoreCase = true) ||
+                textPage.title.contains("tờ gác", ignoreCase = true) ||
+                textPage.title.contains("cover", ignoreCase = true) ||
+                textPage.title.contains("endpaper", ignoreCase = true) ||
+                textPage.textChapter.chapter.url.contains("cover", ignoreCase = true) ||
+                textPage.textChapter.chapter.url.contains("endpaper", ignoreCase = true) ||
+                textPage.textChapter.chapter.title.contains("bìa", ignoreCase = true) ||
+                textPage.textChapter.chapter.title.contains("tờ gác", ignoreCase = true))
+
+        if (isFullPageIllustration) {
+            binding.llHeader.isGone = true
+            binding.llFooter.isGone = true
+            binding.vwBottomDivider.isGone = true
+        } else {
+            binding.llHeader.isGone = when (ReadBookConfig.headerMode) {
+                1 -> false
+                2 -> true
+                else -> !ReadBookConfig.hideStatusBar
+            }
+            binding.llFooter.isGone = when (ReadBookConfig.footerMode) {
+                1 -> true
+                else -> false
+            }
+            binding.vwBottomDivider.gone(binding.llFooter.isGone || !ReadBookConfig.showFooterLine)
         }
         this@PageView.layoutSync()
     }

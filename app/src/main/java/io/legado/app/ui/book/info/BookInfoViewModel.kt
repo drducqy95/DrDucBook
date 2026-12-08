@@ -31,6 +31,7 @@ import io.legado.app.domain.usecase.ClearBookCacheUseCase
 import io.legado.app.domain.usecase.TranslateChapterUseCase
 import io.legado.app.domain.usecase.TranslateDynamicBookUiUseCase
 import io.legado.app.domain.usecase.TranslateDynamicUiTextUseCase
+import io.legado.app.domain.usecase.containsCjk
 import io.legado.app.exception.NoBooksDirException
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.BookHelp
@@ -994,9 +995,13 @@ class BookInfoViewModel(
                     ReadBook.onChapterListUpdated(book)
                 }
             }.onSuccess {
+                if (book.durChapterTitle.isNullOrBlank() && it.isNotEmpty()) {
+                    book.durChapterTitle = it.getOrNull(book.durChapterIndex)?.getDisplayTitle() ?: it.first().getDisplayTitle()
+                }
                 currentBook = book
                 currentChapterList = it
                 syncUiState(isTocLoading = false)
+                scheduleDynamicUiTranslation(book)
             }.onError {
                 currentChapterList = emptyList()
                 tocLoadFailed = true
@@ -1021,9 +1026,13 @@ class BookInfoViewModel(
                         appDb.bookChapterDao.insert(*chapters.toTypedArray())
                         ReadBook.onChapterListUpdated(book)
                     }
+                    if (book.durChapterTitle.isNullOrBlank() && chapters.isNotEmpty()) {
+                        book.durChapterTitle = chapters.getOrNull(book.durChapterIndex)?.getDisplayTitle() ?: chapters.first().getDisplayTitle()
+                    }
                     currentBook = book
                     currentChapterList = chapters
                     syncUiState(isTocLoading = false)
+                    scheduleDynamicUiTranslation(book)
                 }.onError {
                     currentChapterList = emptyList()
                     tocLoadFailed = true
@@ -1436,9 +1445,57 @@ class BookInfoViewModel(
     }
 
     private fun syncUiState(isTocLoading: Boolean = _uiState.value.isTocLoading) {
+        val baseBook = currentBook?.toBookInfoBookUi()
+        var displayBook = translatedBookUi?.let { translated ->
+            baseBook?.let { base ->
+                translated.copy(
+                    totalChapterNum = base.totalChapterNum,
+                    latestChapterTitle = if (translated.latestChapterTitle.isNullOrBlank()) base.latestChapterTitle else translated.latestChapterTitle,
+                    durChapterTitle = if (translated.durChapterTitle.isNullOrBlank()) base.durChapterTitle else translated.durChapterTitle,
+                    durChapterIndex = base.durChapterIndex,
+                    durChapterPos = base.durChapterPos,
+                    group = base.group,
+                    isLocal = base.isLocal,
+                    type = base.type,
+                    canUpdate = base.canUpdate,
+                )
+            } ?: translated
+        } ?: baseBook
+
+        if (TranslationConfig.dynamicUiTranslationEnabled && currentBook != null) {
+            val curDur = displayBook?.durChapterTitle
+            if (curDur?.containsCjk() == true && (translatedBookUi?.durChapterTitle == null || translatedBookUi?.durChapterTitle == curDur)) {
+                val cached = translateDynamicUiTextUseCase.peekCachedTranslation(curDur)
+                if (cached != null) {
+                    val currentTransUi = translatedBookUi ?: displayBook
+                    translatedBookUi = currentTransUi?.copy(durChapterTitle = cached)
+                    displayBook = displayBook?.copy(durChapterTitle = cached)
+                } else {
+                    val bookUrl = currentBook?.bookUrl.orEmpty()
+                    val chapterIndex = currentBook?.durChapterIndex ?: 0
+                    val bookRef = currentBook
+                    viewModelScope.launch(IO) {
+                        val translatedTitle = translateDynamicUiTextUseCase.executeChapterTitle(
+                            scopeKey = "book:$bookUrl",
+                            originalText = curDur,
+                            book = bookRef,
+                            chapterIndex = chapterIndex,
+                        ).getOrNull()
+                        if (!translatedTitle.isNullOrBlank() && translatedTitle != curDur) {
+                            val currentTransUi = translatedBookUi ?: displayBook
+                            translatedBookUi = currentTransUi?.copy(durChapterTitle = translatedTitle)
+                            _uiState.update { st ->
+                                st.copy(book = st.book?.copy(durChapterTitle = translatedTitle))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         _uiState.update {
             it.copy(
-                book = translatedBookUi ?: currentBook?.toBookInfoBookUi(),
+                book = displayBook,
                 hasChapters = currentChapterList.isNotEmpty(),
                 tocLoadFailed = tocLoadFailed,
                 webFiles = currentWebFiles,
@@ -1569,15 +1626,19 @@ class BookInfoViewModel(
                 ).getOrElse { translated(bookSnapshot.getRealAuthor()).orEmpty() }
             } ?: translated(bookSnapshot.getRealAuthor()).orEmpty()
 
-            val translatedDurChapter = bookSnapshot.durChapterTitle?.takeIf(String::isNotBlank)?.let { title ->
+            val effectiveDurChapter = bookSnapshot.durChapterTitle?.takeIf(String::isNotBlank)
+                ?: currentChapterList.getOrNull(bookSnapshot.durChapterIndex)?.getDisplayTitle()
+                ?: currentChapterList.firstOrNull()?.getDisplayTitle()
+
+            val translatedDurChapter = effectiveDurChapter?.takeIf(String::isNotBlank)?.let { title ->
                 translateDynamicUiTextUseCase.executeChapterTitle(
                     scopeKey = scopeKey,
                     originalText = title,
                     book = bookSnapshot,
                     chapterIndex = bookSnapshot.durChapterIndex,
                     contextText = contextText,
-                ).getOrElse { translated(bookSnapshot.durChapterTitle) }
-            } ?: translated(bookSnapshot.durChapterTitle)
+                ).getOrElse { translated(effectiveDurChapter) }
+            } ?: translated(effectiveDurChapter)
 
             val translatedLatestChapter = bookSnapshot.latestChapterTitle?.takeIf(String::isNotBlank)?.let { title ->
                 translateDynamicUiTextUseCase.executeChapterTitle(
@@ -1611,7 +1672,7 @@ class BookInfoViewModel(
                     formatIntro(bookSnapshot.customIntro)
                 },
             )
-            if (currentBook?.dynamicUiFingerprint() != expectedFingerprint) return@launch
+            if (currentBook?.bookUrl != bookSnapshot.bookUrl) return@launch
             translatedBookUi = translatedUi
             _uiState.update { it.copy(book = translatedUi) }
 

@@ -342,6 +342,9 @@ class ReadBookViewModel(
     private var dynamicChapterTitle: String? = null
     private var dynamicBookNameJob: Job? = null
     private var dynamicBookNameKey: String? = null
+    private var dynamicSourceNameJob: Job? = null
+    private var dynamicSourceNameKey: String? = null
+    private var dynamicSourceDisplayName: String? = null
     private var autoTranslationJob: Job? = null
     private var autoTranslationTaskKey: TranslationChapterKey? = null
     private var autoTranslationGeneration: Long = 0L
@@ -499,10 +502,13 @@ class ReadBookViewModel(
             }
 
             is ReadBookIntent.ToggleReadAloud -> {
-                if (!BaseReadAloudService.isRun && !ReadAloud.isLocalSessionRunning) {
-                    openReadMenuRoute(ReadBookMenuRoute.ReadAloud)
-                }
+                val isStarting = !BaseReadAloudService.isRun && !ReadAloud.isLocalSessionRunning
                 _effects.tryEmit(ReadBookEffect.ToggleReadAloud)
+                if (isStarting) {
+                    val url = ReadBook.book?.bookUrl.orEmpty()
+                    _effects.tryEmit(ReadBookEffect.OpenTtsAudiobook(url))
+                    _uiState.update { it.copy(menuState = ReadBookMenuState()) }
+                }
             }
 
             is ReadBookIntent.ToggleAutoPage -> _effects.tryEmit(ReadBookEffect.ToggleAutoPage)
@@ -512,6 +518,8 @@ class ReadBookViewModel(
             is ReadBookIntent.RefreshContentAfter -> refreshContentAfter()
             is ReadBookIntent.ChangeReplaceRule -> changeReplaceRule(intent.enabled)
             is ReadBookIntent.ToggleTranslation -> toggleTranslation()
+            is ReadBookIntent.ToggleBilingualMode -> toggleBilingualMode()
+            is ReadBookIntent.SetBilingualStyle -> setBilingualStyle(intent.style)
             is ReadBookIntent.SelectReaderContentMode -> selectReaderContentMode(intent.mode)
             is ReadBookIntent.OpenTranslation -> openTranslationSheet()
             is ReadBookIntent.StartCurrentChapterTranslation -> startCurrentChapterTranslation()
@@ -538,6 +546,12 @@ class ReadBookViewModel(
                 }
                 openTranslationSheet()
                 maybeStartAutoTranslationQueue()
+            }
+            is ReadBookIntent.SelectPerBookAiModel -> {
+                setPerBookAiModel(intent.modelProfileId)
+            }
+            is ReadBookIntent.SelectPerBookAiCombo -> {
+                setPerBookAiCombo(intent.routeProfileId)
             }
             is ReadBookIntent.SelectQuickTranslationPronounMode -> {
                 setQuickTranslationPronounModeForBook(intent.mode)
@@ -1234,6 +1248,10 @@ class ReadBookViewModel(
             is ReadBookIntent.ReadAloudAction -> {
                 openReadMenuRoute(ReadBookMenuRoute.ReadAloud)
             }
+            is ReadBookIntent.OpenTtsAudiobook -> {
+                val url = ReadBook.book?.bookUrl.orEmpty()
+                _effects.tryEmit(ReadBookEffect.OpenTtsAudiobook(url))
+            }
             is ReadBookIntent.ConfirmAddCurrentBookToBookshelf -> addCurrentBookToBookshelfAndFinish()
             is ReadBookIntent.ExitWithoutAddingCurrentBookToBookshelf -> removeCurrentNotShelfBookAndFinish()
 
@@ -1596,8 +1614,22 @@ class ReadBookViewModel(
                 _uiState.update { it.copy(readAloudTtsFollowSys = intent.value) }
             }
             is ReadBookIntent.SetReadAloudTtsSpeechRate -> setReadAloudTtsSpeechRate(intent.value)
+            is ReadBookIntent.SetReadAloudTtsPitch -> setReadAloudTtsPitch(intent.value)
+            is ReadBookIntent.SetReadAloudTtsBgmEnabled -> {
+                val isRunning = _uiState.value.isReadAloudRunning && !_uiState.value.isReadAloudPaused
+                io.legado.app.model.audio.TtsBgmPlayer.setEnabled(context, intent.value, isRunning)
+                _uiState.update { it.copy(readAloudTtsBgmEnabled = intent.value) }
+            }
+            is ReadBookIntent.SetReadAloudTtsBgmVolume -> {
+                io.legado.app.model.audio.TtsBgmPlayer.setVolume(intent.value)
+                _uiState.update { it.copy(readAloudTtsBgmVolume = intent.value) }
+            }
             is ReadBookIntent.OpenSystemTtsSettings -> {
                 _effects.tryEmit(ReadBookEffect.OpenSystemTtsSettings)
+            }
+            is ReadBookIntent.OpenTtsWordReplace -> {
+                _uiState.update { it.copy(activeSheet = null) }
+                _effects.tryEmit(ReadBookEffect.OpenTtsWordReplace)
             }
             is ReadBookIntent.ClearTtsCache -> {
                 io.legado.app.utils.TTSCacheUtils.clearTtsCache()
@@ -1744,6 +1776,53 @@ class ReadBookViewModel(
                         bookSourceUrl = ReadBook.bookSource?.bookSourceUrl,
                     )
                 )
+            }
+
+            is ReadBookIntent.OpenAddTtsPronounce -> {
+                _uiState.update { it.copy(activeDialog = ReadBookDialog.AddTtsPronounce(intent.word)) }
+            }
+
+            is ReadBookIntent.SaveTtsPronounce -> {
+                viewModelScope.launch(IO) {
+                    val rule = io.legado.app.data.entities.TtsWordReplace(
+                        ruleName = "Phát âm: ${intent.pattern.take(20)}",
+                        pattern = intent.pattern,
+                        replacement = intent.replacement,
+                        isEnabled = true,
+                        isRegex = false,
+                    )
+                    appDb.ttsWordReplaceDao.insert(rule)
+                    _effects.tryEmit(ReadBookEffect.ShowToast("Đã thêm phát âm: ${intent.pattern} -> ${intent.replacement}"))
+                }
+            }
+
+            is ReadBookIntent.QuickCleanSpam -> {
+                _uiState.update { it.copy(activeDialog = ReadBookDialog.ConfirmQuickCleanSpam(intent.text)) }
+            }
+
+            is ReadBookIntent.SaveQuickCleanSpam -> {
+                viewModelScope.launch(IO) {
+                    val currentBook = ReadBook.book
+                    val scopes = if (intent.isGlobal) null else {
+                        val s = mutableListOf<String>()
+                        currentBook?.name?.let { s.add(it) }
+                        ReadBook.bookSource?.bookSourceUrl?.let { s.add(it) }
+                        s.joinToString(";").ifBlank { null }
+                    }
+                    val rule = io.legado.app.data.entities.ReplaceRule(
+                        name = "Lọc rác: ${intent.text.take(15)}",
+                        pattern = intent.text,
+                        replacement = "",
+                        scope = scopes,
+                        scopeTitle = false,
+                        scopeContent = true,
+                        isEnabled = true,
+                        isRegex = false,
+                    )
+                    appDb.replaceRuleDao.insert(rule)
+                    ReadBook.loadContent(resetPageOffset = false)
+                    _effects.tryEmit(ReadBookEffect.ShowToast("Đã thêm quy tắc lọc rác và làm mới trang"))
+                }
             }
 
             is ReadBookIntent.TextActionSearchContent -> {
@@ -2221,6 +2300,7 @@ class ReadBookViewModel(
         _uiState.update { syncFromReadBook(it) }
         scheduleCurrentChapterTitleTranslation()
         scheduleBookNameTranslation()
+        scheduleBookSourceTranslation()
         _effects.tryEmit(
             ReadBookEffect.UpContent(relativePosition, resetPageOffset, success)
         )
@@ -2235,6 +2315,7 @@ class ReadBookViewModel(
             _uiState.update { syncFromReadBook(it) }
             scheduleCurrentChapterTitleTranslation()
             scheduleBookNameTranslation()
+            scheduleBookSourceTranslation()
             _effects.tryEmit(
                 ReadBookEffect.UpContent(relativePosition, resetPageOffset, success)
             )
@@ -2250,6 +2331,7 @@ class ReadBookViewModel(
         _uiState.update { syncFromReadBook(it).copy(isInitFinish = true) }
         scheduleCurrentChapterTitleTranslation()
         scheduleBookNameTranslation()
+        scheduleBookSourceTranslation()
         _effects.tryEmit(ReadBookEffect.ContentLoadFinish)
         maybeStartAutoTranslationQueue()
         maybeStartAutoRewriteQueue()
@@ -2457,7 +2539,10 @@ class ReadBookViewModel(
                         readAloudStreamAudio = prefs.streamReadAloudAudio,
                         readAloudTtsFollowSys = prefs.ttsFollowSys,
                         readAloudTtsSpeechRate = prefs.ttsSpeechRate,
+                        readAloudTtsPitch = prefs.ttsPitch,
                         readAloudTtsTimer = prefs.ttsTimer,
+                        readAloudTtsBgmEnabled = ReadConfig.ttsBgmEnabled,
+                        readAloudTtsBgmVolume = ReadConfig.ttsBgmVolume,
                     )
                 }
             }
@@ -2487,6 +2572,14 @@ class ReadBookViewModel(
             ReadAloud.upTtsSpeechRate(context)
         }
         _uiState.update { it.copy(readAloudTtsSpeechRate = value) }
+    }
+
+    private fun setReadAloudTtsPitch(value: Int) {
+        viewModelScope.launch {
+            readAloudSettingsRepository.setTtsPitch(value)
+            ReadAloud.upTtsPitch(context)
+        }
+        _uiState.update { it.copy(readAloudTtsPitch = value) }
     }
 
     fun setFontFolder(value: String) {
@@ -2548,6 +2641,7 @@ class ReadBookViewModel(
         return current.copy(
             book = book,
             bookSource = ReadBook.bookSource,
+            dynamicSourceDisplayName = dynamicSourceDisplayName,
             bookName = ReadBook.dynamicBookName ?: book?.name ?: "",
             chapterName = dynamicChapterTitle
                 ?.takeIf { dynamicChapterTitleKey == titleKey }
@@ -2706,6 +2800,45 @@ class ReadBookViewModel(
                         _uiState.update { it.copy(bookName = translated) }
                         ReadBook.loadContent(resetPageOffset = false)
                     }
+                }
+            }
+        }
+    }
+
+    private fun scheduleBookSourceTranslation() {
+        val source = ReadBook.bookSource ?: run {
+            dynamicSourceNameJob?.cancel()
+            dynamicSourceNameKey = null
+            dynamicSourceDisplayName = null
+            _uiState.update { it.copy(dynamicSourceDisplayName = null) }
+            return
+        }
+        val rawName = source.bookSourceName
+        if (!TranslationConfig.dynamicUiTranslationEnabled || !rawName.containsCjk()) {
+            dynamicSourceNameJob?.cancel()
+            dynamicSourceNameKey = null
+            dynamicSourceDisplayName = null
+            _uiState.update { it.copy(dynamicSourceDisplayName = null) }
+            return
+        }
+        val key = "${source.bookSourceUrl}#$rawName#${quickDictionaryGateway.currentRevision}"
+        if (dynamicSourceNameKey == key &&
+            (dynamicSourceDisplayName != null || dynamicSourceNameJob?.isActive == true)
+        ) {
+            return
+        }
+        dynamicSourceNameJob?.cancel()
+        dynamicSourceNameKey = key
+        dynamicSourceNameJob = viewModelScope.launch(IO) {
+            val translated = translateChapterUseCase.executeDynamicUiText(
+                scopeKey = "reader-source-name:${source.bookSourceUrl}",
+                originalText = rawName,
+                book = ReadBook.book,
+            ).getOrElse { rawName }
+            if (ReadBook.bookSource?.bookSourceUrl == source.bookSourceUrl && dynamicSourceNameKey == key) {
+                dynamicSourceDisplayName = translated
+                withContext(Main.immediate) {
+                    _uiState.update { it.copy(dynamicSourceDisplayName = translated) }
                 }
             }
         }
@@ -2901,7 +3034,12 @@ class ReadBookViewModel(
         if (book.isLocal && !checkLocalBookFileExist(book)) {
             return
         }
-        if ((ReadBook.chapterSize == 0 || book.isLocalModified()) && !loadChapterListAwait(book)) {
+        val hasLegacyFileTitles = book.isEpub && withContext(IO) {
+            appDb.bookChapterDao.getChapterList(book.bookUrl, 0, 5).any {
+                it.title.endsWith(".xhtml", ignoreCase = true) || it.title.endsWith(".html", ignoreCase = true)
+            }
+        }
+        if ((ReadBook.chapterSize == 0 || book.isLocalModified() || hasLegacyFileTitles) && !loadChapterListAwait(book)) {
             return
         }
         ReadBook.upMsg(null)
@@ -2954,7 +3092,11 @@ class ReadBookViewModel(
                 e.localizedMessage.orEmpty(),
             ))
             if (e is SecurityException || e is FileNotFoundException) {
-                requestBooksDirPicker(reloadChapterList = false)
+                if (!io.legado.app.help.permission.StoragePermissionUtils.hasStoragePermission(context)) {
+                    io.legado.app.help.permission.StoragePermissionUtils.requestStoragePermission(context)
+                } else {
+                    requestBooksDirPicker(reloadChapterList = false)
+                }
             }
             return false
         }
@@ -3254,6 +3396,7 @@ class ReadBookViewModel(
                 ReadBook.bookSource = appDb.bookSourceDao.getBookSource(book.origin)
             }
         }.onSuccess {
+            scheduleBookSourceTranslation()
             success?.invoke()
         }
     }
@@ -6555,9 +6698,7 @@ class ReadBookViewModel(
             )
             if (requestGeneration != quickDictionaryRequestGeneration) return@launch
             val anchor = resolution.anchor ?: resolution.alternatives.firstOrNull()
-            val raw = anchor?.rawText.orEmpty().ifBlank {
-                if (selectedText.trim().any { it.code in 0x3400..0x9FFF }) selectedText.trim() else ""
-            }
+            val raw = anchor?.rawText.orEmpty().ifBlank { selectedText.trim() }
             val hanViet = raw.takeIf(String::isNotBlank)
                 ?.let(quickTranslationGateway::hanViet)
                 .orEmpty()
@@ -6629,8 +6770,8 @@ class ReadBookViewModel(
                                 contextAfter = alternative.contextAfter,
                             )
                         }.toImmutableList(),
-                        showSelectionChooser = resolution.requiresConfirmation,
-                        errorMessage = if (anchor == null) {
+                        showSelectionChooser = resolution.requiresConfirmation && raw.isBlank(),
+                        errorMessage = if (anchor == null && raw.isBlank()) {
                             context.getString(R.string.quick_dictionary_mapping_confirmation_required)
                         } else {
                             null
@@ -6650,7 +6791,8 @@ class ReadBookViewModel(
         val book = ReadBook.book ?: return QuickDictionarySelectionResolution(null)
         val resolvedChapterIndex = chapterIndex ?: ReadBook.durChapterIndex
         val resolvedChapterPosition = chapterPosition
-            ?: return QuickDictionarySelectionResolution(null)
+            ?: displayText.indexOf(selectedText.trim()).takeIf { it >= 0 }
+            ?: 0
         val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, resolvedChapterIndex)
             ?: return QuickDictionarySelectionResolution(null)
         val cachedContent = BookHelp.getContent(book, chapter)?.takeIf { it.isNotBlank() }
@@ -7124,6 +7266,37 @@ class ReadBookViewModel(
         selectReaderContentMode(nextMode)
     }
 
+    private fun toggleBilingualMode() {
+        val book = ReadBook.book ?: return
+        val newMode = !book.getBilingualMode()
+        book.setBilingualMode(newMode)
+        book.save()
+        _uiState.update {
+            it.copy(
+                translationProgress = it.translationProgress.copy(
+                    bilingualMode = newMode,
+                    bilingualStyle = book.getBilingualStyle(),
+                )
+            )
+        }
+        ReadBook.clearTextChapter()
+        ReadBook.loadContent(false)
+        context.toastOnUi(if (newMode) R.string.bilingual_mode_enabled else R.string.bilingual_mode_disabled)
+    }
+
+    private fun setBilingualStyle(style: String) {
+        val book = ReadBook.book ?: return
+        book.setBilingualStyle(style)
+        book.save()
+        _uiState.update {
+            it.copy(
+                translationProgress = it.translationProgress.copy(bilingualStyle = style)
+            )
+        }
+        ReadBook.clearTextChapter()
+        ReadBook.loadContent(false)
+    }
+
     private fun selectReaderContentMode(mode: ReaderContentMode) {
         val book = ReadBook.book ?: return
         if (mode !in availableReaderContentModes()) return
@@ -7428,6 +7601,44 @@ class ReadBookViewModel(
         }
     }
 
+    private fun setPerBookAiModel(modelProfileId: String?) {
+        val book = ReadBook.book ?: return
+        val selected = modelProfileId?.takeIf(String::isNotBlank)
+        stopAutoTranslationQueue()
+        viewModelScope.launch {
+            val updated = withContext(IO) {
+                val current = appDb.bookDao.getBook(book.bookUrl) ?: book
+                current.setTranslationModelProfileId(selected)
+                appDb.bookDao.update(current)
+                current
+            }
+            if (ReadBook.book?.bookUrl == updated.bookUrl) {
+                ReadBook.book = updated
+            }
+            openTranslationSheet()
+            maybeStartAutoTranslationQueue()
+        }
+    }
+
+    private fun setPerBookAiCombo(routeProfileId: String?) {
+        val book = ReadBook.book ?: return
+        val selected = routeProfileId?.takeIf(String::isNotBlank)
+        stopAutoTranslationQueue()
+        viewModelScope.launch {
+            val updated = withContext(IO) {
+                val current = appDb.bookDao.getBook(book.bookUrl) ?: book
+                current.setTranslationRouteProfileId(selected)
+                appDb.bookDao.update(current)
+                current
+            }
+            if (ReadBook.book?.bookUrl == updated.bookUrl) {
+                ReadBook.book = updated
+            }
+            openTranslationSheet()
+            maybeStartAutoTranslationQueue()
+        }
+    }
+
     private fun quickTranslationPronounModeOptions(): kotlinx.collections.immutable.ImmutableList<TranslationOptionUi> {
         val inheritedMode = QuickTranslationPronounMode.from(TranslationConfig.quickTranslationPronounMode)
         return listOf(
@@ -7483,11 +7694,21 @@ class ReadBookViewModel(
             val hasCache = TranslationManager.hasTranslatedCache(book, chapter)
             val currentRevision = TranslationManager.getCurrentRevision(book, chapter)
             val aiSelection = currentAiTranslationSelection()
+            val availableAiModels = buildAvailableAiModels()
+            val availableAiCombos = buildAvailableAiCombos()
+            val translatedChapterTitle = ReadBook.getDynamicChapterTitle(book.bookUrl, chapter.index)
+                ?: translateChapterUseCase.executeDynamicChapterTitle(
+                    scopeKey = "reader-chapter-title:${book.bookUrl}:${chapter.index}",
+                    originalText = chapter.title,
+                    book = book,
+                    chapterIndex = chapter.index,
+                ).getOrNull()
+                ?: chapter.getDisplayTitle()
             _uiState.update {
                 it.copy(
                     activeSheet = ReadBookSheet.Translation,
                     translationProgress = TranslationProgressUiState(
-                        chapterTitle = chapter.title,
+                        chapterTitle = translatedChapterTitle,
                         provider = TranslationConfig.llmProvider,
                         aiSelectionLabel = aiSelection.first,
                         aiSelectionIsCombo = aiSelection.second,
@@ -7500,6 +7721,10 @@ class ReadBookViewModel(
                             .targetLanguagesForProvider(TranslationConfig.llmProvider)
                             .map { (value, label) -> TranslationOptionUi(value, label) }
                             .toImmutableList(),
+                        perBookModelProfileId = book.getTranslationModelProfileId(),
+                        perBookRouteProfileId = book.getTranslationRouteProfileId(),
+                        availableAiModels = availableAiModels,
+                        availableAiCombos = availableAiCombos,
                         quickTranslationPronounMode = book.getQuickTranslationPronounModeOverrideValue(),
                         quickTranslationPronounModeOptions = quickTranslationPronounModeOptions(),
                         mlKitSourceLanguage = book.getMlKitSourceLanguage() ?: "auto",
@@ -7516,6 +7741,8 @@ class ReadBookViewModel(
                             TranslationUiStatus.IDLE
                         },
                         hasCachedTranslation = hasCache,
+                        bilingualMode = book.getBilingualMode(),
+                        bilingualStyle = book.getBilingualStyle(),
                         revisionStatus = currentRevision?.sourceStatus,
                         revisionStale = currentRevision?.isStale == true,
                         displayTranslation = isProviderTranslationDisplayed(
@@ -7805,19 +8032,88 @@ class ReadBookViewModel(
         }
     }
 
+    private suspend fun buildAvailableAiModels(): ImmutableList<TranslationOptionUi> {
+        val defaultOption = TranslationOptionUi("", context.getString(R.string.per_book_ai_default))
+        val models = runCatching {
+            aiProfileGateway.observeActiveModels().first().map { profile ->
+                TranslationOptionUi(
+                    value = profile.id,
+                    label = profile.displayName
+                )
+            }
+        }.getOrDefault(emptyList())
+        val result = ArrayList<TranslationOptionUi>(models.size + 1)
+        result.add(defaultOption)
+        result.addAll(models)
+        return result.toImmutableList()
+    }
+
+    private suspend fun buildAvailableAiCombos(): ImmutableList<TranslationOptionUi> {
+        val defaultOption = TranslationOptionUi("", context.getString(R.string.per_book_ai_default))
+        val noComboOption = TranslationOptionUi("none", context.getString(R.string.per_book_ai_no_combo))
+        val combos = runCatching {
+            aiRouterGateway.observeSnapshot().first().routes
+                .filter { it.enabled }
+                .map { route ->
+                    TranslationOptionUi(
+                        value = route.id,
+                        label = route.name
+                    )
+                }
+        }.getOrDefault(emptyList())
+        val result = ArrayList<TranslationOptionUi>(combos.size + 2)
+        result.add(defaultOption)
+        result.add(noComboOption)
+        result.addAll(combos)
+        return result.toImmutableList()
+    }
+
     private suspend fun currentAiTranslationSelection(): Pair<String, Boolean> {
         if (TranslationConfig.llmProvider != TranslationConstants.PROVIDER_APP_AI) {
             return "" to false
         }
+        val book = ReadBook.book
+        val perBookRouteId = book?.getTranslationRouteProfileId()
+        val perBookModelId = book?.getTranslationModelProfileId()
+
+        if (!perBookRouteId.isNullOrBlank()) {
+            if (perBookRouteId == "none") {
+                if (!perBookModelId.isNullOrBlank()) {
+                    val modelConfig = aiProfileGateway.getModelConfig(perBookModelId)
+                    if (modelConfig != null) {
+                        val label = listOf(modelConfig.provider.name, modelConfig.displayName)
+                            .filter(String::isNotBlank)
+                            .joinToString(" · ")
+                        return "$label (${context.getString(R.string.per_book_ai_model)})" to false
+                    }
+                }
+            } else {
+                val routeName = runCatching {
+                    aiRouterGateway.observeSnapshot().first().routes
+                        .firstOrNull { it.id == perBookRouteId }?.name
+                }.getOrNull()
+                if (!routeName.isNullOrBlank()) return "$routeName (${context.getString(R.string.per_book_ai_combo)})" to true
+            }
+        }
+
+        if (!perBookModelId.isNullOrBlank()) {
+            val modelConfig = aiProfileGateway.getModelConfig(perBookModelId)
+            if (modelConfig != null) {
+                val label = listOf(modelConfig.provider.name, modelConfig.displayName)
+                    .filter(String::isNotBlank)
+                    .joinToString(" · ")
+                return "$label (${context.getString(R.string.per_book_ai_model)})" to false
+            }
+        }
+
         val preset = aiProfileGateway.getTaskPreset(AiTaskType.TRANSLATE_CHAPTER)
             ?: return "" to false
         val routeId = preset.runtimeOptions.routeProfileId
         if (routeId.isNotBlank()) {
-            val routeName = aiRouterGateway.observeSnapshot()
-                .first()
-                .routes
-                .firstOrNull { route -> route.id == routeId }
-                ?.name
+            val routeName = runCatching {
+                aiRouterGateway.observeSnapshot().first().routes
+                    .firstOrNull { it.id == routeId }?.name
+            }.getOrNull()
             if (!routeName.isNullOrBlank()) return routeName to true
         }
         return listOf(preset.model.provider.name, preset.model.displayName)

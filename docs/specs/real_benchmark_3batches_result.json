@@ -1,0 +1,59 @@
+{
+  "10": {
+    "total_chars": 37763,
+    "elapsed_sec": 7.9971277713775635,
+    "latency_ms_per_chap": 799.7127771377563,
+    "latency_ms_per_chunk": 27.961985214606866,
+    "total_entities": 230,
+    "by_category_count": {
+      "PER": 45,
+      "FOR": 0,
+      "FAC": 0,
+      "LOC": 45,
+      "RLM": 6,
+      "SKI": 3,
+      "ART": 58,
+      "ITM": 13,
+      "TRM": 60
+    },
+    "total_relations": 0
+  },
+  "20": {
+    "total_chars": 72260,
+    "elapsed_sec": 15.48410153388977,
+    "latency_ms_per_chap": 774.2050766944885,
+    "latency_ms_per_chunk": 28.359160318479432,
+    "total_entities": 383,
+    "by_category_count": {
+      "PER": 72,
+      "FOR": 0,
+      "FAC": 0,
+      "LOC": 69,
+      "RLM": 14,
+      "SKI": 4,
+      "ART": 101,
+      "ITM": 18,
+      "TRM": 105
+    },
+    "total_relations": 0
+  },
+  "50": {
+    "total_chars": 186189,
+    "elapsed_sec": 40.25127625465393,
+    "latency_ms_per_chap": 805.0255250930786,
+    "latency_ms_per_chunk": 28.648595199041946,
+    "total_entities": 813,
+    "by_category_count": {
+      "PER": 116,
+      "FOR": 0,
+      "FAC": 3,
+      "LOC": 151,
+      "RLM": 23,
+      "SKI": 17,
+      "ART": 249,
+      "ITM": 34,
+      "TRM": 220
+    },
+    "total_relations": 1
+  }
+}

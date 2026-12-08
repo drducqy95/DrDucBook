@@ -38,6 +38,9 @@ class ImportVbookRegistryUseCase(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
+                runCatching {
+                    io.legado.app.constant.AppLog.put("VBook install failed for ${item.name}: ${error.message}", error)
+                }
                 VbookImportItemResult(
                     pluginId = item.pluginId,
                     name = item.name,

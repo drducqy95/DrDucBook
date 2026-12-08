@@ -224,15 +224,20 @@ public class NCXDocumentV3 {
     private static String readNavReference(Element navpointElement) {
         //https://www.w3.org/publishing/epub/epub-packages.html#sec-package-nav
         //父级节点必须是 "li"
-        //Log.d(TAG, "readNavReference:" + navpointElement.getTagName());
-
         Element contentElement = DOMUtil
-                .getFirstElementByTagNameNS(navpointElement, "", XHTMLTgs.a);
+                .getFirstElementByTagNameNS(navpointElement, NAMESPACE_XHTML, XHTMLTgs.a);
+        if (contentElement == null) {
+            contentElement = DOMUtil
+                    .getFirstElementByTagNameNS(navpointElement, "", XHTMLTgs.a);
+        }
         if (contentElement == null) {
             return null;
         }
         String result = DOMUtil
                 .getAttribute(contentElement, "", XHTMLAttributes.href);
+        if (StringUtil.isBlank(result)) {
+            result = DOMUtil.getAttribute(contentElement, NAMESPACE_XHTML, XHTMLAttributes.href);
+        }
         try {
             result = URLDecoder.decode(result, Constants.CHARACTER_ENCODING);
         } catch (UnsupportedEncodingException e) {
@@ -240,7 +245,6 @@ public class NCXDocumentV3 {
         }
 
         return result;
-
     }
 
     /**
@@ -252,21 +256,30 @@ public class NCXDocumentV3 {
     private static String readNavLabel(Element navpointElement) {
         //https://www.w3.org/publishing/epub/epub-packages.html#sec-package-nav
         //父级节点必须是 "li"
-        //Log.d(TAG, "readNavLabel:" + navpointElement.getTagName());
-        String label;
-        Element labelElement = DOMUtil.getFirstElementByTagNameNS(navpointElement, "", "a");
-        assert labelElement != null;
-        label = labelElement.getTextContent();
-        if (StringUtil.isNotBlank(label)) {
-            return label;
-        } else {
+        String label = null;
+        Element labelElement = DOMUtil.getFirstElementByTagNameNS(navpointElement, NAMESPACE_XHTML, "a");
+        if (labelElement == null) {
+            labelElement = DOMUtil.getFirstElementByTagNameNS(navpointElement, "", "a");
+        }
+        if (labelElement != null) {
+            label = labelElement.getTextContent();
+            if (StringUtil.isNotBlank(label)) {
+                return label.trim();
+            }
+        }
+
+        labelElement = DOMUtil.getFirstElementByTagNameNS(navpointElement, NAMESPACE_XHTML, "span");
+        if (labelElement == null) {
             labelElement = DOMUtil.getFirstElementByTagNameNS(navpointElement, "", "span");
         }
-        assert labelElement != null;
-        label = labelElement.getTextContent();
-        //如果通过 a 标签无法获取章节列表,则是无href章节名
-        return label;
+        if (labelElement != null) {
+            label = labelElement.getTextContent();
+            if (StringUtil.isNotBlank(label)) {
+                return label.trim();
+            }
+        }
 
+        return navpointElement.getTextContent().trim();
     }
 
     public static Resource createNCXResource(EpubBook book)

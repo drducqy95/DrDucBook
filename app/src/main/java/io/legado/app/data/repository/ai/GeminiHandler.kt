@@ -55,8 +55,13 @@ class GeminiHandler : AiProtocolHandler {
             }
             val body = response.body.orEmpty()
             if (!response.isSuccessful()) {
-                val detail = body.toJsonObject()?.extractApiErrorMessage()
-                throw Exception("HTTP ${response.code()}: ${detail ?: response.message()}")
+                val detail = body.toJsonObject()?.extractApiErrorMessage() ?: response.message()
+                val friendlyMessage = if (detail.contains("API key not valid", ignoreCase = true) || detail.contains("API_KEY_INVALID", ignoreCase = true)) {
+                    "API key Google Gemini không hợp lệ hoặc đã hết hạn (API key not valid). Vui lòng cập nhật API key hợp lệ trong cấu hình AI Router."
+                } else {
+                    detail
+                }
+                throw Exception("HTTP ${response.code()}: $friendlyMessage")
             }
             val root = body.toJsonObject() ?: throw Exception("Invalid Gemini response")
             root.extractApiErrorMessage()?.let { throw Exception(it) }
@@ -196,8 +201,13 @@ class GeminiHandler : AiProtocolHandler {
             }
             val body = response.body.orEmpty()
             if (!response.isSuccessful()) {
-                val detail = body.toJsonObject()?.extractApiErrorMessage()
-                throw Exception("HTTP ${response.code()}: ${detail ?: response.message()}")
+                val detail = body.toJsonObject()?.extractApiErrorMessage() ?: response.message()
+                val friendlyMessage = if (detail.contains("API key not valid", ignoreCase = true) || detail.contains("API_KEY_INVALID", ignoreCase = true)) {
+                    "API key Google Gemini không hợp lệ hoặc đã hết hạn (API key not valid). Vui lòng cập nhật API key hợp lệ trong cấu hình AI Router."
+                } else {
+                    detail
+                }
+                throw Exception("HTTP ${response.code()}: $friendlyMessage")
             }
             val root = body.toJsonObject() ?: throw Exception("Invalid Gemini models response")
             root.optJsonArray("models")?.toList().orEmpty().mapNotNull { element ->
@@ -216,9 +226,7 @@ class GeminiHandler : AiProtocolHandler {
                     idLower.startsWith("gemini-2.5") ||
                     idLower.startsWith("gemini-2.0") ||
                     idLower.startsWith("gemini-1.5") ||
-                    idLower.contains("-tts") ||
                     idLower.contains("-image") ||
-                    idLower.contains("-transcribe") ||
                     idLower.contains("computer-use") ||
                     idLower.contains("robotics")
                 ) {
@@ -226,6 +234,8 @@ class GeminiHandler : AiProtocolHandler {
                 }
                 val rawDisplayName = model.getString("displayName") ?: id
                 val displayNameWithTier = when {
+                    idLower.contains("transcribe") -> "$rawDisplayName (STT Phụ đề)"
+                    idLower.contains("tts") -> "$rawDisplayName (Giọng đọc AI)"
                     idLower.contains("pro") -> "$rawDisplayName (Yêu cầu Billing)"
                     idLower == "gemini-3.5-flash" -> "$rawDisplayName (Free Khuyên dùng)"
                     else -> rawDisplayName
@@ -246,12 +256,21 @@ class GeminiHandler : AiProtocolHandler {
     }
 
     private fun validate(request: AiGenerateRequest) {
-        require(
-            request.model.provider.baseUrl.isNotBlank() &&
-                request.model.provider.apiKey.isNotBlank() &&
-                request.model.modelId.isNotBlank()
-        ) {
-            "Gemini configuration incomplete: baseUrl, apiKey, and model are required"
+        val apiKey = request.model.provider.apiKey.trim()
+        val baseUrl = request.model.provider.baseUrl.trim()
+        val modelId = request.model.modelId.trim()
+
+        require(baseUrl.isNotBlank()) {
+            "Chưa cấu hình Endpoint cho Google Gemini API."
+        }
+        require(apiKey.isNotBlank()) {
+            "API key trống. Vui lòng cấu hình API key hợp lệ cho Google Gemini API trong AI Router."
+        }
+        require(!apiKey.startsWith("[") && !apiKey.startsWith("{")) {
+            "API key không đúng định dạng (phát hiện JSON/Cookie thay vì Google Gemini API key bắt đầu bằng AIzaSy...). Nếu bạn muốn dùng Cookie, vui lòng chuyển sang provider Gemini Web."
+        }
+        require(modelId.isNotBlank()) {
+            "Chưa chọn Model cho Google Gemini API."
         }
     }
 }
@@ -269,6 +288,7 @@ private val GEMINI_DEAD_OR_UNSUPPORTED_MODELS = setOf(
 )
 
 private val PREFERRED_GEMINI_TRANSLATION_MODELS = listOf(
+    "gemini-3.5-transcribe",
     "gemini-3.8-flash",
     "gemini-3.5-flash",
     "gemini-3.6-flash",
@@ -277,6 +297,8 @@ private val PREFERRED_GEMINI_TRANSLATION_MODELS = listOf(
     "gemini-3.7-flash",
     "gemini-3.7-flash-lite",
     "gemini-3.5-flash-lite",
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
     "gemini-3.1-flash",
     "gemini-3.8-pro",
     "gemini-3.7-pro",
@@ -395,6 +417,16 @@ private fun List<AiMessage>.toGeminiContents(): List<Map<String, Any?>> = mapNot
         if (message.role != AiMessageRole.TOOL && message.content.isNotBlank()) {
             add(mapOf("text" to message.content))
         }
+        message.attachments.forEach { att ->
+            add(
+                mapOf(
+                    "inlineData" to mapOf(
+                        "mimeType" to att.mimeType,
+                        "data" to att.base64Data
+                    )
+                )
+            )
+        }
         if (message.role == AiMessageRole.ASSISTANT) {
             message.toolCalls.forEach { call ->
                 add(
@@ -501,14 +533,14 @@ private fun extractGeminiBlockedReason(root: JsonObject): String? =
         ?: root.optJsonArray("candidates")?.firstOrNull()?.asJsonObjectOrNull()
             ?.getString("finishReason")
 
-private fun geminiGenerateUrl(
+internal fun geminiGenerateUrl(
     provider: AiProviderConfig,
     rawModelId: String,
     streaming: Boolean,
 ): String {
-    val modelId = rawModelId.removePrefix("models/")
+    val clean = rawModelId.removePrefix("models/")
     val method = if (streaming) "streamGenerateContent?alt=sse" else "generateContent"
-    return "${provider.baseUrl.trimEnd('/')}/models/$modelId:$method"
+    return "${provider.baseUrl.trimEnd('/')}/models/$clean:$method"
 }
 
 private fun geminiHeaders(provider: AiProviderConfig, apiKey: String): Map<String, String> =

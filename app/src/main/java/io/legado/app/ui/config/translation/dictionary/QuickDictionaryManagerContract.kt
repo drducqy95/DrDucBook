@@ -16,6 +16,7 @@ data class QuickDictionaryProjectUi(
     val key: String,
     val name: String,
     val author: String,
+    val displayName: String = name,
 )
 
 @Stable

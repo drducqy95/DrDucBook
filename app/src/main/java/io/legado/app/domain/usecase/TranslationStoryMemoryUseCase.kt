@@ -39,6 +39,7 @@ import io.legado.app.domain.model.StoryWikiCharacterGraph
 import io.legado.app.domain.model.StoryWikiGraphEdge
 import io.legado.app.domain.model.StoryWikiGraphNode
 import io.legado.app.domain.model.StoryWikiRelationshipTag
+import io.legado.app.domain.model.StoryRelationshipCatalog
 import io.legado.app.domain.model.StoryWikiSnapshot
 import io.legado.app.domain.model.AiTranslationStreamAccumulator
 import io.legado.app.domain.model.AiTranslationTokenBudget
@@ -54,12 +55,16 @@ import io.legado.app.domain.model.DictPair
 import io.legado.app.domain.model.QuickDictionaryType
 import io.legado.app.ui.config.translation.TranslationConfig
 import io.legado.app.utils.GSON
+import io.legado.app.model.nlp.NlpModelRegistry
+import io.legado.app.model.nlp.Qwen25OnnxEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -79,6 +84,7 @@ class TranslationStoryMemoryUseCase(
     private val quickTranslationGateway: QuickTranslationGateway,
     private val quickDictionaryGateway: QuickDictionaryGateway? = null,
     private val translateDynamicUiTextUseCase: TranslateDynamicUiTextUseCase? = null,
+    private val nlpModelRegistry: NlpModelRegistry? = null,
 ) {
 
     private val bookLocks = ConcurrentHashMap<String, Mutex>()
@@ -367,12 +373,14 @@ class TranslationStoryMemoryUseCase(
                         .replace(Regex("\\s+(?:của|với|là|và|về|thuộc|ở|trong|tại|of|to|with|and|is)$", RegexOption.IGNORE_CASE), "")
                         .trim(' ', ':', '-', ',', '·', '—')
                         .ifBlank { trimmed }
+                    val (canonical, defaultApp) = StoryRelationshipCatalog.resolveRelationAndAppellation(cleanRelation)
                     extracted += AiTranslationStoryRelationship(
                         source = charName,
                         target = matchedTarget,
-                        relationship = cleanRelation,
+                        relationship = canonical,
                         description = trimmed,
                         chapterIndex = chapterIndex,
+                        appellation = defaultApp,
                     )
                 }
             }
@@ -737,6 +745,8 @@ class TranslationStoryMemoryUseCase(
                 val relationship = values.maxByOrNull { it.chapterIndex } ?: values.first()
                 val sourceMemory = canonicalByRaw[TranslationMemoryCanonicalizer.normalizeRaw(relationship.source)]
                 val targetMemory = canonicalByRaw[TranslationMemoryCanonicalizer.normalizeRaw(relationship.target)]
+                val (canonicalRel, defaultApp) = StoryRelationshipCatalog.resolveRelationAndAppellation(relationship.relationship)
+                val appellation = relationship.appellation.ifBlank { defaultApp }
                 StoryWikiRelationshipTag(
                     id = "$bookUrl|relation|${stableId(id)}",
                     bookUrl = bookUrl,
@@ -744,8 +754,9 @@ class TranslationStoryMemoryUseCase(
                     sourceTarget = sourceMemory?.target.orEmpty(),
                     targetRaw = relationship.target,
                     targetTarget = targetMemory?.target.orEmpty(),
-                    relation = relationship.relationship,
+                    relation = canonicalRel,
                     chapterIndex = relationship.chapterIndex.takeIf { it >= 0 },
+                    appellation = appellation,
                 )
             }
         val graphNodeMap = linkedMapOf<String, StoryWikiGraphNode>()
@@ -827,6 +838,31 @@ class TranslationStoryMemoryUseCase(
             rawTitle
         }
         return translated.restructureChapterNumbers().toTitleCase()
+    }
+
+    suspend fun synthesizeTimelineAndWorldOffline(
+        bookUrl: String,
+        chapterIndex: Int,
+        chapterText: String,
+    ): Result<Pair<AiTranslationStoryTimeline, List<AiTranslationWorldEntry>>> = withContext(Dispatchers.IO) {
+        val registry = nlpModelRegistry
+        if (registry == null || !registry.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) {
+            return@withContext Result.failure(IllegalStateException("Qwen2.5-0.5B ONNX chưa được cài đặt."))
+        }
+        val qwenDir = registry.installedDirectory(NlpModelRegistry.QWEN25_05B_ID)
+        val snapshot = loadSnapshot(bookUrl)
+        try {
+            val result = Qwen25OnnxEngine(qwenDir).use { engine ->
+                engine.synthesizeTimelineAndWorld(
+                    entities = snapshot.entities,
+                    chapterText = chapterText,
+                    chapterIndex = chapterIndex,
+                )
+            }
+            Result.success(result)
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
     }
 
     private fun chapterRange(first: Int, last: Int): String? = when {

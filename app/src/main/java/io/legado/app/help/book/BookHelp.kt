@@ -3,6 +3,7 @@ package io.legado.app.help.book
 import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
 import android.system.Os
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.script.rhino.runScriptWithContext
 import io.legado.app.constant.AppLog
@@ -28,6 +29,8 @@ import io.legado.app.utils.SvgUtils
 import io.legado.app.utils.UrlUtil
 import io.legado.app.utils.createFileIfNotExist
 import io.legado.app.utils.exists
+import io.legado.app.utils.isContentScheme
+import io.legado.app.utils.isUri
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
 import io.legado.app.utils.isContentScheme
@@ -382,7 +385,8 @@ object BookHelp {
     }
 
     fun getImage(book: Book, src: String): File {
-        return downloadDir.getFile(
+        val targetDir = if (downloadDir.exists() && downloadDir.canWrite()) downloadDir else appCtx.filesDir
+        return targetDir.getFile(
             cacheFolderName,
             book.getFolderName(),
             cacheImageFolderName,
@@ -437,21 +441,67 @@ object BookHelp {
     fun getEpubFile(book: Book): ZipFile {
         val uri = book.getLocalUri()
         if (uri.isContentScheme()) {
-            FileUtils.createFolderIfNotExist(downloadDir, cacheEpubFolderName)
-            val path = FileUtils.getPath(downloadDir, cacheEpubFolderName, book.originName)
+            val targetDir = if (downloadDir.exists() && downloadDir.canWrite()) downloadDir else appCtx.filesDir
+            FileUtils.createFolderIfNotExist(targetDir, cacheEpubFolderName)
+            val path = FileUtils.getPath(targetDir, cacheEpubFolderName, book.originName)
             val file = File(path)
-            val doc = DocumentFile.fromSingleUri(appCtx, uri)
-                ?: throw IOException("文件不存在")
-            if (!file.exists() || doc.lastModified() > book.latestChapterTime) {
+            val doc = runCatching { DocumentFile.fromSingleUri(appCtx, uri) }.getOrNull()
+            val needCopy = !file.exists() || file.length() == 0L || (doc != null && doc.lastModified() > book.latestChapterTime && book.latestChapterTime > 0)
+            if (needCopy) {
+                runCatching {
+                    LocalBook.getBookInputStream(book).use { inputStream ->
+                        FileOutputStream(file).use { outputStream ->
+                            inputStream.copyTo(outputStream)
+                        }
+                    }
+                }
+            }
+            if (file.exists() && file.length() > 0L && file.canRead()) {
+                return ZipFile(file)
+            }
+            val realPath = runCatching { io.legado.app.utils.RealPathUtil.getPath(appCtx, uri) }.getOrNull()
+            if (realPath != null) {
+                val realFile = File(realPath)
+                if (realFile.exists() && realFile.canRead()) {
+                    return ZipFile(realFile)
+                }
+            }
+        }
+        val directPath = uri.path ?: book.bookUrl
+        val directFile = File(directPath)
+        if (directFile.exists() && directFile.canRead()) {
+            val directZip = runCatching { ZipFile(directFile) }.getOrNull()
+            if (directZip != null) return directZip
+        }
+        val fallbackPath = runCatching { io.legado.app.utils.RealPathUtil.getPath(appCtx, uri) }.getOrNull()
+        if (fallbackPath != null) {
+            val fallbackFile = File(fallbackPath)
+            if (fallbackFile.exists() && fallbackFile.canRead()) {
+                val fallbackZip = runCatching { ZipFile(fallbackFile) }.getOrNull()
+                if (fallbackZip != null) return fallbackZip
+            }
+        }
+        // Fallback when raw file access fails (e.g. Scoped Storage without MANAGE_EXTERNAL_STORAGE):
+        // Copy using LocalBook.getBookInputStream into the app internal storage cache
+        val targetDir = if (downloadDir.exists() && downloadDir.canWrite()) downloadDir else appCtx.filesDir
+        FileUtils.createFolderIfNotExist(targetDir, cacheEpubFolderName)
+        val cachePath = FileUtils.getPath(targetDir, cacheEpubFolderName, book.originName)
+        val cacheFile = File(cachePath)
+        val needCopy = !cacheFile.exists() || cacheFile.length() == 0L || (cacheFile.lastModified() < book.latestChapterTime && book.latestChapterTime > 0)
+        if (needCopy) {
+            runCatching {
                 LocalBook.getBookInputStream(book).use { inputStream ->
-                    FileOutputStream(file).use { outputStream ->
+                    FileOutputStream(cacheFile).use { outputStream ->
                         inputStream.copyTo(outputStream)
                     }
                 }
             }
-            return ZipFile(file)
         }
-        return ZipFile(uri.path)
+        if (cacheFile.exists() && cacheFile.length() > 0L && cacheFile.canRead()) {
+            val cachedZip = runCatching { ZipFile(cacheFile) }.getOrNull()
+            if (cachedZip != null) return cachedZip
+        }
+        return ZipFile(directPath)
     }
 
     /**
@@ -463,11 +513,31 @@ object BookHelp {
     @Throws(IOException::class, FileNotFoundException::class)
     fun getBookPFD(book: Book): ParcelFileDescriptor? {
         val uri = book.getLocalUri()
-        return if (uri.isContentScheme()) {
-            appCtx.contentResolver.openFileDescriptor(uri, "r")
+        if (uri.isContentScheme()) {
+            val pfd = runCatching { appCtx.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+            if (pfd != null) return pfd
+            val path = io.legado.app.utils.RealPathUtil.getPath(appCtx, uri)
+            if (path != null) {
+                val file = File(path)
+                if (file.exists() && file.canRead()) {
+                    return runCatching { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }.getOrNull()
+                }
+            }
         } else {
-            ParcelFileDescriptor.open(File(uri.path!!), ParcelFileDescriptor.MODE_READ_ONLY)
+            val path = uri.path
+            if (path != null) {
+                val file = File(path)
+                if (file.exists() && file.canRead()) {
+                    val pfd = runCatching { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }.getOrNull()
+                    if (pfd != null) return pfd
+                }
+            }
+            if (book.bookUrl.isUri() && book.bookUrl.toUri().isContentScheme()) {
+                val pfd = runCatching { appCtx.contentResolver.openFileDescriptor(book.bookUrl.toUri(), "r") }.getOrNull()
+                if (pfd != null) return pfd
+            }
         }
+        return null
     }
 
     fun getChapterFiles(book: Book): HashSet<String> {

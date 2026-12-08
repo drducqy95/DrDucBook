@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
+/** Piper synthesis through the model's eSpeak frontend and its configured voice. */
 class PiperOnnxTtsEngine(
     context: Context,
     private val model: LocalTtsModel,
@@ -35,7 +36,10 @@ class PiperOnnxTtsEngine(
                 require(voiceId in 0 until tts.numSpeakers()) {
                     "Voice Piper không hợp lệ: $voiceId"
                 }
+                val t0 = System.currentTimeMillis()
                 val audio = tts.generate(text.trim(), sid = voiceId, speed = speed.coerceIn(0.25f, 4.0f))
+                val dt = System.currentTimeMillis() - t0
+                android.util.Log.i("LocalTTS", "Piper [${model.name}] voice=$voiceId synthesized ${text.length} chars (${audio.samples.size} samples) in ${dt}ms")
                 check(audio.sampleRate == model.sampleRate) {
                     "Sample rate Piper không khớp: ${audio.sampleRate}"
                 }
@@ -62,7 +66,7 @@ class PiperOnnxTtsEngine(
                     noiseScaleW = inference.optDouble("noise_w", 0.8).toFloat(),
                     lengthScale = inference.optDouble("length_scale", 1.0).toFloat(),
                 ),
-                numThreads = 2,
+                numThreads = 1,
                 debug = false,
                 provider = "cpu",
             ),

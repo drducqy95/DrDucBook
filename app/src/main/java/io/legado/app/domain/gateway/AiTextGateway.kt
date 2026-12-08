@@ -11,10 +11,10 @@ sealed interface AiStreamEvent {
     data class Reasoning(val text: String) : AiStreamEvent
     data class ToolCallDelta(
         val id: String?,
-        val index: Int?,
-        val name: String?,
-        val argumentsDelta: String?,
-        val rawType: String,
+        val index: Int? = null,
+        val name: String? = null,
+        val argumentsDelta: String? = null,
+        val rawType: String = "",
         val metadata: String? = null,
     ) : AiStreamEvent
     data class Citation(

@@ -2,6 +2,7 @@ package io.legado.app.help.vbook
 
 import android.content.Context
 import android.util.Base64
+import io.legado.app.constant.AppLog
 import io.legado.app.help.http.CookieManager.cookieJarHeader
 import io.legado.app.help.http.CookieStore
 import io.legado.app.help.config.AppConfig
@@ -55,7 +56,10 @@ class VbookExecutor(
     }
 
     override fun hasScript(scriptName: String): Boolean =
-        runCatching { ScriptLoader(sourceDir).scriptFile(scriptName).isFile }.getOrDefault(false)
+        runCatching {
+            val loader = ScriptLoader(sourceDir)
+            loader.scriptFile(scriptName).isFile || loader.hasCompatibilityScript(scriptName)
+        }.getOrDefault(false)
 
     override fun resolveScript(role: String, fallback: String): String = runCatching {
         val configured = JSONObject(File(sourceDir, "plugin.json").readText())
@@ -82,9 +86,10 @@ class VbookExecutor(
             ?: SafeContextFactory()
 
         val cx = factory.enterContext() as SafeContext
+        var bridgeDispatcher: VbookBridgeDispatcher? = null
         try {
             cx.startTime = System.currentTimeMillis()
-            cx.timeoutMs = 15000L
+            cx.timeoutMs = 60000L
             cx.isCancelled = false
             cx.optimizationLevel = -1
 
@@ -102,6 +107,22 @@ class VbookExecutor(
             ScriptableObject.putProperty(scope, "_vbookDefaultUserAgent", defaultUserAgent)
             val fetchEngine = FetchEngine(client, defaultUserAgent)
             val loader = ScriptLoader(sourceDir)
+
+            val dispatcher = VbookBridgeDispatcher(
+                androidContext = androidContext,
+                sourceId = sourceId,
+                sourceDir = sourceDir,
+                configUrl = configUrl,
+                configValues = configValues,
+                client = client,
+                fetchEngine = fetchEngine,
+                scriptLoader = loader,
+            )
+            bridgeDispatcher = dispatcher
+            val jsBridgeObj = VbookJsBridgeObject(dispatcher)
+            jsBridgeObj.prototype = ScriptableObject.getObjectPrototype(scope)
+            jsBridgeObj.parentScope = scope
+            ScriptableObject.defineProperty(scope, "JSBridge", jsBridgeObj, ScriptableObject.DONTENUM)
 
             defineNative(scope, "_nativeSleep") { nativeArgs ->
                 val duration = org.mozilla.javascript.Context.toNumber(nativeArgs.firstOrNull()).toLong()
@@ -126,6 +147,14 @@ class VbookExecutor(
                 val name = org.mozilla.javascript.Context.toString(nativeArgs.firstOrNull())
                 val script = loader.readScript(name)
                     ?: throw VbookPluginException("Script not found: $name")
+                runCatching {
+                    if (name.contains("cenc") || name.contains("track")) {
+                        AppLog.put("VBOOK_NATIVE_LOAD [$name]: len=${script.length}")
+                        if (name.contains("cenc")) {
+                            AppLog.put("VBOOK_SCRIPT [cenc.js]: $script")
+                        }
+                    }
+                }
                 cx.evaluateString(scope, script, name, 1, null)
                 Undefined.instance
             }
@@ -136,6 +165,38 @@ class VbookExecutor(
             defineNative(scope, "_nativeBase64Decode") { nativeArgs ->
                 val value = org.mozilla.javascript.Context.toString(nativeArgs.firstOrNull())
                 String(Base64.decode(value, Base64.DEFAULT), StandardCharsets.UTF_8)
+            }
+            defineNative(scope, "_nativeCencDecrypt") { nativeArgs ->
+                val cx = org.mozilla.javascript.Context.getCurrentContext() as? SafeContext
+                val url = org.mozilla.javascript.Context.toString(nativeArgs.getOrNull(0)).trim()
+                val key = org.mozilla.javascript.Context.toString(nativeArgs.getOrNull(1)).trim()
+                val kid = org.mozilla.javascript.Context.toString(nativeArgs.getOrNull(2)).trim()
+                if (url.isBlank() || key.isBlank()) return@defineNative ""
+                val drmKeys = if (kid.isNotBlank()) "$kid:$key" else key
+                try {
+                    val headers = mapOf("User-Agent" to (AppConfig.userAgent.ifBlank { "Mozilla/5.0" }))
+                    val targetFile = if (cx != null) {
+                        cx.withoutTimeoutAccounting {
+                            io.legado.app.help.media.CencMp4Decryptor.decryptUrlToCache(
+                                androidContext,
+                                url,
+                                headers,
+                                drmKeys,
+                            )
+                        }
+                    } else {
+                        io.legado.app.help.media.CencMp4Decryptor.decryptUrlToCache(
+                            androidContext,
+                            url,
+                            headers,
+                            drmKeys,
+                        )
+                    }
+                    targetFile.toURI().toString()
+                } catch (e: Throwable) {
+                    AppLog.put("Native CENC Decrypt error: ${e.message}", e)
+                    ""
+                }
             }
             VbookMtcSessionCompat.ensurePublicFallback(androidContext, sourceId, sourceDir)
             val storage = androidContext.getSharedPreferences("vbook_plugin_storage", Context.MODE_PRIVATE)
@@ -171,35 +232,6 @@ class VbookExecutor(
 
             // Bootstrap code to define standard Vbook variables and objects
             val bootstrap = """
-                function sleep(ms) {
-                    _nativeSleep(ms);
-                }
-                var Response = {
-                    success: function(data, next) {
-                        return {
-                            success: true,
-                            data: data,
-                            next: next
-                        };
-                    },
-                    error: function(message) {
-                        return {
-                            success: false,
-                            message: message
-                        };
-                    }
-                };
-                var console = {
-                    log: function() {},
-                    warn: function() {},
-                    error: function() {}
-                };
-                var Console = console;
-                var Log = {
-                    log: function() {},
-                    warn: function() {},
-                    error: function() {}
-                };
                 function VbookSyncPromise(executor) {
                     this.__vbookSyncPromise = true;
                     this._state = "pending";
@@ -280,29 +312,6 @@ class VbookExecutor(
                     if (value._state !== "fulfilled") throw new Error("VBook Promise must settle synchronously");
                     return value._value;
                 }
-                var UserAgent = {
-                    android: function() {
-                        return "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36";
-                    },
-                    desktop: function() {
-                        return _vbookDefaultUserAgent;
-                    },
-                    chrome: function() { return this.desktop(); },
-                    http: function() { return this.desktop(); },
-                    ios: function() {
-                        return "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
-                    },
-                    system: function() { return this.android(); }
-                };
-                var localStorage = {
-                    getItem: function(key) { return _nativeStorageGet(String(key)); },
-                    setItem: function(key, value) { _nativeStorageSet(String(key), String(value)); },
-                    removeItem: function(key) { _nativeStorageRemove(String(key)); },
-                    clear: function() { _nativeStorageClear(); }
-                };
-                var localConfig = {
-                    getItem: function(key) { return _nativeConfigGet(String(key)); }
-                };
                 var Base64 = {
                     encode: function(value) { return _nativeBase64Encode(String(value == null ? "" : value)); },
                     decode: function(value) { return _nativeBase64Decode(String(value == null ? "" : value)); },
@@ -356,332 +365,6 @@ class VbookExecutor(
                         return host.replace(/\/+$/, "") + "/" + url.replace(/^\/+/, "");
                     };
                 }
-                var Script = {
-                    execute: function(code, functionName, argument) {
-                        var fn = eval("(function(){" + String(code) + "\n;return " + String(functionName) + ";})()");
-                        var args = Array.isArray(argument) ? argument : (argument == null ? [] : [argument]);
-                        return fn.apply(null, args);
-                    }
-                };
-                var Engine = {
-                    newBrowser: function() {
-                        var state = {
-                            url: "",
-                            htmlText: "",
-                            userAgent: UserAgent.desktop(),
-                            requestedUrls: [],
-                            blockedPatterns: []
-                        };
-                        function fetchIntoBrowser(url, timeoutMs) {
-                            state.url = String(url || "");
-                            state.requestedUrls.push(state.url);
-                            var response = fetch(state.url, {
-                                headers: { "User-Agent": state.userAgent },
-                                timeoutMs: timeoutMs || 15000
-                            });
-                            state.htmlText = response.text();
-                            return Html.parse(state.htmlText);
-                        }
-                        return {
-                            setUserAgent: function(value) {
-                                if (value != null && String(value).length > 0) state.userAgent = String(value);
-                                return this;
-                            },
-                            block: function(patterns) {
-                                state.blockedPatterns = Array.isArray(patterns) ? patterns.slice() : [patterns];
-                                return this;
-                            },
-                            launch: function(url, timeoutMs) {
-                                return fetchIntoBrowser(url, timeoutMs);
-                            },
-                            launchAsync: function(url, timeoutMs) {
-                                return fetchIntoBrowser(url, timeoutMs);
-                            },
-                            loadHtml: function(baseUrl, html) {
-                                state.url = String(baseUrl || "");
-                                state.htmlText = String(html || "");
-                                return Html.parse(state.htmlText);
-                            },
-                            callJs: function(code) {
-                                var script = String(code || "");
-                                if (script.indexOf("outerHTML") >= 0) return state.htmlText;
-                                if (script.indexOf("document.body.innerHTML") >= 0) return state.htmlText;
-                                return "";
-                            },
-                            html: function() {
-                                return Html.parse(state.htmlText);
-                            },
-                            urls: function() {
-                                return JSON.stringify(state.requestedUrls);
-                            },
-                            waitUrl: function(pattern) {
-                                var value = String(pattern || "");
-                                var matcher = null;
-                                try { matcher = new RegExp(value); } catch (error) {}
-                                for (var i = state.requestedUrls.length - 1; i >= 0; i--) {
-                                    var candidate = state.requestedUrls[i];
-                                    if (!value || (matcher ? matcher.test(candidate) : candidate.indexOf(value) >= 0)) {
-                                        return candidate;
-                                    }
-                                }
-                                return "";
-                            },
-                            close: function() {
-                                state.htmlText = "";
-                            }
-                        };
-                        throw new Error("Nguồn này cần trình duyệt tương tác và chưa hỗ trợ trong crawler nền");
-                    }
-                };
-                var browser = Engine.newBrowser();
-                function makeHttpRequest(method, url) {
-                    var requestHeaders = {};
-                    var requestParams = {};
-                    var requestBody = null;
-                    var cachedResponse = null;
-                    var requestTimeoutMs = 15000;
-                    var request = {
-                        params: function(values) {
-                            values = values || {};
-                            for (var key in values) {
-                                if (values.hasOwnProperty(key)) requestParams[key] = values[key];
-                            }
-                            return request;
-                        },
-                        headers: function(values) {
-                            values = values || {};
-                            for (var key in values) {
-                                if (values.hasOwnProperty(key)) requestHeaders[key] = values[key];
-                            }
-                            return request;
-                        },
-                        body: function(value) {
-                            requestBody = value;
-                            return request;
-                        },
-                        queries: function(values) {
-                            return request.params(values);
-                        },
-                        formData: function(value) {
-                            requestBody = value;
-                            return request;
-                        },
-                        timeout: function(value) {
-                            var parsed = Number(value);
-                            if (isFinite(parsed) && parsed > 0) requestTimeoutMs = parsed;
-                            return request;
-                        },
-                        cookie: function() {
-                            return _nativeGetCookie(url) || "";
-                        },
-                        url: function() {
-                            return url;
-                        }
-                    };
-                    function executeHttpRequest() {
-                        if (!cachedResponse) {
-                            var options = { method: method, headers: requestHeaders, timeoutMs: requestTimeoutMs };
-                            if (method === "GET") options.queries = requestParams;
-                            else options.body = requestBody !== null ? requestBody : requestParams;
-                            cachedResponse = fetch(url, options);
-                        }
-                        return cachedResponse;
-                    }
-                    request.html = function() { return executeHttpRequest().html(); };
-                    request.json = function() { return executeHttpRequest().json(); };
-                    request.string = function() { return executeHttpRequest().text(); };
-                    request.text = function() { return executeHttpRequest().text(); };
-                    return request;
-                }
-                var Http = {
-                    get: function(url) { return makeHttpRequest("GET", url); },
-                    post: function(url) { return makeHttpRequest("POST", url); }
-                };
-                var Html = {
-                    parse: function(htmlStr) {
-                        var jsoupDoc = org.jsoup.Jsoup.parse(htmlStr);
-                        return wrapElement(jsoupDoc);
-                    },
-                    clean: function(htmlStr, selectors) {
-                        var jsoupDoc = org.jsoup.Jsoup.parse(String(htmlStr));
-                        var removals = Array.isArray(selectors) ? selectors : [selectors];
-                        for (var i = 0; i < removals.length; i++) {
-                            if (removals[i] != null && String(removals[i]).length > 0) {
-                                jsoupDoc.select(String(removals[i])).remove();
-                            }
-                        }
-                        return jsoupDoc.body().html() + "";
-                    }
-                };
-                function wrapElements(jsoupElements) {
-                    var arr = [];
-                    if (jsoupElements) {
-                        for (var i = 0; i < jsoupElements.size(); i++) {
-                            arr.push(wrapElement(jsoupElements.get(i)));
-                        }
-                    }
-                    return makeElementsArray(arr);
-                }
-                function makeElementsArray(list) {
-                    var arr = list || [];
-                    arr.first = function() {
-                        return arr.length > 0 ? arr[0] : wrapElement(null);
-                    };
-                    arr.last = function() {
-                        return arr.length > 0 ? arr[arr.length - 1] : wrapElement(null);
-                    };
-                    arr.size = function() {
-                        return arr.length;
-                    };
-                    arr.get = function(index) {
-                        return index >= 0 && index < arr.length ? arr[index] : wrapElement(null);
-                    };
-                    arr.select = function(selector) {
-                        var subList = [];
-                        for (var i = 0; i < arr.length; i++) {
-                            var sub = arr[i].select(selector);
-                            for (var j = 0; j < sub.length; j++) {
-                                subList.push(sub[j]);
-                            }
-                        }
-                        return makeElementsArray(subList);
-                    };
-                    arr.text = function() {
-                        var text = "";
-                        for (var i = 0; i < arr.length; i++) {
-                            if (i > 0) text += " ";
-                            text += arr[i].text();
-                        }
-                        return text;
-                    };
-                    arr.html = function() {
-                        var html = "";
-                        for (var i = 0; i < arr.length; i++) {
-                            html += arr[i].html();
-                        }
-                        return html;
-                    };
-                    arr.outerHtml = function() {
-                        var html = "";
-                        for (var i = 0; i < arr.length; i++) html += arr[i].outerHtml();
-                        return html;
-                    };
-                    arr.isEmpty = function() { return arr.length === 0; };
-                    arr.attr = function(attrName) {
-                        return arr.length > 0 ? arr[0].attr(attrName) : "";
-                    };
-                    arr.remove = function() {
-                        for (var i = 0; i < arr.length; i++) {
-                            arr[i].remove();
-                        }
-                    };
-                    arr.tagName = function(name) {
-                        for (var i = 0; i < arr.length; i++) arr[i].tagName(name);
-                        return arr;
-                    };
-                    return arr;
-                }
-                function wrapElement(jsoupElement) {
-                    return {
-                        select: function(selector) {
-                            var elements = jsoupElement ? jsoupElement.select(selector) : null;
-                            return wrapElements(elements);
-                        },
-                        selectXpath: function(selector) {
-                            var elements = jsoupElement ? jsoupElement.selectXpath(String(selector)) : null;
-                            return wrapElements(elements);
-                        },
-                        first: function() {
-                            return this;
-                        },
-                        last: function() {
-                            return this;
-                        },
-                        text: function() {
-                            return jsoupElement ? jsoupElement.text() + "" : "";
-                        },
-                        html: function() {
-                            return jsoupElement ? jsoupElement.html() + "" : "";
-                        },
-                        outerHtml: function() {
-                            return jsoupElement ? jsoupElement.outerHtml() + "" : "";
-                        },
-                        attr: function(attrName) {
-                            return jsoupElement ? jsoupElement.attr(attrName) + "" : "";
-                        },
-                        tagName: function(name) {
-                            if (!jsoupElement) return arguments.length === 0 ? "" : this;
-                            if (arguments.length === 0) return jsoupElement.tagName() + "";
-                            jsoupElement.tagName(name);
-                            return this;
-                        },
-                        parentNode: function() {
-                            return wrapElement(jsoupElement ? jsoupElement.parent() : null);
-                        },
-                        children: function() {
-                            return wrapElements(jsoupElement ? jsoupElement.children() : null);
-                        },
-                        remove: function() {
-                            if (jsoupElement) jsoupElement.remove();
-                        }
-                    };
-                }
-                function fetch(url, options) {
-                    options = options || {};
-                    if (options.queries) {
-                        var queryParts = [];
-                        for (var key in options.queries) {
-                            if (options.queries.hasOwnProperty(key)) {
-                                queryParts.push(encodeURIComponent(key) + "=" + encodeURIComponent(options.queries[key]));
-                            }
-                        }
-                        if (queryParts.length > 0) {
-                            if (url.indexOf("?") === -1) {
-                                url += "?" + queryParts.join("&");
-                            } else {
-                                url += "&" + queryParts.join("&");
-                            }
-                        }
-                    }
-                    var optionsJson = JSON.stringify(options);
-                    var rawResp = JSON.parse(_nativeFetch(url, optionsJson));
-                    var response = {
-                        ok: rawResp.ok,
-                        status: rawResp.status,
-                        statusText: rawResp.statusText || "",
-                        url: rawResp.url || url,
-                        headers: rawResp.headers || {},
-                        request: {
-                            url: rawResp.url || url,
-                            headers: rawResp.requestHeaders || options.headers || {}
-                        },
-                        header: function(name) {
-                            return this.headers[String(name)] || this.headers[String(name).toLowerCase()] || null;
-                        },
-                        base64: function() { return rawResp.base64 || ""; },
-                        text: function() {
-                            return rawResp.body + "";
-                        },
-                        string: function() {
-                            return rawResp.body + "";
-                        },
-                        json: function() {
-                            return JSON.parse(rawResp.body);
-                        },
-                        html: function() {
-                            var htmlStr = rawResp.body;
-                            var jsoupDoc = org.jsoup.Jsoup.parse(htmlStr);
-                            return wrapElement(jsoupDoc);
-                        }
-                    };
-                    response.then = function(onFulfilled, onRejected) {
-                        return Promise.resolve(response).then(onFulfilled, onRejected);
-                    };
-                    response.catch = function(onRejected) {
-                        return Promise.resolve(response).catch(onRejected);
-                    };
-                    return response;
-                }
                 function makeLegacyJavaRequest(url, headers) {
                     var requestUrl = String(url || "");
                     var requestHeaders = {};
@@ -732,10 +415,25 @@ class VbookExecutor(
             cx.evaluateString(scope, bootstrap, "bootstrap", 1, null)
             defineConfigBindings(scope, configValues)
 
+            // Load vBook standard preludes (core.js and crypto.js)
+            val coreJs = getCoreJs(androidContext)
+            if (coreJs.isNotBlank()) {
+                cx.evaluateString(scope, coreJs, "core.js", 1, null)
+            }
+            val cryptoJs = getCryptoJs(androidContext)
+            if (cryptoJs.isNotBlank()) {
+                cx.evaluateString(scope, cryptoJs, "crypto.js", 1, null)
+            }
+
             // Load the main script
             val mainScriptFile = loader.scriptFile(scriptName)
             val mainScriptContent = loader.readScript(scriptName)
                 ?: throw VbookPluginException("Script file not found: ${mainScriptFile.absolutePath}")
+            runCatching {
+                if (scriptName.contains("toc") || scriptName.contains("detail") || scriptName.contains("track") || scriptName.contains("chap")) {
+                    AppLog.put("VBOOK_SCRIPT [$scriptName]: $mainScriptContent")
+                }
+            }
             try {
                 cx.evaluateString(scope, mainScriptContent, scriptName, 1, null)
             } catch (error: Throwable) {
@@ -747,8 +445,9 @@ class VbookExecutor(
 
             try {
             // Call function
-            val funcObj = scope.get(functionName, scope)
-            if (funcObj is org.mozilla.javascript.Function) {
+            val funcObj = (scope.get(functionName, scope) as? org.mozilla.javascript.Function)
+                ?: (scope.get("execute", scope) as? org.mozilla.javascript.Function)
+            if (funcObj != null) {
                 val jsArgs = args.map { org.mozilla.javascript.Context.javaToJS(it, scope) }.toTypedArray()
                 val rawResult = funcObj.call(cx, scope, scope, jsArgs)
                 ScriptableObject.putProperty(scope, "_resultValue", rawResult)
@@ -759,7 +458,7 @@ class VbookExecutor(
                     1,
                     null,
                 )
-                return when (result) {
+                val finalOutput = when (result) {
                     null -> ""
                     is Undefined -> ""
                     else -> {
@@ -774,6 +473,10 @@ class VbookExecutor(
                         }
                     }
                 }
+                try {
+                    AppLog.put("VBOOK_EXEC [$scriptName.$functionName] args=${args.joinToString()} -> len=${finalOutput.length} preview=${finalOutput.take(200)}")
+                } catch (_: Throwable) {}
+                return finalOutput
             } else {
                 throw VbookPluginException("Function $functionName not found in script $scriptName")
             }
@@ -781,6 +484,7 @@ class VbookExecutor(
                 throw normalizeScriptError(scriptName, error)
             }
         } finally {
+            bridgeDispatcher?.cleanUp()
             org.mozilla.javascript.Context.exit()
         }
     }
@@ -873,6 +577,9 @@ class VbookExecutor(
 
         fun readScript(name: String): String? {
             val normalized = normalizeScriptName(name)
+            if (normalized.endsWith("cenc.js", ignoreCase = true) || normalized.equals("cenc.js", ignoreCase = true)) {
+                return CENC_COMPAT_SCRIPT
+            }
             val file = scriptFile(normalized)
             if (!file.isFile) return compatibilityScript(normalized)
             val content = file.readText()
@@ -896,11 +603,30 @@ class VbookExecutor(
             return if (cleaned.endsWith(".js", ignoreCase = true)) cleaned else "$cleaned.js"
         }
 
+        fun hasCompatibilityScript(name: String): Boolean =
+            compatibilityScript(normalizeScriptName(name)) != null
+
         private fun compatibilityScript(name: String): String? = when (name.lowercase(Locale.ROOT)) {
             "base64.js",
             "lib/base64.js",
             "libs/base64.js",
             "utils/base64.js" -> BASE64_COMPAT_SCRIPT
+            "crypto.js",
+            "crypto-js.js",
+            "lib/crypto.js",
+            "lib/crypto-js.js",
+            "libs/crypto.js",
+            "libs/crypto-js.js",
+            "utils/crypto.js",
+            "utils/crypto-js.js" -> runCatching {
+                getCryptoJs(splitties.init.appCtx)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            "core.js",
+            "lib/core.js",
+            "libs/core.js",
+            "utils/core.js" -> runCatching {
+                getCoreJs(splitties.init.appCtx)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
             else -> null
         }
 
@@ -928,6 +654,17 @@ class VbookExecutor(
                     };
                 }
             """
+            const val CENC_COMPAT_SCRIPT = """
+                function hongguoCencTrack(url, key, kid) {
+                    if (typeof _nativeCencDecrypt === "function") {
+                        var localUri = _nativeCencDecrypt(url, key, kid);
+                        if (localUri && String(localUri).length > 0) {
+                            return String(localUri);
+                        }
+                    }
+                    throw new Error("Không thể giải mã video CENC bằng native decryptor.");
+                }
+            """
         }
     }
 
@@ -937,39 +674,14 @@ class VbookExecutor(
      *
      * The encoded alphabet is restored before AES-CBC decryption. The key is
      * extension-specific, so moving a ciphertext between manifests fails closed.
+     * VBook DRM decryption coordinator delegated to [VbookCryptoManager].
      */
     object VbookScriptCodec {
-        private val zeroIv = ByteArray(16)
-
         fun decrypt(encrypted: String, source: String, author: String): String {
             if (source.isBlank() || author.isBlank()) {
                 throw IOException("Encrypted VBook plugin is missing metadata.source or metadata.author")
             }
-            val encoded = encrypted.trim()
-                .replace("x0P1Xx", "+")
-                .replace("x0P2Xx", "/")
-                .replace("x0P3Xx", "=")
-            return try {
-                val passwordSeed = "com.vbook.app$source$author"
-                val md5Hex = BigInteger(
-                    1,
-                    MessageDigest.getInstance("MD5").digest(passwordSeed.toByteArray(StandardCharsets.UTF_8))
-                ).toString(16)
-                val key = MessageDigest.getInstance("SHA-256")
-                    .digest(md5Hex.toByteArray(StandardCharsets.UTF_8))
-                val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
-                cipher.init(
-                    Cipher.DECRYPT_MODE,
-                    SecretKeySpec(key, "AES"),
-                    IvParameterSpec(zeroIv)
-                )
-                String(cipher.doFinal(Base64.decode(encoded, Base64.DEFAULT)), StandardCharsets.UTF_8)
-            } catch (error: Throwable) {
-                throw IOException(
-                    "Cannot decrypt VBook script; manifest source/author may not match the plugin archive",
-                    error
-                )
-            }
+            return VbookCryptoManager.decrypt(encrypted, source, author)
         }
     }
 
@@ -988,12 +700,12 @@ class VbookExecutor(
                 val builder = okhttp3.Request.Builder().url(url)
                 var method = "GET"
                 var bodyStr: String? = null
-                var requestTimeoutMs = 15_000L
+                var requestTimeoutMs = 60_000L
                 val headersMap = mutableMapOf<String, String>()
 
                 if (optionsJson != null) {
                     val opt = JSONObject(optionsJson)
-                    requestTimeoutMs = opt.optLong("timeoutMs", 15_000L).coerceIn(1_000L, 20_000L)
+                    requestTimeoutMs = opt.optLong("timeoutMs", 60_000L).coerceIn(1_000L, 120_000L)
                     method = opt.optString("method", "GET").uppercase(Locale.ROOT)
                     val rawBody = opt.opt("body")
 
@@ -1046,6 +758,8 @@ class VbookExecutor(
 
                 val callClient = safeClient.newBuilder()
                     .callTimeout(requestTimeoutMs, TimeUnit.MILLISECONDS)
+                    .connectTimeout(minOf(requestTimeoutMs, 30_000L), TimeUnit.MILLISECONDS)
+                    .readTimeout(requestTimeoutMs, TimeUnit.MILLISECONDS)
                     .build()
                 callClient.newCall(builder.build()).execute().use { response ->
                     responseCookiesToPersist(response.request.url, response.headers)?.let { cookie ->
@@ -1078,8 +792,16 @@ class VbookExecutor(
                         statusText = response.message,
                         bodyBytes = bytes,
                         url = response.request.url.toString(),
-                        headers = response.headers.toMultimap()
-                            .mapValues { it.value.firstOrNull().orEmpty() },
+                        headers = buildMap {
+                            response.headers.toMultimap().forEach { (k, v) ->
+                                val firstVal = v.firstOrNull().orEmpty()
+                                put(k, firstVal)
+                                val lower = k.lowercase(Locale.ROOT)
+                                if (!containsKey(lower)) {
+                                    put(lower, firstVal)
+                                }
+                            }
+                        },
                         requestHeaders = response.request.headers.toMultimap()
                             .filterKeys { !it.equals(cookieJarHeader, ignoreCase = true) }
                             .mapKeys { it.key.lowercase(Locale.ROOT) }
@@ -1127,12 +849,23 @@ class VbookExecutor(
 
         internal class PublicOnlyDns(private val delegate: Dns) : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
-                val addresses = delegate.lookup(hostname)
-                val publicAddresses = addresses.filter { it.isPublicRemoteAddress() }
-                if (publicAddresses.isEmpty()) {
-                    throw SecurityException("Plugin DNS resolved to a local or private address")
+                if (hostname.equals("localhost", ignoreCase = true) || hostname == "127.0.0.1" || hostname == "::1") {
+                    return listOf(InetAddress.getByName(hostname))
                 }
-                return publicAddresses
+                val addresses = runCatching { delegate.lookup(hostname) }.getOrElse { emptyList() }
+                val publicAddresses = addresses.filter { it.isPublicRemoteAddress() }
+                if (publicAddresses.isNotEmpty()) {
+                    return publicAddresses
+                }
+                val systemAddresses = runCatching { Dns.SYSTEM.lookup(hostname) }.getOrElse { emptyList() }
+                val validSystem = systemAddresses.filter { it.isPublicRemoteAddress() }
+                if (validSystem.isNotEmpty()) {
+                    return validSystem
+                }
+                if (addresses.isNotEmpty() || systemAddresses.isNotEmpty()) {
+                    throw SecurityException("Plugin DNS resolved to a local or private address: $hostname")
+                }
+                throw java.net.UnknownHostException("Unable to resolve host: $hostname")
             }
 
             private fun InetAddress.isPublicRemoteAddress(): Boolean {
@@ -1156,31 +889,40 @@ class VbookExecutor(
         }
 
         companion object {
-            const val MAX_RESPONSE_BYTES = 5L * 1024L * 1024L
+            const val MAX_RESPONSE_BYTES = 256L * 1024L * 1024L // 256 MiB to support video streams/chunks in video extensions
 
             internal fun responseCookiesToPersist(
                 url: okhttp3.HttpUrl,
                 headers: okhttp3.Headers,
-            ): String? = okhttp3.Cookie.parseAll(url, headers)
-                .takeIf(List<okhttp3.Cookie>::isNotEmpty)
-                ?.joinToString("; ") { cookie -> "${cookie.name}=${cookie.value}" }
+            ): String? = runCatching {
+                okhttp3.Cookie.parseAll(url, headers)
+                    .takeIf(List<okhttp3.Cookie>::isNotEmpty)
+                    ?.joinToString("; ") { cookie -> "${cookie.name}=${cookie.value}" }
+            }.getOrElse {
+                headers.values("Set-Cookie").mapNotNull { header ->
+                    header.substringBefore(';').trim().takeIf { it.contains('=') }
+                }.takeIf { it.isNotEmpty() }?.joinToString("; ")
+            }
         }
     }
 
     class RawResponse(
         val ok: Boolean,
-        private val status: Int,
-        private val statusText: String,
-        private val bodyBytes: ByteArray,
-        private val url: String,
-        private val headers: Map<String, String>,
-        internal val requestHeaders: Map<String, String> = emptyMap(),
+        val status: Int,
+        val statusText: String,
+        val bodyBytes: ByteArray,
+        val url: String,
+        val headers: Map<String, String>,
+        val requestHeaders: Map<String, String> = emptyMap(),
     ) {
         fun isOk(): Boolean = ok
-        fun getStatus(): Int = status
-        fun getBodyString(): String {
+        fun getBodyString(customCharset: String? = null): String {
             val bytes = Utf8BomUtils.removeUTF8BOM(bodyBytes)
-            val charset = declaredCharset()
+            val custom = if (!customCharset.isNullOrBlank()) {
+                runCatching { Charset.forName(customCharset) }.getOrNull()
+            } else null
+            val charset = custom
+                ?: declaredCharset()
                 ?: detectedCharset(bytes)
                 ?: Charsets.UTF_8
             return String(bytes, charset)
@@ -1236,6 +978,28 @@ class VbookExecutor(
             "sleep",
             "btoa",
             "atob",
+            "JSBridge",
         )
+
+        @Volatile
+        private var cachedCoreJs: String? = null
+        @Volatile
+        private var cachedCryptoJs: String? = null
+
+        fun getCoreJs(context: Context): String {
+            return cachedCoreJs ?: synchronized(this) {
+                cachedCoreJs ?: runCatching {
+                    context.assets.open("vbook/core.js").bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                }.getOrElse { "" }.also { cachedCoreJs = it }
+            }
+        }
+
+        fun getCryptoJs(context: Context): String {
+            return cachedCryptoJs ?: synchronized(this) {
+                cachedCryptoJs ?: runCatching {
+                    context.assets.open("vbook/crypto.js").bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                }.getOrElse { "" }.also { cachedCryptoJs = it }
+            }
+        }
     }
 }

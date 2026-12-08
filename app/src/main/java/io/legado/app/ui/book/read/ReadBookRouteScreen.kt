@@ -127,6 +127,8 @@ fun ReadBookRouteScreen(
     onOpenSearch: (word: String?, bookUrl: String) -> Unit = { _, _ -> },
     onOpenEntityAnalyzer: (bookUrl: String) -> Unit = {},
     onOpenTranslationRevision: (String, Int, String, String) -> Unit = { _, _, _, _ -> },
+    onOpenTtsAudiobook: (bookUrl: String) -> Unit = {},
+    onOpenTtsWordReplace: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val appearanceGateway = koinInject<AppearanceGateway>()
@@ -397,7 +399,10 @@ fun ReadBookRouteScreen(
                                     effect.chapterIndex,
                                     effect.targetLanguage,
                                     effect.provider,
-                                )
+                                 )
+                            }
+                            is ReadBookEffect.OpenTtsAudiobook -> {
+                                onOpenTtsAudiobook(effect.bookUrl)
                             }
                             is ReadBookEffect.MenuSettingReplace -> {
                                 replaceLauncher.launch(Intent(context, ReplaceRuleActivity::class.java))
@@ -470,6 +475,9 @@ fun ReadBookRouteScreen(
                             }
                             is ReadBookEffect.OpenSystemTtsSettings -> {
                                 IntentHelp.openTTSSetting()
+                            }
+                            is ReadBookEffect.OpenTtsWordReplace -> {
+                                onOpenTtsWordReplace()
                             }
                             is ReadBookEffect.TtsCacheCleared -> {
                                 context.toastOnUi(effect.message)

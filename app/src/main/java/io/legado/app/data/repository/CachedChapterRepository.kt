@@ -44,8 +44,24 @@ class CachedChapterRepository(
         bookChapterDao.getChapterCount(bookUrl)
     }
 
-    override fun streamChapterCache(book: Book): Flow<CachedChapterSnapshot> = flow {
-        bookChapterDao.getChapterList(book.bookUrl).forEach { chapter ->
+    override fun streamChapterCache(book: Book): Flow<CachedChapterSnapshot> =
+        streamChapterCache(book, 0, Int.MAX_VALUE)
+
+    override fun streamChapterCache(
+        book: Book,
+        startIndex: Int,
+        count: Int,
+    ): Flow<CachedChapterSnapshot> = flow {
+        val chapters = bookChapterDao.getChapterList(book.bookUrl)
+        val targetChapters = if (startIndex > 0 || count < Int.MAX_VALUE) {
+            chapters.asSequence()
+                .filter { it.index >= startIndex }
+                .take(count)
+                .toList()
+        } else {
+            chapters
+        }
+        targetChapters.forEach { chapter ->
             val content = runCatching { BookHelp.getContent(book, chapter) }.getOrNull()
             emit(
                 CachedChapterSnapshot(

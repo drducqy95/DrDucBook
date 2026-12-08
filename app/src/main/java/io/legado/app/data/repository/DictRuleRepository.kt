@@ -23,7 +23,12 @@ class DictRuleRepository {
     }
 
     fun getEnabled(): List<DictRule> {
-        return dao.enabled
+        val list = dao.enabled
+        if (list.isEmpty() || list.none { it.name.contains("Hán Việt") || it.name.contains("VDict") }) {
+            runCatching { io.legado.app.help.DefaultData.importDefaultDictRules() }
+            return dao.enabled
+        }
+        return list
     }
 
     suspend fun insert(vararg rule: DictRule) {

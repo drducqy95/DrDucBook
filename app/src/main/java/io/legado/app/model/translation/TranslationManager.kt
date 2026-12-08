@@ -420,104 +420,112 @@ object TranslationManager : KoinComponent {
         val key = getChapterKey(book, bookChapter, provider, targetLanguage)
         val taskFlow = _taskStateFlows[key] ?: return@withContext
 
-        taskFlow.update {
-            it.copy(
-                status = TranslationChapterStatus.Translating,
-                logs = appendLog(
-                    it.logs,
-                    TranslationLogEntry(
-                        type = TranslationLogType.CONFIGURATION,
-                        provider = provider,
-                        targetLanguage = targetLanguage,
-                    ),
-                ),
-                updatedAt = System.currentTimeMillis(),
-            )
-        }
-
-        val result = translateChapterUseCase.execute(
-            book = book,
-            bookChapter = bookChapter,
-            forceRetranslate = forceRetranslate,
-            provider = provider,
-            targetLanguage = targetLanguage,
-            onProgress = { progress ->
-                taskFlow.update {
-                    val progressChanged = progress.currentChunk != it.currentChunk ||
-                        progress.totalChunks != it.totalChunks
-                    val stageLog = progress.stage?.let { stage ->
-                        val type = when {
-                            stage.startsWith("MEMORY_COMMITTED") -> TranslationLogType.MEMORY_COMMITTED
-                            stage.startsWith("MEMORY_PENDING") -> TranslationLogType.MEMORY_WARNING
-                            else -> TranslationLogType.PIPELINE_STAGE
-                        }
-                        TranslationLogEntry(type = type, detail = stage)
-                    }
-                    it.copy(
-                        currentChunk = progress.currentChunk,
-                        totalChunks = progress.totalChunks,
-                        mixedContent = progress.mixedContent,
-                        logs = buildList {
-                            addAll(it.logs)
-                            if (progressChanged) {
-                                add(
-                                    TranslationLogEntry(
-                                        type = TranslationLogType.CHUNK_COMPLETED,
-                                        currentChunk = progress.currentChunk,
-                                        totalChunks = progress.totalChunks,
-                                    )
-                                )
-                            }
-                            stageLog?.let(::add)
-                        },
-                        updatedAt = System.currentTimeMillis(),
-                    )
-                }
-            },
-            onTranslateStarted = onTranslateStarted
-        )
-
-        result.onSuccess { content ->
+        BatchTranslationCoordinator.onReaderTranslationStarted(book.bookUrl, bookChapter.index)
+        try {
             taskFlow.update {
                 it.copy(
-                    status = TranslationChapterStatus.Translated,
-                    translatedContent = content,
-                    mixedContent = null,
-                    errorMessage = null,
-                    failure = null,
+                    status = TranslationChapterStatus.Translating,
                     logs = appendLog(
                         it.logs,
-                        TranslationLogEntry(TranslationLogType.COMPLETED),
+                        TranslationLogEntry(
+                            type = TranslationLogType.CONFIGURATION,
+                            provider = provider,
+                            targetLanguage = targetLanguage,
+                        ),
                     ),
                     updatedAt = System.currentTimeMillis(),
                 )
             }
-        }.onFailure { error ->
-            taskFlow.update {
-                val failure = (error as? AiProviderException)?.failure
-                val errorMessage = failure?.userMessage
-                    ?: error.message?.takeIf(String::isNotBlank)
-                    ?: "Không thể dịch bằng $provider (${error::class.java.simpleName})"
-                it.failPreservingProgress(
-                    errorMessage = errorMessage,
-                    failure = failure,
-                    logs = appendLog(
-                        it.logs,
-                        TranslationLogEntry(
-                            type = TranslationLogType.FAILED,
-                            provider = failure?.provider ?: provider,
-                            detail = failure?.let { typed ->
-                                buildString {
-                                    append(typed.userMessage)
-                                    typed.technicalDetail.takeIf(String::isNotBlank)?.let { detail ->
-                                        append(" | ").append(detail)
-                                    }
+
+            val result = translateChapterUseCase.execute(
+                book = book,
+                bookChapter = bookChapter,
+                forceRetranslate = forceRetranslate,
+                provider = provider,
+                targetLanguage = targetLanguage,
+                onProgress = { progress ->
+                    taskFlow.update {
+                        val progressChanged = progress.currentChunk != it.currentChunk ||
+                            progress.totalChunks != it.totalChunks
+                        val stageLog = progress.stage?.let { stage ->
+                            val type = when {
+                                stage.startsWith("MEMORY_COMMITTED") -> TranslationLogType.MEMORY_COMMITTED
+                                stage.startsWith("MEMORY_PENDING") -> TranslationLogType.MEMORY_WARNING
+                                else -> TranslationLogType.PIPELINE_STAGE
+                            }
+                            TranslationLogEntry(type = type, detail = stage)
+                        }
+                        it.copy(
+                            currentChunk = progress.currentChunk,
+                            totalChunks = progress.totalChunks,
+                            mixedContent = progress.mixedContent,
+                            stableTranslatedChunks = progress.stableTranslatedChunks.ifEmpty {
+                                it.stableTranslatedChunks
+                            },
+                            logs = buildList {
+                                addAll(it.logs)
+                                if (progressChanged) {
+                                    add(
+                                        TranslationLogEntry(
+                                            type = TranslationLogType.CHUNK_COMPLETED,
+                                            currentChunk = progress.currentChunk,
+                                            totalChunks = progress.totalChunks,
+                                        )
+                                    )
                                 }
-                            } ?: errorMessage,
+                                stageLog?.let(::add)
+                            },
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                    }
+                },
+                onTranslateStarted = onTranslateStarted
+            )
+
+            result.onSuccess { content ->
+                taskFlow.update {
+                    it.copy(
+                        status = TranslationChapterStatus.Translated,
+                        translatedContent = content,
+                        mixedContent = null,
+                        errorMessage = null,
+                        failure = null,
+                        logs = appendLog(
+                            it.logs,
+                            TranslationLogEntry(TranslationLogType.COMPLETED),
                         ),
-                    ),
-                )
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                }
+            }.onFailure { error ->
+                taskFlow.update {
+                    val failure = (error as? AiProviderException)?.failure
+                    val errorMessage = failure?.userMessage
+                        ?: error.message?.takeIf(String::isNotBlank)
+                        ?: "Không thể dịch bằng $provider (${error::class.java.simpleName})"
+                    it.failPreservingProgress(
+                        errorMessage = errorMessage,
+                        failure = failure,
+                        logs = appendLog(
+                            it.logs,
+                            TranslationLogEntry(
+                                type = TranslationLogType.FAILED,
+                                provider = failure?.provider ?: provider,
+                                detail = failure?.let { typed ->
+                                    buildString {
+                                        append(typed.userMessage)
+                                        typed.technicalDetail.takeIf(String::isNotBlank)?.let { detail ->
+                                            append(" | ").append(detail)
+                                        }
+                                    }
+                                } ?: errorMessage,
+                            ),
+                        ),
+                    )
+                }
             }
+        } finally {
+            BatchTranslationCoordinator.onReaderTranslationFinished(book.bookUrl, bookChapter.index)
         }
     }
 

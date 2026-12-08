@@ -1,6 +1,7 @@
 package io.legado.app.model.translation
 
 import io.legado.app.domain.model.AiProviderFailure
+import io.legado.app.domain.model.StableTranslationChunk
 
 /**
  * Key for per-chapter translation display state.
@@ -55,6 +56,8 @@ data class TranslationChapterState(
     val currentChunk: Int = 0,
     val totalChunks: Int = 0,
     val mixedContent: String? = null,
+    /** Cache-committed translations only; display fallbacks and streaming previews are excluded. */
+    val stableTranslatedChunks: Map<Int, StableTranslationChunk> = emptyMap(),
     val translatedContent: String? = null,
     val errorMessage: String? = null,
     val failure: AiProviderFailure? = null,

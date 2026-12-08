@@ -32,20 +32,42 @@ class AssetDeliveryImportRepository(
         downloadedFile: AssetDeliveryDownloadedFile,
     ): String = withContext(Dispatchers.IO) {
         val source = File(downloadedFile.path)
-        require(source.isFile && source.length() > 0L) {
+        require(source.exists() && (source.isDirectory || source.length() > 0L)) {
             "Không tìm thấy tệp gói đã tải"
         }
         when (artifact.kind) {
             AssetDeliveryArtifactKind.TTS -> {
-                LocalTtsModelImporter.import(context, Uri.fromFile(source))
+                if (source.isDirectory) {
+                    LocalTtsModelImporter.importDirectory(context, source)
+                } else {
+                    LocalTtsModelImporter.import(context, Uri.fromFile(source))
+                }
                 "Đã nhập model TTS: ${artifact.displayName}"
             }
 
             AssetDeliveryArtifactKind.LOCAL_AI -> {
-                val metadata = localAiEngineGateway.importModel(Uri.fromFile(source).toString())
-                    .getOrThrow()
-                io.legado.app.ui.config.translation.TranslationConfig.localAiModelPath = metadata.path
-                "Đã nhập model AI cục bộ: ${artifact.displayName}"
+                when (artifact.id) {
+                    ExternalAssetCatalog.nlpMinirbtH288AssetId,
+                    ExternalAssetCatalog.llmQwen2505bAssetId,
+                    ExternalAssetCatalog.llmRwkv604bAssetId -> {
+                        if (source.isDirectory) {
+                            io.legado.app.model.nlp.NlpModelImporter.importDirectory(
+                                context = context,
+                                sourceDirectory = source,
+                                modelId = artifact.id,
+                            )
+                        } else {
+                            io.legado.app.model.nlp.NlpModelImporter.import(context, Uri.fromFile(source))
+                        }
+                        "Đã nhập mô hình NLP/LLM: ${artifact.displayName}"
+                    }
+                    else -> {
+                        val metadata = localAiEngineGateway.importModel(Uri.fromFile(source).toString())
+                            .getOrThrow()
+                        io.legado.app.ui.config.translation.TranslationConfig.localAiModelPath = metadata.path
+                        "Đã nhập model AI cục bộ: ${artifact.displayName}"
+                    }
+                }
             }
 
             AssetDeliveryArtifactKind.TRANSLATION -> when (artifact.id) {

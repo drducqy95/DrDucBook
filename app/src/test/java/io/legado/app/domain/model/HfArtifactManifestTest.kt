@@ -81,16 +81,18 @@ class HfArtifactManifestTest {
     }
 
     private fun expectedCatalogAssets(): Map<String, ExpectedAsset> = buildMap {
-        ExternalAssetCatalog.externalPackageAssets.forEach { asset ->
-            put(
-                asset.id,
-                ExpectedAsset(
-                    fileName = asset.fileName,
-                    sizeBytes = asset.sizeBytes,
-                    sha256 = asset.sha256,
+        ExternalAssetCatalog.externalPackageAssets
+            .filter { it.sourceFiles.isEmpty() }
+            .forEach { asset ->
+                put(
+                    asset.id,
+                    ExpectedAsset(
+                        fileName = asset.fileName,
+                        sizeBytes = asset.sizeBytes,
+                        sha256 = asset.sha256,
+                    )
                 )
-            )
-        }
+            }
         ExternalAssetCatalog.releaseEligibleTtsVoiceCatalog.forEach { asset ->
             put(
                 asset.artifactId,

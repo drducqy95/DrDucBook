@@ -56,7 +56,10 @@ internal fun buildProviderDashboardItems(
             notice = entry.notice,
         )
     }
-    val oauthItems = oauthProviders.map { provider ->
+    val allowedOAuthIds = setOf("codex", "antigravity")
+    val oauthItems = oauthProviders
+        .filter { it.id.lowercase(Locale.ROOT) in allowedOAuthIds }
+        .map { provider ->
         val providerProfileId = "oauth_${provider.id}"
         val providerCredentials = credentials.filter { it.oauthProvider == provider.id }
         val status = when {

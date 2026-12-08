@@ -56,14 +56,21 @@ object BookCover : KoinComponent {
             val isNightTheme = AppConfig.isNightTheme
             val paths = coverAlbumUseCase.selectedImagePaths(isNightTheme)
 
+            val orientalRes = appCtx.resources.getIdentifier("cover_oriental_thread_bound", "drawable", appCtx.packageName)
+            val fallback = if (orientalRes != 0) {
+                appCtx.resources.getDrawable(orientalRes, null)
+            } else {
+                appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+            }
+
             if (paths.isEmpty()) {
-                return appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+                return fallback
             }
 
             val randomPath = paths[Random.nextInt(paths.size)]
             return kotlin.runCatching {
                 BitmapUtils.decodeBitmap(randomPath, 600, 900)!!.toDrawable(appCtx.resources)
-            }.getOrDefault(appCtx.resources.getDrawable(R.drawable.image_cover_default, null))
+            }.getOrDefault(fallback)
         }
 
     fun getRandomDefaultPath(
@@ -83,8 +90,15 @@ object BookCover : KoinComponent {
         seed: Any? = null,
         isNight: Boolean = AppConfig.isNightTheme
     ): Drawable {
+        val orientalRes = appCtx.resources.getIdentifier("cover_oriental_thread_bound", "drawable", appCtx.packageName)
+        val fallback = if (orientalRes != 0) {
+            appCtx.resources.getDrawable(orientalRes, null)
+        } else {
+            appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+        }
+
         val randomPath = getRandomDefaultPath(seed, isNight)
-            ?: return appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+            ?: return fallback
 
         // 生成缓存键
         val cacheKey = "$randomPath-${isNight}"
@@ -93,7 +107,7 @@ object BookCover : KoinComponent {
         val drawable = randomDrawableCache.getOrPut(cacheKey) {
             kotlin.runCatching {
                 BitmapUtils.decodeBitmap(randomPath, 600, 900)!!.toDrawable(appCtx.resources)
-            }.getOrDefault(appCtx.resources.getDrawable(R.drawable.image_cover_default, null))
+            }.getOrDefault(fallback)
         }
 
         // 返回克隆的实例并 mutate，防止多个 View 共享状态（如 bounds）导致显示异常

@@ -130,23 +130,63 @@ object ImageProvider {
     ): File {
         return withContext(IO) {
             val vFile = BookHelp.getImage(book, src)
+            android.util.Log.e("LegadoImg", "cacheImage ENTER: src=$src vFile=${vFile.absolutePath} exists=${vFile.exists()}")
             if (!BookHelp.isImageExist(book, src)) {
-                val inputStream = when {
-                    book.isEpub -> EpubFile.getImage(book, src)
-                    book.isPdf -> PdfFile.getImage(book, src)
-                    book.isMobi -> MobiFile.getImage(book, src)
-                    else -> {
-                        BookHelp.saveImage(bookSource, book, src)
-                        null
+                val isCover = book.isEpub && (src.contains("cover", ignoreCase = true) || src.contains("bìa", ignoreCase = true))
+                // 1. Cover copy from book.coverUrl has highest priority (already available on disk)
+                if (isCover) {
+                    book.coverUrl?.let { coverPath ->
+                        val cf = File(coverPath)
+                        if (cf.exists() && cf.length() > 0) {
+                            runCatching {
+                                val parent = vFile.parentFile
+                                if (parent != null && !parent.exists()) parent.mkdirs()
+                                cf.copyTo(vFile, overwrite = true)
+                                android.util.Log.e("LegadoImg", "cacheImage cover copy OK: size=${vFile.length()}")
+                            }
+                        }
                     }
                 }
-                inputStream?.use { input ->
-                    val newFile = FileUtils.createFileIfNotExist(vFile.absolutePath)
-                    FileOutputStream(newFile).use { output ->
-                        input.copyTo(output)
+                // 2. Try EpubFile.getImage directly for EPUB images (endpaper, illustrations, etc.)
+                if ((!vFile.exists() || vFile.length() == 0L) && book.isEpub) {
+                    runCatching {
+                        EpubFile.getImage(book, src)?.use { input ->
+                            val parent = vFile.parentFile
+                            if (parent != null && !parent.exists()) parent.mkdirs()
+                            FileOutputStream(vFile).use { output ->
+                                input.copyTo(output)
+                            }
+                            android.util.Log.e("LegadoImg", "cacheImage EpubFile.getImage OK: src=$src size=${vFile.length()}")
+                        }
+                    }.onFailure {
+                        android.util.Log.e("LegadoImg", "cacheImage EpubFile.getImage FAIL: src=$src", it)
+                    }
+                }
+                // Fallback: generic non-epub
+                if (!vFile.exists()) {
+                    val inputStream = when {
+                        book.isEpub -> {
+                            putDebug("ImageProvider.cacheImage epub retry: $src")
+                            EpubFile.getImage(book, src)
+                        }
+                        book.isPdf -> PdfFile.getImage(book, src)
+                        book.isMobi -> MobiFile.getImage(book, src)
+                        else -> {
+                            BookHelp.saveImage(bookSource, book, src)
+                            null
+                        }
+                    }
+                    android.util.Log.e("LegadoImg", "cacheImage fallback: $src -> hasStream=${inputStream != null}")
+                    inputStream?.use { input ->
+                        val parent = vFile.parentFile
+                        if (parent != null && !parent.exists()) parent.mkdirs()
+                        FileOutputStream(vFile).use { output ->
+                            input.copyTo(output)
+                        }
                     }
                 }
             }
+            android.util.Log.e("LegadoImg", "cacheImage EXIT: src=$src exists=${vFile.exists()} size=${if (vFile.exists()) vFile.length() else -1}")
             return@withContext vFile
         }
     }
@@ -163,12 +203,28 @@ object ImageProvider {
         val op = BitmapFactory.Options()
         // inJustDecodeBounds如果设置为true,仅仅返回图片实际的宽和高,宽和高是赋值给opts.outWidth,opts.outHeight;
         op.inJustDecodeBounds = true
-        BitmapFactory.decodeFile(file.absolutePath, op)
+        if (file.exists() && file.length() > 0) {
+            BitmapFactory.decodeFile(file.absolutePath, op)
+        }
         if (op.outWidth < 1 && op.outHeight < 1) {
+            if (book.isEpub) {
+                runCatching {
+                    EpubFile.getImage(book, src)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, op)
+                    }
+                }
+            }
+        }
+        if (op.outWidth < 1 && op.outHeight < 1) {
+            // Sơ cua cho Bìa và Tờ gác để TextChapterLayout không bao giờ bỏ qua ảnh
+            if (src.contains("cover", ignoreCase = true) || src.contains("endpaper", ignoreCase = true)) {
+                return Size(io.legado.app.ui.book.read.page.provider.ChapterProvider.visibleWidth.coerceAtLeast(1080), io.legado.app.ui.book.read.page.provider.ChapterProvider.visibleHeight.coerceAtLeast(1920))
+            }
             //svg size
             val size = SvgUtils.getSize(file.absolutePath)
             if (size != null) return size
             putDebug("ImageProvider: $src Unsupported image type")
+            android.util.Log.e("LegadoImg", "getImageSize: $src failed, fileExists=${file.exists()}, path=${file.absolutePath}")
             //file.delete() 重复下载
             return Size(errorBitmap.width, errorBitmap.height)
         }
@@ -190,20 +246,96 @@ object ImageProvider {
             appCtx.toastOnUi(R.string.error_image_url_empty)
         }
         val vFile = BookHelp.getImage(book, src)
-        if (!vFile.exists()) return errorBitmap
-        //epub文件提供图片链接是相对链接，同时阅读多个epub文件，缓存命中错误
-        //bitmapLruCache的key同一改成缓存文件的路径
+        android.util.Log.e("LegadoImg", "getImage ENTER: src=$src vFile=${vFile.absolutePath} exists=${vFile.exists()} size=${if (vFile.exists()) vFile.length() else -1}")
+        
+        val isCover = book.isEpub && (src.contains("cover", ignoreCase = true) || src.contains("bìa", ignoreCase = true))
+        if (isCover) {
+            book.coverUrl?.let { coverPath ->
+                val cf = File(coverPath)
+                if (cf.exists() && cf.length() > 0) {
+                    val cached = getNotRecycled(coverPath) ?: getNotRecycled(vFile.absolutePath)
+                    if (cached != null) return cached
+                    runCatching {
+                        if (!vFile.exists() || vFile.length() == 0L) {
+                            vFile.parentFile?.mkdirs()
+                            cf.copyTo(vFile, overwrite = true)
+                        }
+                        val bmp = BitmapUtils.decodeBitmap(coverPath, width.takeIf { it > 0 } ?: 1080, height?.takeIf { it > 0 })
+                        if (bmp != null) {
+                            put(vFile.absolutePath, bmp)
+                            put(coverPath, bmp)
+                            return bmp
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!vFile.exists() || vFile.length() == 0L) {
+            // Try EpubFile.getImage directly
+            if (book.isEpub) {
+                runCatching {
+                    EpubFile.getImage(book, src)?.use { input ->
+                        val bytes = input.readBytes()
+                        if (bytes.isNotEmpty()) {
+                            runCatching {
+                                vFile.parentFile?.mkdirs()
+                                vFile.writeBytes(bytes)
+                            }
+                            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            if (bmp != null) {
+                                put(vFile.absolutePath, bmp)
+                                return bmp
+                            }
+                        }
+                    }
+                }.onFailure {
+                    android.util.Log.e("LegadoImg", "getImage EpubFile FAIL: src=$src", it)
+                }
+            }
+            // Fallback: PDF/MOBI
+            if ((!vFile.exists() || vFile.length() == 0L) && (book.isPdf || book.isMobi)) {
+                runCatching {
+                    val stream = when {
+                        book.isPdf -> PdfFile.getImage(book, src)
+                        book.isMobi -> MobiFile.getImage(book, src)
+                        else -> null
+                    }
+                    stream?.use { input ->
+                        val parent = vFile.parentFile
+                        if (parent != null && !parent.exists()) parent.mkdirs()
+                        FileOutputStream(vFile).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                }
+            }
+        }
         val cacheBitmap = getNotRecycled(vFile.absolutePath)
         if (cacheBitmap != null) return cacheBitmap
         return kotlin.runCatching {
-            val bitmap = BitmapUtils.decodeBitmap(vFile.absolutePath, width, height)
-                ?: SvgUtils.createBitmap(vFile.absolutePath, width, height)
+            val bitmap = (if (vFile.exists() && vFile.length() > 0) BitmapUtils.decodeBitmap(vFile.absolutePath, width, height) else null)
+                ?: (if (vFile.exists()) SvgUtils.createBitmap(vFile.absolutePath, width, height) else null)
+                ?: (if (book.isEpub) {
+                    EpubFile.getImage(book, src)?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                } else null)
+                ?: (if (book.isEpub && (src.contains("cover", ignoreCase = true) || src.contains("bìa", ignoreCase = true))) {
+                    book.coverUrl?.takeIf { File(it).exists() }?.let { coverPath ->
+                        BitmapUtils.decodeBitmap(coverPath, width, height)
+                    }
+                } else null)
                 ?: throw NoStackTraceException(appCtx.getString(R.string.error_decode_bitmap))
             put(vFile.absolutePath, bitmap)
             bitmap
         }.onFailure {
-            //错误图片占位,防止重复获取
-            put(vFile.absolutePath, errorBitmap)
+            android.util.Log.e("LegadoImg", "decodeBitmap failed for $src at ${vFile.absolutePath}", it)
+            // Lỗi thông thường thì lưu placeholder, riêng cover/endpaper thì không cache error để reader có thể nạp lại
+            val isCoverOrEndpaper = src.contains("cover", ignoreCase = true) || src.contains("endpaper", ignoreCase = true)
+            if (!isCoverOrEndpaper) {
+                put(vFile.absolutePath, errorBitmap)
+            }
         }.getOrDefault(errorBitmap)
     }
 

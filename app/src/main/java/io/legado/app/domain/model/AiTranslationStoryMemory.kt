@@ -64,6 +64,7 @@ data class AiTranslationStoryRelationship(
     val relationship: String = "",
     val description: String = "",
     val chapterIndex: Int = -1,
+    val appellation: String = "",
 )
 
 @Keep
@@ -423,6 +424,7 @@ data class AiTranslationStoryContext(
                 "source" to it.source,
                 "target" to it.target,
                 "relationship" to it.relationship,
+                "appellation" to it.appellation,
                 "description" to it.description,
             )
         }
@@ -491,6 +493,7 @@ data class StoryWikiRelationshipTag(
     val targetTarget: String,
     val relation: String,
     val chapterIndex: Int? = null,
+    val appellation: String = "",
 )
 
 @Keep
@@ -537,6 +540,7 @@ data class StoryWikiSnapshot(
     val bookName: String = "",
     val bookAuthor: String = "",
     val bookCoverUrl: String = "",
+    val displayName: String = bookName,
     val glossaryRecords: List<AiTranslationStoryWikiRecord> = emptyList(),
     val timelineRecords: List<AiTranslationStoryWikiRecord> = emptyList(),
     val chronicleRecords: List<StoryChroniclePeriod> = emptyList(),
@@ -569,7 +573,7 @@ object AiTranslationStoryMemoryPipeline {
         9. Keep item, weapon, technique, rank, faction, and location categories stable. Never mix ancient naming style with Western naming style, and never overwrite a locked/user-edited target.
 
         JSON schema:
-        {"entities":[{"raw":"...","target":"...","type":"character|faction|location|term","description":"...","aliases":[],"gender":"","rank":""}],"relationships":[{"source":"...","target":"...","relationship":"...","description":"..."}],"world_building":[{"raw":"...","target":"...","category":"equipment|weapon|technique|faction|location|item|rank|system|concept|other","description":"...","entity_refs":[]}],"timeline":{"summary":"...","events":[],"characters":[{"raw":"...","target":"...","status":"new|existing","role":"...","relationships":[]}],"discoveries":[]}}
+        {"entities":[{"raw":"...","target":"...","type":"character|faction|location|term","description":"...","aliases":[],"gender":"","rank":""}],"relationships":[{"source":"...","target":"...","relationship":"...","appellation":"...","description":"..."}],"world_building":[{"raw":"...","target":"...","category":"equipment|weapon|technique|faction|location|item|rank|system|concept|other","description":"...","entity_refs":[]}],"timeline":{"summary":"...","events":[],"characters":[{"raw":"...","target":"...","status":"new|existing","role":"...","relationships":[]}],"discoveries":[]}}
     """.trimIndent()
 
     fun buildAnalysisUserPrompt(
@@ -841,17 +845,20 @@ object AiTranslationStoryMemoryPipeline {
     ): AiTranslationStoryRelationship? {
         val source = string("source").orEmpty().trim()
         val target = string("target").orEmpty().trim()
-        val relationship = string("relationship").orEmpty().trim()
-        if (source.isBlank() || target.isBlank() || relationship.isBlank()) return null
+        val rawRelationship = string("relationship").orEmpty().trim()
+        if (source.isBlank() || target.isBlank() || rawRelationship.isBlank()) return null
         if (source !in knownEntityNames && target !in knownEntityNames &&
             !sourceText.contains(source) && !sourceText.contains(target)
         ) return null
+        val (canonicalRelation, defaultAppellation) = StoryRelationshipCatalog.resolveRelationAndAppellation(rawRelationship)
+        val appellation = string("appellation").orEmpty().trim().ifBlank { defaultAppellation }
         return AiTranslationStoryRelationship(
             source = source,
             target = target,
-            relationship = relationship,
+            relationship = canonicalRelation,
             description = string("description").orEmpty().trim(),
             chapterIndex = chapterIndex,
+            appellation = appellation,
         )
     }
 

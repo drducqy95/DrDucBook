@@ -50,7 +50,10 @@ class ZeroTtsOnnxEngine(private val model: LocalTtsModel) : LocalTtsSynthesisEng
                 require(text.isNotBlank()) { "Văn bản TTS đang trống" }
                 idleUnloadJob?.cancel()
                 val runtime = sessions ?: load().also { sessions = it }
-                val result = runtime.synthesize(text, voiceId) {
+                val preprocessedText = io.legado.app.model.tts.piper.JapaneseG2pEngine.kanaToRomaji(
+                    io.legado.app.model.tts.piper.KoreanG2pEngine.hangulToRomanized(text)
+                )
+                val result = runtime.synthesize(preprocessedText, voiceId) {
                     coroutineContext.ensureActive()
                 }
                 scheduleIdleUnload()
@@ -841,78 +844,8 @@ class ZeroTtsOnnxEngine(private val model: LocalTtsModel) : LocalTtsSynthesisEng
         private const val DEFAULT_MAX_FRAMES = 250
         const val MAX_CHUNK_CHARS = 85
 
-        internal fun splitIntoChunks(text: String, maxChars: Int = MAX_CHUNK_CHARS): List<String> {
-            val trimmed = text.trim()
-            if (trimmed.isEmpty()) return emptyList()
-            if (trimmed.length <= maxChars) return listOf(trimmed)
-
-            // Phase 1: Split text into sentence pieces (preserving trailing sentence punctuation)
-            val sentenceRegex = Regex("""(?<=[.!?;\n…。！？；])(?![.!?;\n…。！？；])\s*""")
-            val rawSentences = trimmed.split(sentenceRegex).map { it.trim() }.filter { it.isNotEmpty() }
-
-            // Phase 2: For any sentence > maxChars, split by clause punctuation (preserving clause punctuation)
-            val clauseRegex = Regex("""(?<=[,:\—\–\"“”«»\(\)（），：])(?![,\—\–\"“”«»\(\)（），：])\s*""")
-            val refinedPieces = mutableListOf<String>()
-
-            for (sentence in rawSentences) {
-                if (sentence.length <= maxChars) {
-                    refinedPieces.add(sentence)
-                } else {
-                    val clauses = sentence.split(clauseRegex).map { it.trim() }.filter { it.isNotEmpty() }
-                    for (clause in clauses) {
-                        if (clause.length <= maxChars) {
-                            refinedPieces.add(clause)
-                        } else {
-                            // Phase 3: Split long clause by whitespace
-                            val words = clause.split(Regex("""\s+""")).filter { it.isNotEmpty() }
-                            val wordBuf = StringBuilder()
-                            for (word in words) {
-                                if (wordBuf.isNotEmpty() && wordBuf.length + 1 + word.length > maxChars) {
-                                    refinedPieces.add(wordBuf.toString())
-                                    wordBuf.clear()
-                                }
-                                if (word.length > maxChars) {
-                                    // Phase 4: Hard split if a single token exceeds maxChars
-                                    var start = 0
-                                    while (start < word.length) {
-                                        val end = (start + maxChars).coerceAtMost(word.length)
-                                        refinedPieces.add(word.substring(start, end))
-                                        start = end
-                                    }
-                                } else {
-                                    if (wordBuf.isNotEmpty()) wordBuf.append(' ')
-                                    wordBuf.append(word)
-                                }
-                            }
-                            if (wordBuf.isNotEmpty()) {
-                                refinedPieces.add(wordBuf.toString())
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Phase 5: Pack consecutive small pieces up to maxChars
-            val chunks = mutableListOf<String>()
-            val currentChunk = StringBuilder()
-
-            for (piece in refinedPieces) {
-                if (currentChunk.isEmpty()) {
-                    currentChunk.append(piece)
-                } else if (currentChunk.length + 1 + piece.length <= maxChars) {
-                    currentChunk.append(' ').append(piece)
-                } else {
-                    chunks.add(currentChunk.toString())
-                    currentChunk.clear()
-                    currentChunk.append(piece)
-                }
-            }
-            if (currentChunk.isNotEmpty()) {
-                chunks.add(currentChunk.toString())
-            }
-
-            return chunks
-        }
+        internal fun splitIntoChunks(text: String, maxChars: Int = MAX_CHUNK_CHARS): List<String> =
+            TtsTextSplitter.splitIntoChunks(text, maxChars)
 
         internal fun optimalThreadCount(): Int {
             val available = Runtime.getRuntime().availableProcessors()

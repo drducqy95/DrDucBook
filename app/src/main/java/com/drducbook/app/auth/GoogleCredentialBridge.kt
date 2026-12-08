@@ -36,7 +36,10 @@ object GoogleCredentialBridge {
             Google,
             redirectUrl = DrDucBookDeepLinks.AUTH_CALLBACK,
         )
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
     }
 
     /** Converts provider errors into an actionable message without exposing token details. */
@@ -46,6 +49,8 @@ object GoogleCredentialBridge {
             .firstOrNull(String::isNotBlank)
             .orEmpty()
         return when {
+            raw.contains("phản hồi quá chậm", ignoreCase = true) ->
+                "Google Play Services phản hồi chậm trên thiết bị này, đang tự động mở trình duyệt..."
             raw.contains("access_denied", ignoreCase = true) ||
                 raw.contains("not completed verification", ignoreCase = true) ->
                 "Google đang chặn DrDucBook vì ứng dụng đang ở chế độ kiểm thử. Hãy thêm tài khoản vào Test users trong Google Cloud hoặc hoàn tất xác minh OAuth."
@@ -71,23 +76,29 @@ object GoogleCredentialBridge {
             val credentialManager = CredentialManager.create(context)
             val hashedNonce = GoogleAuthNonce.sha256Hex(nonce)
             val response = try {
-                credentialManager.getCredential(
-                    context,
-                    request(
-                        serverClientId = serverClientId,
-                        hashedNonce = hashedNonce,
-                        filterByAuthorizedAccounts = true,
-                    ),
-                )
-            } catch (_: NoCredentialException) {
-                credentialManager.getCredential(
-                    context,
-                    request(
-                        serverClientId = serverClientId,
-                        hashedNonce = hashedNonce,
-                        filterByAuthorizedAccounts = false,
-                    ),
-                )
+                kotlinx.coroutines.withTimeout(3500L) {
+                    try {
+                        credentialManager.getCredential(
+                            context,
+                            request(
+                                serverClientId = serverClientId,
+                                hashedNonce = hashedNonce,
+                                filterByAuthorizedAccounts = true,
+                            ),
+                        )
+                    } catch (_: NoCredentialException) {
+                        credentialManager.getCredential(
+                            context,
+                            request(
+                                serverClientId = serverClientId,
+                                hashedNonce = hashedNonce,
+                                filterByAuthorizedAccounts = false,
+                            ),
+                        )
+                    }
+                }
+            } catch (t: kotlinx.coroutines.TimeoutCancellationException) {
+                throw IllegalStateException("Google Play Services phản hồi quá chậm trên thiết bị này, tự động chuyển sang đăng nhập qua trình duyệt.", t)
             }
             val credential = response.credential
             if (

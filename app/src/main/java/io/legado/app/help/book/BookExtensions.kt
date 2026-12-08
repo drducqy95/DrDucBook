@@ -3,7 +3,11 @@
 package io.legado.app.help.book
 
 import com.drducbook.app.R
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import splitties.init.appCtx
 import com.script.buildScriptBindings
@@ -20,6 +24,7 @@ import io.legado.app.data.entities.HighlightTagRule
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.RuleBigDataHelp
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.permission.StoragePermissionUtils
 import io.legado.app.help.source.getBookType
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.ui.book.info.HighlightedTag
@@ -178,6 +183,17 @@ fun Book.getLocalUri(): Uri {
     var uri = localUriCache[bookUrl]
     if (uri != null) {
         return uri
+    }
+    val decoded = runCatching { java.net.URLDecoder.decode(bookUrl, "UTF-8") }.getOrNull() ?: bookUrl
+    val hasStorageManager = StoragePermissionUtils.hasStoragePermission(appCtx)
+    if (hasStorageManager && decoded.contains("primary:")) {
+        val relativePath = decoded.substringAfterLast("primary:")
+        val directFile = File(android.os.Environment.getExternalStorageDirectory(), relativePath)
+        if (directFile.exists() && directFile.canRead()) {
+            val fileUri = Uri.fromFile(directFile)
+            localUriCache[bookUrl] = fileUri
+            return fileUri
+        }
     }
     uri = if (bookUrl.isUri()) {
         bookUrl.toUri()

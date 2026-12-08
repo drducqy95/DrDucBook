@@ -74,6 +74,43 @@ class LocalAiEngineRepository(
     override suspend fun validateModel(modelPath: String): Result<LocalAiModelMetadata> =
         inspectModel(modelPath)
 
+    override suspend fun listInstalledModels(): List<LocalAiModelMetadata> =
+        withContext(Dispatchers.IO) {
+            val result = mutableListOf<LocalAiModelMetadata>()
+            val seenPaths = mutableSetOf<String>()
+
+            fun checkAndAdd(file: File) {
+                if (!file.exists() || !file.isFile || !file.name.endsWith(".gguf", ignoreCase = true)) return
+                val canonical = file.canonicalPath
+                if (seenPaths.add(canonical)) {
+                    runCatching {
+                        val (_, version) = requireGguf(file)
+                        result.add(metadata(file, "", version))
+                    }
+                }
+            }
+
+            // 1. External files directory
+            context.getExternalFilesDir(null)?.let { base ->
+                File(base, "local-ai/models").listFiles()?.forEach { checkAndAdd(it) }
+                File(base, "asset_delivery/local_ai").listFiles()?.forEach { checkAndAdd(it) }
+                File(base, "external_assets/local_ai").listFiles()?.forEach { checkAndAdd(it) }
+            }
+
+            // 2. Internal files directory
+            File(context.filesDir, "local-ai/models").listFiles()?.forEach { checkAndAdd(it) }
+            File(context.filesDir, "asset_delivery/local_ai").listFiles()?.forEach { checkAndAdd(it) }
+            File(context.filesDir, "external_assets/local_ai").listFiles()?.forEach { checkAndAdd(it) }
+
+            // 3. Current configured model path
+            val currentPath = io.legado.app.ui.config.translation.TranslationConfig.localAiModelPath
+            if (currentPath.isNotBlank()) {
+                checkAndAdd(File(currentPath))
+            }
+
+            result.sortedBy { it.name }
+        }
+
     override suspend fun importModel(
         sourceUri: String,
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)?,

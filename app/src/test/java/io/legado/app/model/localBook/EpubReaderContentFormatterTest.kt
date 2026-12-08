@@ -101,4 +101,22 @@ class EpubReaderContentFormatterTest {
 
         assertFalse(output.contains("data-legado-dropcap"))
     }
+
+    @Test
+    fun formatsTocWithoutHyperlinksAndCentersTitle() {
+        val html = """
+            <nav epub:type="toc" id="toc">
+              <h1>Mục lục</h1>
+              <ol>
+                <li><a href="chapter-01.xhtml">CHƯƠNG MỘT: CHUYỆN NẠN SÓI Ở BẮC ĐẠI HOANG</a></li>
+              </ol>
+            </nav>
+        """.trimIndent()
+        val doc = Jsoup.parse(html)
+        val output = EpubReaderContentFormatter.format(Elements(doc.body()))
+        assertTrue(output.contains("<legado-align-center>"))
+        assertTrue(output.contains("Mục lục"))
+        assertTrue(output.contains("CHƯƠNG MỘT: CHUYỆN NẠN SÓI Ở BẮC ĐẠI HOANG"))
+        assertFalse(output.contains("<a href"))
+    }
 }

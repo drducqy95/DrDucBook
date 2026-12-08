@@ -45,6 +45,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -283,7 +284,32 @@ fun BookStoryMemoryScreen(
                             onIntent(BookStoryMemoryIntent.Edit(item))
                         },
                         headlineContent = {
-                            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = when (item.kind) {
+                                        AiTranslationStoryMemoryKind.ENTITY -> MaterialTheme.colorScheme.primaryContainer
+                                        AiTranslationStoryMemoryKind.RELATIONSHIP -> MaterialTheme.colorScheme.tertiaryContainer
+                                        AiTranslationStoryMemoryKind.WORLD_BUILDING -> MaterialTheme.colorScheme.secondaryContainer
+                                        AiTranslationStoryMemoryKind.TIMELINE -> MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                ) {
+                                    Text(
+                                        text = when (item.kind) {
+                                            AiTranslationStoryMemoryKind.ENTITY -> "Thực thể"
+                                            AiTranslationStoryMemoryKind.RELATIONSHIP -> "Quan hệ"
+                                            AiTranslationStoryMemoryKind.WORLD_BUILDING -> "Thế giới"
+                                            AiTranslationStoryMemoryKind.TIMELINE -> "Timeline"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         },
                         supportingContent = {
                             Text(
@@ -395,21 +421,31 @@ private fun StoryMemoryEditorDialog(
                             onValueChange = { onChange(draft.copy(type = it)) },
                             label = stringResource(R.string.story_memory_rel_type),
                         )
-                        val relationshipPresets = listOf(
-                            "Sư đồ", "Huynh đệ", "Tỷ muội", "Đạo lữ", "Đồng minh", "Kẻ thù", "Chủ tớ", "Môn đồ", "Bằng hữu"
-                        )
+                        val relationshipPresets = io.legado.app.domain.model.StoryRelationshipCatalog.ALL_DEFINITIONS
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             relationshipPresets.forEach { preset ->
                                 FilterChip(
-                                    selected = draft.type == preset,
-                                    onClick = { onChange(draft.copy(type = preset)) },
-                                    label = { Text(preset) },
+                                    selected = draft.type == preset.label,
+                                    onClick = {
+                                        onChange(
+                                            draft.copy(
+                                                type = preset.label,
+                                                appellation = preset.defaultAppellation,
+                                            )
+                                        )
+                                    },
+                                    label = { Text(preset.label) },
                                 )
                             }
                         }
+                        EditorField(
+                            value = draft.appellation,
+                            onValueChange = { onChange(draft.copy(appellation = it)) },
+                            label = "Xưng hô đối ứng (vd: Sư tôn ↔ Đồ nhi)",
+                        )
                         EditorField(
                             value = draft.description,
                             onValueChange = { onChange(draft.copy(description = it)) },

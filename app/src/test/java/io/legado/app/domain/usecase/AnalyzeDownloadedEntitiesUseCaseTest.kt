@@ -7,6 +7,9 @@ import io.legado.app.domain.gateway.QuickTranslationGateway
 import io.legado.app.domain.model.CachedChapterSnapshot
 import io.legado.app.domain.model.DictPair
 import io.legado.app.domain.model.EntityAnalysisCandidate
+import io.legado.app.domain.model.EntityAnalysisRange
+import io.legado.app.domain.model.EntityAnalysisRangeType
+import io.legado.app.domain.model.EntityCategory
 import io.legado.app.domain.model.QuickDictionaryCatalog
 import io.legado.app.domain.model.QuickDictionaryCatalogEntry
 import io.legado.app.domain.model.QuickDictionaryEntry
@@ -51,6 +54,77 @@ class AnalyzeDownloadedEntitiesUseCaseTest {
         assertEquals(3, candidate?.occurrences)
         assertEquals(2, candidate?.chapterCount)
         assertEquals("Chương 1", candidate?.firstChapterTitle)
+    }
+
+    @Test
+    fun rankedPrioritizesRepeatedEntitiesAndChapterCoverageBeforeLength() {
+        val accumulator = EntityCandidateAccumulator()
+        accumulator.addChapter(
+            chapterIndex = 0,
+            chapterTitle = "Chương 1",
+            content = "宇智波佐助来到木叶村。宇智波佐助看着叶长生。叶长生看着学院。学院很多人。学院很美丽。学院非常好。",
+        )
+        accumulator.addChapter(
+            chapterIndex = 1,
+            chapterTitle = "Chương 2",
+            content = "宇智波佐助与叶长生相遇。叶长生在学院修炼。学院很大。学院很好。",
+        )
+
+        val ranked = accumulator.ranked(
+            minimumOccurrences = 2,
+            limit = 50,
+        )
+        val itemSasuke = ranked.firstOrNull { it.raw == "宇智波佐助" }
+        val itemChangSheng = ranked.firstOrNull { it.raw == "叶长生" }
+        val itemAcademy = ranked.firstOrNull { it.raw == "学院" }
+
+        assertNotNull(itemSasuke)
+        assertNotNull(itemChangSheng)
+        assertNotNull(itemAcademy)
+
+        val indexSasuke = ranked.indexOf(itemSasuke)
+        val indexChangSheng = ranked.indexOf(itemChangSheng)
+        val indexAcademy = ranked.indexOf(itemAcademy)
+
+        assertTrue(indexAcademy < indexChangSheng)
+        assertTrue(indexChangSheng < indexSasuke)
+    }
+
+    @Test
+    fun nerCandidatesCanAddRareLongEntitiesAndKeepCategoryConflicts() {
+        val accumulator = NerEntityCandidateAccumulator()
+        accumulator.add(
+            raw = "宇智波佐助",
+            category = "person",
+            probability = 0.95f,
+            chapterIndex = 1,
+            chapterTitle = "Chương 1",
+            chapterContent = "宇智波佐助 xuất hiện.",
+        )
+        accumulator.add(
+            raw = "宇智波佐助",
+            category = "faction",
+            probability = 0.51f,
+            chapterIndex = 1,
+            chapterTitle = "Chương 1",
+            chapterContent = "宇智波佐助 xuất hiện.",
+        )
+        accumulator.add(
+            raw = "天地玄黄宇宙洪荒日月盈昃辰宿",
+            category = "general_term",
+            probability = 0.91f,
+            chapterIndex = 2,
+            chapterTitle = "Chương 2",
+            chapterContent = "天地玄黄宇宙洪荒日月盈昃辰宿 xuất hiện.",
+        )
+
+        val ranked = accumulator.ranked(minimumConfidence = 0.72f, limit = 10)
+        val sasuke = ranked.first { it.raw == "宇智波佐助" }
+
+        assertTrue(ranked.any { it.raw == "天地玄黄宇宙洪荒日月盈昃辰宿" })
+        assertEquals(EntityCategory.PERSON, sasuke.nerCategory)
+        assertTrue(sasuke.categoryAlternatives.contains(EntityCategory.FACTION))
+        assertEquals(setOf("minirbt_ner"), sasuke.detectionSources)
     }
 
     @Test
@@ -106,6 +180,81 @@ class AnalyzeDownloadedEntitiesUseCaseTest {
     }
 
     @Test
+    fun classifiesEntitiesInto9CategoriesProperly() = runBlocking {
+        val book = Book(bookUrl = "book://two", name = "Ontology Book")
+        val content = """
+            叶长生进入青云宗，来到乌坦城。
+            他在青云宗修炼玄天功，手握掌天瓶，服下筑基丹。
+            终于突破到筑基期，觉醒了荒古圣体。
+            突然宇智波佐助出现，与叶长生对视。
+            叶长生进入青云宗，来到乌坦城。
+            他在青云宗修炼玄天功，手握掌天瓶，服下筑基丹。
+            终于突破到筑基期，觉醒了荒古圣体。
+            突然宇智波佐助出现，与叶长生对视。
+        """.trimIndent()
+
+        val chapterGateway = FakeCachedChapterGateway(
+            book = book,
+            chapters = listOf(
+                CachedChapterSnapshot(0, "Chương 1", content),
+            ),
+        )
+
+        val result = AnalyzeDownloadedEntitiesUseCase(
+            cachedChapterGateway = chapterGateway,
+            dictionaryGateway = FakeQuickDictionaryGateway(),
+            translationGateway = FakeQuickTranslationGateway(),
+        )(bookUrl = book.bookUrl)
+
+        val candidateMap = result.candidates.associateBy { it.raw }
+
+        // REALM: 筑基期
+        assertEquals(EntityCategory.REALM, candidateMap["筑基期"]?.category)
+        // SKILL: 玄天功
+        assertEquals(EntityCategory.SKILL, candidateMap["玄天功"]?.category)
+        // WEAPON_ARTIFACT: 掌天瓶
+        assertEquals(EntityCategory.WEAPON_ARTIFACT, candidateMap["掌天瓶"]?.category)
+        // ITEM_RESOURCE: 筑基丹
+        assertEquals(EntityCategory.ITEM_RESOURCE, candidateMap["筑基丹"]?.category)
+        // FACTION: 青云宗
+        assertEquals(EntityCategory.FACTION, candidateMap["青云宗"]?.category)
+        // LOCATION: 乌坦城
+        assertEquals(EntityCategory.LOCATION, candidateMap["乌坦城"]?.category)
+        // GENERAL_TERM: 荒古圣体
+        assertEquals(EntityCategory.GENERAL_TERM, candidateMap["荒古圣体"]?.category)
+        // FOREIGN_NAME: 宇智波佐助
+        assertEquals(EntityCategory.FOREIGN_NAME, candidateMap["宇智波佐助"]?.category)
+        assertEquals("Uchiha Sasuke", candidateMap["宇智波佐助"]?.target)
+        // PERSON: 叶长生
+        assertEquals(EntityCategory.PERSON, candidateMap["叶长生"]?.category)
+    }
+
+    @Test
+    fun scanRespectsChapterRange() = runBlocking {
+        val book = Book(bookUrl = "book://range", name = "Range Book", durChapterIndex = 10)
+        val chapters = (0 until 30).map { i ->
+            CachedChapterSnapshot(i, "Chương $i", "叶长生第 $i 章修炼。叶长生出现。")
+        }
+        val chapterGateway = FakeCachedChapterGateway(book = book, chapters = chapters)
+
+        val result = AnalyzeDownloadedEntitiesUseCase(
+            cachedChapterGateway = chapterGateway,
+            dictionaryGateway = FakeQuickDictionaryGateway(),
+            translationGateway = FakeQuickTranslationGateway(),
+        )(
+            bookUrl = book.bookUrl,
+            range = EntityAnalysisRange(
+                type = EntityAnalysisRangeType.CHAPTERS_10,
+                chapterCount = 10,
+            ),
+        )
+
+        assertEquals(30, result.totalChapters)
+        // Should have scanned 10 chapters starting from index 10
+        assertEquals(10, result.downloadedChapters)
+    }
+
+    @Test
     fun importWritesOnlyApprovedCandidatesToProjectScope() = runBlocking {
         val dictionary = FakeQuickDictionaryGateway()
         val selected = listOf(
@@ -118,6 +267,7 @@ class AnalyzeDownloadedEntitiesUseCaseTest {
                 chapterCount = 2,
                 firstChapterTitle = "Chương 1",
                 context = "叶长生来到学院",
+                category = EntityCategory.PERSON,
             )
         )
 
@@ -131,6 +281,58 @@ class AnalyzeDownloadedEntitiesUseCaseTest {
         assertEquals(QuickDictionaryScope.PROJECT, dictionary.savedEntries.single().scope)
         assertEquals("book://one", dictionary.savedEntries.single().scopeKey)
     }
+
+    @Test
+    fun extractsRelationshipsAndHonorificAppellationsProperly() = runBlocking {
+        val book = Book(bookUrl = "book://rel", name = "Relationship Book")
+        val content = """
+            叶长生看着林月，微微一笑。
+            林月恭敬对叶长生说道：“徒儿林月拜见师尊。”
+            叶长生与李逍遥意气相投，两人义结金兰互称兄弟。
+            魔天老祖看着叶长生，怒喝道：“小辈，今日便是你的死期，我等死敌势不两立！”
+            叶长生看着林月，微微一笑。
+            林月恭敬对叶长生说道：“徒儿林月拜见师尊。”
+            叶长生与李逍遥意气相投，两人义结金兰互称兄弟。
+            魔天老祖看着叶长生，怒喝道：“小辈，今日便是你的死期，我等死敌势不两立！”
+        """.trimIndent()
+
+        val chapterGateway = FakeCachedChapterGateway(
+            book = book,
+            chapters = listOf(
+                CachedChapterSnapshot(0, "Chương 1", content),
+            ),
+        )
+
+        val result = AnalyzeDownloadedEntitiesUseCase(
+            cachedChapterGateway = chapterGateway,
+            dictionaryGateway = FakeQuickDictionaryGateway(),
+            translationGateway = FakeQuickTranslationGateway(),
+        )(bookUrl = book.bookUrl)
+
+        val rels = result.relationships
+        assertTrue("Should extract relationships", rels.isNotEmpty())
+
+        val masterDisciple = rels.firstOrNull {
+            (it.source == "叶长生" && it.target == "林月") || (it.source == "林月" && it.target == "叶长生")
+        }
+        assertNotNull("Master-disciple relationship between 叶长生 and 林月 should be detected", masterDisciple)
+        assertEquals("Thầy trò", masterDisciple?.relationship)
+        assertTrue("Appellation should include Sư tôn or Đồ nhi", masterDisciple?.appellation?.contains("Sư tôn") == true)
+
+        val brother = rels.firstOrNull {
+            (it.source == "叶长生" && it.target == "李逍遥") || (it.source == "李逍遥" && it.target == "叶长生")
+        }
+        assertNotNull("Brother relationship between 叶长生 and 李逍遥 should be detected", brother)
+        assertEquals("Anh em", brother?.relationship)
+        assertTrue("Appellation should include Huynh or Đệ", brother?.appellation?.contains("Huynh") == true)
+
+        val enemy = rels.firstOrNull {
+            (it.source == "叶长生" && it.target == "魔天老祖") || (it.source == "魔天老祖" && it.target == "叶长生")
+        }
+        assertNotNull("Enemy relationship should be detected", enemy)
+        assertEquals("Kẻ thù", enemy?.relationship)
+        assertTrue("Appellation should be set for enemies", enemy?.appellation?.isNotBlank() == true)
+    }
 }
 
 private class FakeCachedChapterGateway(
@@ -142,6 +344,18 @@ private class FakeCachedChapterGateway(
     override suspend fun getChapterCount(bookUrl: String): Int = chapters.size
 
     override fun streamChapterCache(book: Book): Flow<CachedChapterSnapshot> = flowOf(*chapters.toTypedArray())
+
+    override fun streamChapterCache(
+        book: Book,
+        startIndex: Int,
+        count: Int,
+    ): Flow<CachedChapterSnapshot> {
+        val filtered = chapters.asSequence()
+            .filter { it.index >= startIndex }
+            .take(count)
+            .toList()
+        return flowOf(*filtered.toTypedArray())
+    }
 }
 
 private class FakeQuickTranslationGateway : QuickTranslationGateway {

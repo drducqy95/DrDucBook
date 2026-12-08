@@ -194,7 +194,8 @@ object AiProviderCatalog {
             baseUrl = "https://generativelanguage.googleapis.com/v1beta",
             modelsUrl = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
             models = listOf(
-                // Free Tier (Flash / Flash-Lite)
+                // Free Tier (Flash / Flash-Lite / Transcribe / TTS)
+                AiCatalogModel("gemini-3.5-transcribe", "Gemini 3.5 Transcribe (STT Phụ Đề Video)", 98_304, 32_768),
                 AiCatalogModel("gemini-3.8-flash", "Gemini 3.8 Flash (Free / Paid)", 1_000_000, 64_000),
                 AiCatalogModel("gemini-3.5-flash", "Gemini 3.5 Flash (Free Khuyên dùng)", 1_000_000, 64_000),
                 AiCatalogModel("gemini-3.6-flash", "Gemini 3.6 Flash (Free / Paid)", 1_000_000, 64_000),
@@ -203,6 +204,8 @@ object AiProviderCatalog {
                 AiCatalogModel("gemini-3.7-flash", "Gemini 3.7 Flash (Free / Paid)", 1_000_000, 64_000),
                 AiCatalogModel("gemini-3.7-flash-lite", "Gemini 3.7 Flash Lite (Free / Paid)", 1_000_000, 64_000),
                 AiCatalogModel("gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite (Free / Paid)", 1_000_000, 64_000),
+                AiCatalogModel("gemini-3.8-flash-tts", "Gemini 3.8 Flash TTS (Giọng Đọc AI)", 8_192, 16_384),
+                AiCatalogModel("gemini-3.8-flash-lite-tts", "Gemini 3.8 Flash Lite TTS (Giọng Đọc AI Nhanh)", 8_192, 16_384),
                 // Paid Tier (Dòng Pro yêu cầu Billing)
                 AiCatalogModel("gemini-3.8-pro", "Gemini 3.8 Pro (Yêu cầu Billing)", 1_000_000, 64_000),
                 AiCatalogModel("gemini-3.7-pro", "Gemini 3.7 Pro (Yêu cầu Billing)", 1_000_000, 64_000),
@@ -244,6 +247,21 @@ object AiProviderCatalog {
                 AiCatalogModel("auto", "Auto (Web)", 128_000, 4_096),
             ),
             notice = "Sử dụng Access Token hoặc Cookie phiên ChatGPT Web (chatgpt.com/backend-api/conversation).",
+        ),
+
+        AiProviderCatalogEntry(
+            id = "deepseek_web",
+            name = "DeepSeek Web (chat.deepseek.com)",
+            category = AiProviderCategory.WEB,
+            protocol = AiProtocol.DEEPSEEK_WEB,
+            baseUrl = "https://chat.deepseek.com",
+            authType = AiProviderAuthType.BEARER,
+            chatPath = "/api/v0/chat/completion",
+            models = listOf(
+                AiCatalogModel("deepseek-chat", "DeepSeek V3 Web (Trò chuyện & Dịch thuật)", 65_536, 8_192),
+                AiCatalogModel("deepseek-reasoner", "DeepSeek R1 Web (Tư duy sâu & Bóc tách CoT)", 65_536, 8_192),
+            ),
+            notice = "DeepSeek V3/R1 Web với bộ lọc CoT tách biệt <think> khỏi bản dịch. Dán User Token hoặc Bearer Token.",
         ),
         AiProviderCatalogEntry(
             id = "commandcode",
@@ -298,7 +316,11 @@ object AiProviderCatalog {
 
     fun byId(id: String): AiProviderCatalogEntry? = entries.firstOrNull { it.id == id }
 
-    val autoInstallIds: Set<String> = setOf("gemini_web")
+    val autoInstallIds: Set<String> = setOf(
+        "gemini_web",
+        "chatgpt_web",
+        "deepseek_web",
+    )
 }
 
 private fun toTextCatalogEntry(registry: AiProviderRegistryEntry): AiProviderCatalogEntry? {

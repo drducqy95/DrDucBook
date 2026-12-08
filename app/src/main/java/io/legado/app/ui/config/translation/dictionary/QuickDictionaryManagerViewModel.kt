@@ -82,11 +82,20 @@ class QuickDictionaryManagerViewModel(
         }
         viewModelScope.launch {
             bookRepository.getAllBooks().collect { books ->
-                val projects = books.asSequence()
-                    .filterNot { it.isNotShelf }
-                    .map { QuickDictionaryProjectUi(it.bookUrl, it.name, it.author) }
-                    .sortedBy { it.name.lowercase() }
-                    .toList()
+                val shelfBooks = books.filterNot { it.isNotShelf }
+                val projects = shelfBooks.map { book ->
+                    val dynamicName = translateChapterUseCase.executeDynamicBookName(book.bookUrl, book.name)
+                        .getOrNull()
+                        ?.takeIf(String::isNotBlank)
+                        ?: book.name
+                    QuickDictionaryProjectUi(
+                        key = book.bookUrl,
+                        name = book.name,
+                        author = book.author,
+                        displayName = dynamicName,
+                    )
+                }
+                    .sortedBy { it.displayName.lowercase() }
                     .toImmutableList()
                 _uiState.update { state ->
                     val selectedKey = when {

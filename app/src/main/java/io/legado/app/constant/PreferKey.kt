@@ -42,6 +42,11 @@ object PreferKey {
     const val ttsEngine = "appTtsEngine"
     const val ttsFollowSys = "ttsFollowSys"
     const val ttsSpeechRate = "ttsSpeechRate"
+    const val ttsPitch = "ttsPitch"
+    const val ttsBgmEnabled = "ttsBgmEnabled"
+    const val ttsBgmVolume = "ttsBgmVolume"
+    const val ttsBgmPath = "ttsBgmPath"
+    const val ttsBgmTracks = "ttsBgmTracks"
     const val prevKeys = "prevKeyCodes"
     const val nextKeys = "nextKeyCodes"
     const val showHome = "showHome"
@@ -262,6 +267,7 @@ object PreferKey {
     const val mangaTranslationEnabled = "mangaTranslationEnabled"
     const val mangaTranslationScript = "mangaTranslationScript"
     const val mangaTranslationVerticalReading = "mangaTranslationVerticalReading"
+    const val mangaTranslationProvider = "mangaTranslationProvider"
     const val reverseVolumeKeyPage = "reverseVolumeKeyPage"
     const val mangaClickActionTL = "mangaClickActionTopLeft"
     const val mangaClickActionTC = "mangaClickActionTopCenter"
@@ -443,6 +449,7 @@ object PreferKey {
     const val geminiWebMultiTurnEnabled = "geminiWebMultiTurnEnabled"
 
     const val navIconHome = "navIconHome"
+    const val navIconDownloads = "navIconDownloads"
 
     // Lab
     const val labEnabled = "labEnabled"
@@ -478,6 +485,10 @@ object PreferKey {
     const val mediaPlayerSubtitleFontScale = "mediaPlayerSubtitleFontScale"
     const val mediaPlayerSubtitleBottomPaddingDp = "mediaPlayerSubtitleBottomPaddingDp"
     const val mediaPlayerSubtitleFontWeight = "mediaPlayerSubtitleFontWeight"
+    const val mediaPlayerAutoRealtimeSubtitles = "mediaPlayerAutoRealtimeSubtitles"
+    const val mediaPlayerSubtitleTranslationAiModelId = "mediaPlayerSubtitleTranslationAiModelId"
+    const val mediaPlayerSubtitleTranslationCustomPrompt = "mediaPlayerSubtitleTranslationCustomPrompt"
+    const val mediaPlayerSubtitleTranslationPromptPresetId = "mediaPlayerSubtitleTranslationPromptPresetId"
 
     // Eye Protection
     const val eyeProtectionEnabled = "eyeProtectionEnabled"
@@ -488,6 +499,11 @@ object PreferKey {
 
     // AI Model Discovery
     const val modelDiscoveryIntervalHours = "modelDiscoveryIntervalHours"
+
+    // Hugging Face Dynamic Asset Delivery
+    const val hfDatasetRepo = "hfDatasetRepo"
+    const val hfDatasetToken = "hfDatasetToken"
+    const val hfAutoDownloadWifi = "hfAutoDownloadWifi"
 }
 
 object ReadMenuBlurMode {

@@ -1,11 +1,13 @@
 package io.legado.app.ui.config.themeConfig
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -16,12 +18,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.drducbook.app.R
 import io.legado.app.ui.main.MainDestination
+import io.legado.app.ui.main.customIconPath
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.card.ReorderableSelectionItem
+import io.legado.app.ui.widget.components.icon.AppIcon
+import io.legado.app.ui.widget.components.icon.AppIcons
+import io.legado.app.ui.widget.components.icon.BundledIconRegistry
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.settingItem.CompactDropdownSettingItem
 import io.legado.app.utils.move
@@ -94,12 +103,46 @@ fun MainNavigationSettingsSheet(
                                 navigationItems.joinToString(",") { it.route }
                         },
                         title = stringResource(destination.labelId),
+                        leadingContent = {
+                            NavigationDestinationIconPreview(destination)
+                        },
                         isEnabled = true,
                         containerColor = LegadoTheme.colorScheme.onSheetContent,
                         onEnabledChange = null,
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NavigationDestinationIconPreview(destination: MainDestination) {
+    val path = destination.customIconPath
+    Box(
+        modifier = Modifier
+            .size(36.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            path.startsWith("bundled://") -> AppIcon(
+                imageVector = BundledIconRegistry.getVector(path.removePrefix("bundled://")),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = LegadoTheme.colorScheme.primary,
+            )
+            path.isNotBlank() -> AsyncImage(
+                model = path,
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+                contentScale = ContentScale.Fit,
+            )
+            else -> AppIcon(
+                imageVector = AppIcons.mainDestination(destination, selected = false),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = LegadoTheme.colorScheme.primary,
+            )
         }
     }
 }

@@ -5,14 +5,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -97,13 +102,61 @@ fun MangaTranslationEditorSheet(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = { onIntent(MangaTranslationEditorIntent.Dismiss) }) {
-                    AppText(stringResource(android.R.string.cancel))
+                AppText(
+                    stringResource(R.string.manga_translation_move_bubble) +
+                        if (state.offsetX != 0 || state.offsetY != 0) " (X:${state.offsetX}, Y:${state.offsetY})" else ""
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { onIntent(MangaTranslationEditorIntent.NudgePosition(-15, 0)) }) {
+                        AppText("←")
+                    }
+                    IconButton(onClick = { onIntent(MangaTranslationEditorIntent.NudgePosition(0, -15)) }) {
+                        AppText("↑")
+                    }
+                    IconButton(onClick = { onIntent(MangaTranslationEditorIntent.NudgePosition(0, 15)) }) {
+                        AppText("↓")
+                    }
+                    IconButton(onClick = { onIntent(MangaTranslationEditorIntent.NudgePosition(15, 0)) }) {
+                        AppText("→")
+                    }
                 }
-                Button(onClick = { onIntent(MangaTranslationEditorIntent.Save) }) {
-                    AppText(stringResource(R.string.save))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = { onIntent(MangaTranslationEditorIntent.Delete) },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    AppText(
+                        stringResource(R.string.manga_translation_delete_bubble),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onIntent(MangaTranslationEditorIntent.Dismiss) }) {
+                        AppText(stringResource(android.R.string.cancel))
+                    }
+                    Button(onClick = { onIntent(MangaTranslationEditorIntent.Save) }) {
+                        AppText(stringResource(R.string.save))
+                    }
                 }
             }
         }

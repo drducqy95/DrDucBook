@@ -8,11 +8,17 @@ import android.content.pm.ActivityInfo
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.graphics.drawable.Icon
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.os.Build
 import android.util.Rational
+import android.view.LayoutInflater
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -46,7 +52,9 @@ import io.legado.app.service.MediaDownloadService
 import io.legado.app.service.MediaPlaybackService
 import com.drducbook.app.R
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @OptIn(UnstableApi::class)
@@ -70,6 +78,20 @@ fun MediaPlayerRouteScreen(
         mutableStateOf(activity?.isInPictureInPictureMode == true)
     }
     var pipRequestPending by remember { mutableStateOf(false) }
+
+    val subtitlePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            viewModel.onIntent(MediaPlayerIntent.LoadCustomSubtitle(it))
+        }
+    }
 
     DisposableEffect(activity) {
         val componentActivity = activity as? ComponentActivity
@@ -154,6 +176,7 @@ fun MediaPlayerRouteScreen(
                 }
                 MediaPlayerEffect.StartDownloadService -> MediaDownloadService.start(context)
                 MediaPlayerEffect.OpenDownloads -> onOpenDownloads()
+                MediaPlayerEffect.PickSubtitleFile -> subtitlePickerLauncher.launch(arrayOf("*/*"))
                 is MediaPlayerEffect.ShowMessage -> context.toastOnUi(effect.message)
                 is MediaPlayerEffect.OpenExternal -> onOpenExternal(effect.url)
                 is MediaPlayerEffect.SetFullscreen -> activity?.let { host ->
@@ -216,7 +239,8 @@ fun MediaPlayerRouteScreen(
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { viewContext ->
-                    PlayerView(viewContext).apply {
+                    val view = LayoutInflater.from(viewContext).inflate(R.layout.view_exo_texture_player, null) as PlayerView
+                    view.apply {
                         layoutParams = ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -224,6 +248,7 @@ fun MediaPlayerRouteScreen(
                         useController = false
                         isClickable = false
                         isFocusable = false
+                        setOnTouchListener { _, _ -> false }
                         this.player = player
                     }
                 },
@@ -231,6 +256,30 @@ fun MediaPlayerRouteScreen(
                     playerView.player = player
                     playerView.keepScreenOn = state.isVideo && (state.isPlaying || state.keepScreenOn)
                     playerView.applySubtitleStyle(state)
+
+                    val frameProvider: suspend () -> Bitmap? = {
+                        withContext(Dispatchers.Main.immediate) {
+                            val texture = playerView.videoSurfaceView as? TextureView
+                            if (texture != null && texture.isAvailable) {
+                                val w = (texture.width / 2).coerceAtLeast(360)
+                                val h = (texture.height / 2).coerceAtLeast(640)
+                                runCatching { texture.getBitmap(w, h) }.getOrNull()
+                            } else {
+                                null
+                            }
+                        }
+                    }
+                    val positionProvider: suspend () -> Long = {
+                        withContext(Dispatchers.Main.immediate) {
+                            runCatching { playerView.player?.currentPosition ?: 0L }.getOrDefault(0L)
+                        }
+                    }
+                    val isPlayingProvider: suspend () -> Boolean = {
+                        withContext(Dispatchers.Main.immediate) {
+                            runCatching { playerView.player?.isPlaying == true }.getOrDefault(false)
+                        }
+                    }
+                    viewModel.attachVideoFrameProvider(frameProvider, positionProvider, isPlayingProvider)
                 },
             )
         },
@@ -239,6 +288,7 @@ fun MediaPlayerRouteScreen(
     DisposableEffect(viewModel, activity, playbackConnection) {
         playbackConnection.connect()
         onDispose {
+            viewModel.detachVideoFrameProvider()
             if (activity?.isInPictureInPictureMode != true) {
                 viewModel.onIntent(MediaPlayerIntent.PictureInPictureClosed)
             }

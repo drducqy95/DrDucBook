@@ -49,6 +49,12 @@ object MainIntent {
         }
     }
 
+    fun createBookSourceHubIntent(context: Context): Intent {
+        return createLauncherIntent(context).apply {
+            putExtra(EXTRA_START_ROUTE, MainRouteConst.ROUTE_BOOK_SOURCE_HUB)
+        }
+    }
+
     fun createAiChatIntent(context: Context): Intent {
         return createLauncherIntent(context).apply {
             putExtra(EXTRA_START_ROUTE, MainRouteConst.ROUTE_AI_CHAT)
@@ -109,6 +115,12 @@ object MainIntent {
     fun createBookCacheManageIntent(context: Context): Intent {
         return createLauncherIntent(context).apply {
             putExtra(EXTRA_START_ROUTE, MainRouteConst.ROUTE_BOOK_CACHE_MANAGE)
+        }
+    }
+
+    fun createDownloadCenterIntent(context: Context): Intent {
+        return createLauncherIntent(context).apply {
+            putExtra(EXTRA_START_ROUTE, MainRouteConst.ROUTE_DOWNLOADS)
         }
     }
 

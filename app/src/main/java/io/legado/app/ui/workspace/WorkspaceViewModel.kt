@@ -2,6 +2,7 @@ package io.legado.app.ui.workspace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.drducbook.app.BuildConfig
 import io.legado.app.data.entities.AiAgentRun
 import io.legado.app.domain.gateway.AiAgentGateway
 import io.legado.app.domain.model.AuthoringProject
@@ -113,14 +114,19 @@ private fun workspaceModules(
     writingCount: Int = 0,
     ebookCount: Int = 0,
     agentCount: Int = 0,
-) = listOf(
-    WorkspaceModuleUi(WorkspaceModule.BOOK_SOURCE_HUB),
-    WorkspaceModuleUi(WorkspaceModule.WRITING, badgeCount = writingCount.takeIf { it > 0 }),
-    WorkspaceModuleUi(WorkspaceModule.EBOOK_EDITOR, badgeCount = ebookCount.takeIf { it > 0 }),
-    WorkspaceModuleUi(WorkspaceModule.AGENT, badgeCount = agentCount.takeIf { it > 0 }),
-    WorkspaceModuleUi(WorkspaceModule.RSS),
-    WorkspaceModuleUi(WorkspaceModule.STORY_WIKI),
-).toImmutableList()
+) = buildList {
+    add(WorkspaceModuleUi(WorkspaceModule.BOOK_SOURCE_HUB))
+    add(WorkspaceModuleUi(WorkspaceModule.BATCH_TRANSLATION))
+    add(WorkspaceModuleUi(WorkspaceModule.WRITING, badgeCount = writingCount.takeIf { it > 0 }))
+    add(WorkspaceModuleUi(WorkspaceModule.EBOOK_EDITOR, badgeCount = ebookCount.takeIf { it > 0 }))
+    add(WorkspaceModuleUi(WorkspaceModule.AGENT, badgeCount = agentCount.takeIf { it > 0 }))
+    add(WorkspaceModuleUi(WorkspaceModule.RSS))
+    add(WorkspaceModuleUi(WorkspaceModule.STORY_WIKI))
+    add(WorkspaceModuleUi(WorkspaceModule.AUDIOBOOK_STUDIO))
+    if (BuildConfig.ENABLE_GAME_MODULE) {
+        add(WorkspaceModuleUi(WorkspaceModule.GAME))
+    }
+}.toImmutableList()
 
 private fun AuthoringProject.toRecentUi(module: WorkspaceModule) = WorkspaceRecentUi(
     id = "${module.name.lowercase()}:$id",

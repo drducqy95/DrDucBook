@@ -23,6 +23,7 @@ fun ConfigNavScreen(
     onBackClick: () -> Unit,
     onNavigateToOther: () -> Unit,
     onNavigateToRead: () -> Unit,
+    onNavigateToTts: () -> Unit = {},
     onNavigateToCover: () -> Unit,
     onNavigateToTheme: () -> Unit,
     onNavigateToBackup: () -> Unit,
@@ -31,6 +32,7 @@ fun ConfigNavScreen(
     onNavigateToTranslation: () -> Unit,
     onNavigateToLab: () -> Unit,
     onNavigateToMediaPlayer: () -> Unit = {},
+    onNavigateToHuggingFaceAssets: () -> Unit = {},
 ) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
 
@@ -68,6 +70,11 @@ fun ConfigNavScreen(
                         onClick = onNavigateToRead
                     )
                     ClickableSettingItem(
+                        title = stringResource(R.string.tts_setting),
+                        description = stringResource(R.string.tts_setting_summary),
+                        onClick = onNavigateToTts,
+                    )
+                    ClickableSettingItem(
                         title = stringResource(R.string.cover_config),
                         onClick = onNavigateToCover
                     )
@@ -90,6 +97,11 @@ fun ConfigNavScreen(
                     ClickableSettingItem(
                         title = stringResource(R.string.media_player_settings),
                         onClick = onNavigateToMediaPlayer,
+                    )
+                    ClickableSettingItem(
+                        title = "Gói dữ liệu ngoại tuyến (Hugging Face Hub)",
+                        description = "Trung tâm tải toàn bộ mô hình AI, giọng đọc (Piper, VieNeu, ZeroTTS), NMT Hachimi, từ điển & OCR",
+                        onClick = onNavigateToHuggingFaceAssets,
                     )
                     ClickableSettingItem(
                         title = stringResource(R.string.lab_setting),

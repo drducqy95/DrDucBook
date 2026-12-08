@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -166,12 +167,22 @@ public class EpubReader {
         }
         try {
             Document document = ResourceUtil.getAsDocument(containerResource);
-            Element rootFileElement = (Element) ((Element) document
-                    .getDocumentElement().getElementsByTagName("rootfiles").item(0))
-                    .getElementsByTagName("rootfile").item(0);
-            result = rootFileElement.getAttribute("full-path");
+            NodeList rootfiles = document.getDocumentElement().getElementsByTagNameNS("*", "rootfiles");
+            if (rootfiles.getLength() == 0) {
+                rootfiles = document.getDocumentElement().getElementsByTagName("rootfiles");
+            }
+            if (rootfiles.getLength() > 0) {
+                Element rootfilesEl = (Element) rootfiles.item(0);
+                NodeList rootfile = rootfilesEl.getElementsByTagNameNS("*", "rootfile");
+                if (rootfile.getLength() == 0) {
+                    rootfile = rootfilesEl.getElementsByTagName("rootfile");
+                }
+                if (rootfile.getLength() > 0) {
+                    result = ((Element) rootfile.item(0)).getAttribute("full-path");
+                }
+            }
         } catch (Exception e) {
-            Log.e(TAG, e.getMessage(), e);
+            // fallback to default
         }
         if (StringUtil.isBlank(result)) {
             result = defaultResult;

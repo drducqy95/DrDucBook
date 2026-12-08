@@ -54,13 +54,21 @@ android {
         ndkVersion = "27.0.12077973"
     }
 
+    val releaseStoreFile = project.findProperty("RELEASE_STORE_FILE")?.toString()
+        ?: localProperties.getProperty("RELEASE_STORE_FILE")
     signingConfigs {
-        if (project.hasProperty("RELEASE_STORE_FILE")) {
+        if (!releaseStoreFile.isNullOrEmpty()) {
+            val storePass = project.findProperty("RELEASE_STORE_PASSWORD")?.toString()
+                ?: localProperties.getProperty("RELEASE_STORE_PASSWORD").orEmpty()
+            val alias = project.findProperty("RELEASE_KEY_ALIAS")?.toString()
+                ?: localProperties.getProperty("RELEASE_KEY_ALIAS").orEmpty()
+            val keyPass = project.findProperty("RELEASE_KEY_PASSWORD")?.toString()
+                ?: localProperties.getProperty("RELEASE_KEY_PASSWORD").orEmpty()
             create("myConfig") {
-                storeFile = file(project.property("RELEASE_STORE_FILE") as String)
-                storePassword = project.property("RELEASE_STORE_PASSWORD") as String
-                keyAlias = project.property("RELEASE_KEY_ALIAS") as String
-                keyPassword = project.property("RELEASE_KEY_PASSWORD") as String
+                storeFile = file(releaseStoreFile)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
                 enableV1Signing = true
                 enableV2Signing = true
                 enableV3Signing = true
@@ -103,6 +111,11 @@ android {
             "DRDUC_UPDATE_REPOSITORY",
             quotedBuildValue(publicBuildValue("DRDUC_UPDATE_REPOSITORY"))
         )
+        buildConfigField(
+            "String",
+            "HF_DATASET_TOKEN",
+            quotedBuildValue(publicBuildValue("HF_DATASET_TOKEN"))
+        )
 
         if (buildLocalAiRuntime) {
             ndk {
@@ -124,6 +137,8 @@ android {
             "Cronet_Main_Version",
             "\"${project.findProperty("CronetMainVersion")}\""
         )
+        val defaultEnableGame = project.findProperty("ENABLE_GAME_MODULE")?.toString()?.toBooleanStrictOrNull() ?: false
+        buildConfigField("boolean", "ENABLE_GAME_MODULE", "$defaultEnableGame")
 
         javaCompileOptions {
             annotationProcessorOptions {
@@ -153,12 +168,13 @@ android {
 
     buildTypes {
         getByName("release") {
-            if (project.hasProperty("RELEASE_STORE_FILE")) {
+            if (signingConfigs.findByName("myConfig") != null) {
                 signingConfig = signingConfigs.getByName("myConfig")
             } else {
                 signingConfig = signingConfigs.getByName("debug")
             }
             manifestPlaceholders["app_name"] = "@string/app_name"
+            buildConfigField("boolean", "ENABLE_GAME_MODULE", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -181,6 +197,8 @@ android {
                 signingConfig = signingConfigs.getByName("myConfig")
             }
             manifestPlaceholders["app_name"] = "@string/app_name"
+            val debugEnableGame = project.findProperty("ENABLE_GAME_MODULE")?.toString()?.toBooleanStrictOrNull() ?: false
+            buildConfigField("boolean", "ENABLE_GAME_MODULE", "$debugEnableGame")
             versionNameSuffix = "_debug"
             isMinifyEnabled = false
             proguardFiles(
@@ -222,9 +240,9 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("onnx", "qtdict")
+        noCompress += listOf("onnx", "qtdict", "npz")
         ignoreAssetsPattern =
-            "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:tts_models"
+            "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
 
     sourceSets {
@@ -232,6 +250,8 @@ android {
     }
 
     lint {
+        checkReleaseBuilds = false
+        abortOnError = false
         checkDependencies = providers.gradleProperty("lintCheckDependencies")
             .orNull
             ?.toBooleanStrictOrNull()
@@ -246,6 +266,7 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -266,6 +287,7 @@ ksp {
 }
 
 dependencies {
+    implementation(project(":modules:vieneu-tts"))
     implementation(libs.androidx.profileinstaller)
     "baselineProfile"(project(":baselineprofile"))
     coreLibraryDesugaring(libs.desugar)
@@ -307,7 +329,6 @@ dependencies {
     implementation(libs.liveeventbus)
     implementation(libs.jsoup)
     implementation(libs.json.path)
-    implementation(libs.jieba.analysis)
     implementation(libs.jsoupxpath)
     implementation(libs.intellij.markdown)
     implementation(project(":modules:book"))

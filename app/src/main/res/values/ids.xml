@@ -31,4 +31,6 @@
     <item name="menu_search_content" type="id" />
     <item name="menu_browser" type="id" />
     <item name="menu_share_str" type="id" />
+    <item name="menu_tts_pronounce" type="id" />
+    <item name="menu_clean_spam" type="id" />
 </resources>

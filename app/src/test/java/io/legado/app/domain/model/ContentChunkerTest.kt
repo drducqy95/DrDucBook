@@ -95,4 +95,55 @@ class ContentChunkerTest {
 
         assertNull(ContentChunker.restoreLayout(chunk, "Chỉ còn một đoạn"))
     }
+
+    @Test
+    fun translatedOversizedChunksGetWordSeparatorAtSentenceBoundary() {
+        val chunks = ContentChunker.chunk("第一句。第二句。", maxCharsPerChunk = 4)
+        val translated = chunks.associate { chunk ->
+            chunk.index to requireNotNull(
+                ContentChunker.restoreLayout(
+                    chunk,
+                    if (chunk.index == 0) "Câu đầu tiên." else "Câu thứ hai.",
+                )
+            )
+        }
+
+        assertEquals(
+            "Câu đầu tiên. Câu thứ hai.",
+            ContentChunker.mergeTranslated(chunks, translated, targetLanguage = "vi"),
+        )
+    }
+
+    @Test
+    fun oversizedLatinParagraphSplitsAtExistingWordBoundary() {
+        val chunks = ContentChunker.chunk("four words", maxCharsPerChunk = 6)
+
+        assertEquals(listOf("four", "words"), chunks.map(TextChunk::content))
+        assertEquals("four words", chunks.joinToString("") { ContentChunker.sourceWithLayout(it) })
+    }
+
+    @Test
+    fun translatedOversizedChunksKeepSourceSpacesAndDoNotAddSpaceForChineseTarget() {
+        val sourceWithSpace = ContentChunker.chunk("Một câu. Câu hai.", maxCharsPerChunk = 9)
+        val translatedWithSpace = sourceWithSpace.associate { chunk ->
+            chunk.index to requireNotNull(
+                ContentChunker.restoreLayout(chunk, if (chunk.index == 0) "Câu một." else "Câu hai.")
+            )
+        }
+        assertEquals(
+            "Câu một. Câu hai.",
+            ContentChunker.mergeTranslated(sourceWithSpace, translatedWithSpace, targetLanguage = "vi"),
+        )
+
+        val sourceWithoutSpace = ContentChunker.chunk("第一句。第二句。", maxCharsPerChunk = 4)
+        val translatedWithoutSpace = sourceWithoutSpace.associate { chunk ->
+            chunk.index to requireNotNull(
+                ContentChunker.restoreLayout(chunk, if (chunk.index == 0) "第一句。" else "第二句。")
+            )
+        }
+        assertEquals(
+            "第一句。第二句。",
+            ContentChunker.mergeTranslated(sourceWithoutSpace, translatedWithoutSpace, targetLanguage = "zh"),
+        )
+    }
 }

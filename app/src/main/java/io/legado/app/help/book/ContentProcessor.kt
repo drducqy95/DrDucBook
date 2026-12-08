@@ -10,16 +10,20 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookContentProcess
 import io.legado.app.data.entities.ReplaceRule
+import io.legado.app.data.entities.SearchBook
 import io.legado.app.exception.RegexTimeoutException
 import io.legado.app.domain.model.BookContentProcessEngine
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.model.localBook.EpubReaderContentFormatter
+import io.legado.app.model.localBook.EpubReaderContentFormatter.textNodesDeep
 import io.legado.app.utils.ChineseUtils
 import io.legado.app.utils.escapeRegex
 import io.legado.app.utils.replace
 import io.legado.app.utils.stackTraceStr
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CancellationException
+import org.jsoup.Jsoup
 import splitties.init.appCtx
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
@@ -51,6 +55,15 @@ class ContentProcessor private constructor(
                 it.value.get()?.upReplaceRules()
             }
         }
+
+        val WATERMARK_PREFIX_REGEX = Regex(
+            """^(?:(?:Dịch|Biên dịch|Chuyển ngữ|Nguồn|Biên tập|Edit|Converter|Nguồn truyện|Đăng bởi|Website|Dịch giả|Shared by|Uploader|Nhóm dịch)\s*[:：].*|Từ chương\s+\d+.*?(?:Editor|Edit|Dịch|Biên dịch|Biên tập).*)$""",
+            RegexOption.IGNORE_CASE
+        )
+        val STANDALONE_WATERMARK_REGEX = Regex(
+            """^(?:Tầm Hoan Tác Lạc|TruyenYY|TruyenFull|Tangthuvien|Metruyenchu|Wikidich|Báo Lỗi|Ủng hộ tác giả|Chương trước|Mục lục|Chương sau)\s*${'$'}""",
+            RegexOption.IGNORE_CASE
+        )
 
     }
 
@@ -106,60 +119,32 @@ class ContentProcessor private constructor(
         var effectiveReplaceRules: ArrayList<ReplaceRule>? = null
         var effectiveContentProcesses: List<BookContentProcess> = emptyList()
         if (content != "null") {
-            //去除重复标题
+            val isFullPageCoverOrEndpaper = book.isEpub && (
+                chapter.url.contains("cover", ignoreCase = true) ||
+                chapter.url.contains("endpaper", ignoreCase = true) ||
+                chapter.title.contains("bìa", ignoreCase = true) ||
+                chapter.title.contains("tờ gác", ignoreCase = true) ||
+                (mContent.contains("<img", ignoreCase = true) && stripHtmlTags(mContent).isBlank())
+            )
+            // Khử trùng lặp tiêu đề đa dòng, nhận diện xuyên thấu tag HTML / EPUB
             val fileName = chapter.getFileName("nr")
-            if (!removeSameTitleCache.contains(fileName)) try {
-                val name = Pattern.quote(book.name)
-                var title = chapter.title.escapeRegex().replace(spaceRegex, "\\\\s*")
-                var matcher = Pattern.compile("^(\\s|\\p{P}|${name})*${title}(\\s)*")
-                    .matcher(mContent)
-                if (matcher.find()) {
-                    mContent = mContent.substring(matcher.end())
-                    sameTitleRemoved = true
-                } else if (useReplace && book.getUseReplaceRule()) {
-                    title = Pattern.quote(
-                        chapter.getDisplayTitle(
-                            contentReplaceRules,
-                            chineseConvert = false
-                        )
+            if (!isFullPageCoverOrEndpaper && !removeSameTitleCache.contains(fileName)) {
+                try {
+                    val (cleanedContent, titleWasRemoved) = removeDuplicateTitlesAware(
+                        mContent,
+                        book,
+                        chapter,
+                        includeTitle,
+                        useReplace
                     )
-                    matcher = Pattern.compile("^(\\s|\\p{P}|${name})*${title}(\\s)*")
-                        .matcher(mContent)
-                    if (matcher.find()) {
-                        mContent = mContent.substring(matcher.end())
-                        sameTitleRemoved = true
-                    }
+                    mContent = cleanedContent
+                    sameTitleRemoved = titleWasRemoved
+                } catch (e: Exception) {
+                    AppLog.put("Khử trùng lặp tiêu đề lỗi\n${e.localizedMessage}", e)
                 }
-                val dynamicTitle = io.legado.app.model.ReadBook.getDynamicChapterTitle(book.bookUrl, chapter.index)
-                if (!sameTitleRemoved && !dynamicTitle.isNullOrBlank()) {
-                    val dynEscaped = Pattern.quote(dynamicTitle.trim())
-                    val dynMatcher = Pattern.compile("^(\\s|\\p{P}|${name})*${dynEscaped}(\\s)*")
-                        .matcher(mContent)
-                    if (dynMatcher.find()) {
-                        mContent = mContent.substring(dynMatcher.end())
-                        sameTitleRemoved = true
-                    } else {
-                        val firstLine = mContent.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
-                        if (firstLine != null && (
-                            firstLine == dynamicTitle.trim() ||
-                            firstLine.startsWith("Chương ${chapter.index + 1}") ||
-                            firstLine.startsWith("Chapter ${chapter.index + 1}") ||
-                            dynamicTitle.trim().startsWith(firstLine) ||
-                            firstLine.startsWith(dynamicTitle.trim())
-                        )) {
-                            val firstLineEnd = mContent.indexOf('\n')
-                            if (firstLineEnd >= 0) {
-                                mContent = mContent.substring(firstLineEnd + 1).trimStart()
-                                sameTitleRemoved = true
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                AppLog.put("去除重复标题出错\n${e.localizedMessage}", e)
             }
-            if (reSegment && book.getReSegment()) {
-                //重新分段
+            if (reSegment && book.getReSegment() && !book.isEpub) {
+                //重新分段 (Không áp dụng reSegment lên EPUB để bảo toàn cấu trúc HTML gốc)
                 mContent = ContentHelp.reSegment(mContent, chapter.title)
             }
             if (chineseConvert) {
@@ -181,12 +166,74 @@ class ContentProcessor private constructor(
                     placeholder
                 }
             }
+            val imgMap = mutableMapOf<String, String>()
+            if (book.isEpub && mContent.contains("<img", ignoreCase = true)) {
+                val matcher = AppPattern.imgPattern.matcher(mContent)
+                val sb = StringBuffer()
+                while (matcher.find()) {
+                    val placeholder = "特殊格式图片占位不应该被看见${imgMap.size}。"
+                    imgMap[placeholder] = matcher.group()
+                    matcher.appendReplacement(sb, placeholder)
+                }
+                matcher.appendTail(sb)
+                mContent = sb.toString()
+            }
             if (useReplace && book.getUseReplaceRule()) {
                 val replaceBook = book.toSearchBook()
-                //替换
-                effectiveReplaceRules = arrayListOf()
+                val rules = getContentReplaceRules()
+                if (effectiveReplaceRules == null) {
+                    effectiveReplaceRules = arrayListOf()
+                }
+
+                // 1. Áp dụng Replace Rules & lọc rác watermark xuyên thấu DOM cho từng khối HTML trong useHtmlMap
+                if (useHtmlMap.isNotEmpty()) {
+                    val placeholders = useHtmlMap.keys.toList()
+                    for (placeholder in placeholders) {
+                        val rawHtmlBlock = useHtmlMap[placeholder] ?: continue
+                        val processedBlock = applyReplaceRulesToHtmlBlock(
+                            rawHtmlBlock,
+                            chapter,
+                            replaceBook,
+                            rules,
+                            effectiveReplaceRules
+                        )
+                        useHtmlMap[placeholder] = processedBlock
+                    }
+
+                    // 1b. Hỗ trợ Replace Rules đa dòng vắt qua nhiều khối HTML liên tiếp
+                    if (useHtmlMap.size >= 2) {
+                        val texts = placeholders.map { p ->
+                            stripHtmlTags(useHtmlMap[p] ?: "").replace('\u00A0', ' ')
+                        }
+                        rules.forEach { item ->
+                            if (item.pattern.contains("\n") && item.replacement.isEmpty()) {
+                                val normPat = item.pattern.replace('\u00A0', ' ')
+                                val patLines = normPat.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+                                if (patLines.size >= 2 && texts.size >= patLines.size) {
+                                    for (i in 0..texts.size - patLines.size) {
+                                        var match = true
+                                        for (j in patLines.indices) {
+                                            if (!texts[i + j].contains(patLines[j], ignoreCase = true)) {
+                                                match = false
+                                                break
+                                            }
+                                        }
+                                        if (match) {
+                                            for (idx in i until i + patLines.size) {
+                                                useHtmlMap[placeholders[idx]] = ""
+                                            }
+                                            effectiveReplaceRules.add(item)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Áp dụng Replace Rules lên các dòng text thuần trong mContent
                 mContent = mContent.lines().joinToString("\n") { it.trim() }
-                getContentReplaceRules().forEach { item ->
+                rules.forEach { item ->
                     if (item.pattern.isEmpty()) {
                         return@forEach
                     }
@@ -218,9 +265,23 @@ class ContentProcessor private constructor(
                         )
                     }
                 }
+            } else if (useHtmlMap.isNotEmpty()) {
+                // Ngay cả khi chưa bật Replace Rules cá nhân, vẫn tự động dọn sạch watermark chuẩn tiếng Việt
+                val placeholders = useHtmlMap.keys.toList()
+                for (placeholder in placeholders) {
+                    val rawHtmlBlock = useHtmlMap[placeholder] ?: continue
+                    val processedBlock = purgeDefaultWatermarkFromHtmlBlock(rawHtmlBlock)
+                    useHtmlMap[placeholder] = processedBlock
+                }
             }
             useHtmlMap.forEach { (placeholder, originalContent) ->
                 mContent = mContent.replace(placeholder, originalContent)
+            }
+            imgMap.forEach { (placeholder, originalImg) ->
+                mContent = mContent.replace(placeholder, originalImg)
+            }
+            if (mContent.contains("\n\n\n")) {
+                mContent = mContent.replace(Regex("""\n{3,}"""), "\n\n")
             }
             val contentProcesses = appDb.bookContentProcessDao.getForChapterSync(
                 bookUrl = book.bookUrl,
@@ -232,7 +293,18 @@ class ContentProcessor private constructor(
                 effectiveContentProcesses = applyResult.effectiveProcesses
             }
         }
-        if (includeTitle) {
+        val hasOpenerHeading = book.isEpub && (
+            mContent.contains("<h1", ignoreCase = true) ||
+            mContent.contains("<h2", ignoreCase = true) ||
+            mContent.contains("chapter-title", ignoreCase = true) ||
+            mContent.contains("chapter-opener", ignoreCase = true)
+        )
+        val isFullPageImage = (
+            chapter.title.contains("cover", ignoreCase = true) ||
+            chapter.title.contains("endpaper", ignoreCase = true) ||
+            (mContent.contains("<img") && stripHtmlTags(mContent).isBlank())
+        )
+        if (includeTitle && !hasOpenerHeading && !isFullPageImage) {
             //重新添加标题
             val dynamicTitle = io.legado.app.model.ReadBook.getDynamicChapterTitle(book.bookUrl, chapter.index)
             val finalTitle = if (!dynamicTitle.isNullOrBlank()) {
@@ -254,7 +326,14 @@ class ContentProcessor private constructor(
                 it.code <= 0x20 || it == '　'
             }
             if (paragraph.isNotEmpty()) {
+                val isSpecialOrHtml = paragraph.startsWith("<usehtml>") ||
+                    paragraph.startsWith("</usehtml>") ||
+                    paragraph == "[newpage]" ||
+                    (book.isEpub && paragraph.startsWith("<"))
                 if (contents.isEmpty() && includeTitle) {
+                    contents.add(paragraph)
+                } else if (isSpecialOrHtml) {
+                    // Tuyệt đối không chèn paragraphIndent (\u3000\u3000) vào khối HTML hoặc EPUB styled blocks
                     contents.add(paragraph)
                 } else {
                     contents.add("${ReadBookConfig.paragraphIndent}$paragraph")
@@ -264,4 +343,258 @@ class ContentProcessor private constructor(
         return BookContent(sameTitleRemoved, contents, effectiveReplaceRules, effectiveContentProcesses)
     }
 
+    private fun removeDuplicateTitlesAware(
+        content: String,
+        book: Book,
+        chapter: BookChapter,
+        includeTitle: Boolean,
+        useReplace: Boolean
+    ): Pair<String, Boolean> {
+        val targets = buildList {
+            add(chapter.title.trim())
+            io.legado.app.model.ReadBook.getDynamicChapterTitle(book.bookUrl, chapter.index)?.trim()?.let {
+                if (it.isNotEmpty()) add(it)
+            }
+            if (useReplace && book.getUseReplaceRule()) {
+                val displayTitle = chapter.getDisplayTitle(contentReplaceRules, chineseConvert = false).trim()
+                if (displayTitle.isNotEmpty()) add(displayTitle)
+            }
+        }.distinct()
+
+        val lines = content.lines()
+        val newLines = ArrayList<String>(lines.size)
+        var sameTitleRemoved = false
+        var scanningHeader = true
+        var nonBlankCount = 0
+
+        for (line in lines) {
+            if (!scanningHeader) {
+                newLines.add(line)
+                continue
+            }
+
+            if (line.contains("<img", ignoreCase = true) || line.contains("<image", ignoreCase = true)) {
+                scanningHeader = false
+                newLines.add(line)
+                continue
+            }
+
+            val plain = stripHtmlTags(line)
+            if (plain.isBlank()) {
+                continue
+            }
+
+            nonBlankCount++
+            if (nonBlankCount > 8) {
+                scanningHeader = false
+                newLines.add(line)
+                continue
+            }
+
+            if (isTitleMatch(plain, targets, chapter.index, book.name)) {
+                sameTitleRemoved = true
+                continue
+            }
+
+            if (isVolumeLine(plain)) {
+                newLines.add(line)
+                continue
+            }
+
+            if (isWatermarkLine(plain)) {
+                sameTitleRemoved = true
+                continue
+            }
+
+            scanningHeader = false
+            newLines.add(line)
+        }
+
+        return Pair(newLines.joinToString("\n"), sameTitleRemoved)
+    }
+
+    private fun isTitleMatch(
+        plainText: String,
+        targets: List<String>,
+        chapterIndex: Int,
+        bookName: String
+    ): Boolean {
+        if (plainText.isBlank()) return false
+        val normPlain = normalizeForTitleMatch(plainText)
+        if (normPlain.isEmpty()) return false
+
+        val normBook = normalizeForTitleMatch(bookName)
+        if (normBook.isNotEmpty() && normPlain == normBook) {
+            return true
+        }
+
+        for (target in targets) {
+            val normTarget = normalizeForTitleMatch(target)
+            if (normTarget.isEmpty()) continue
+            if (normPlain == normTarget) return true
+            if (normPlain.length >= 4 && normTarget.length >= 4) {
+                if (normPlain.startsWith(normTarget) || normTarget.startsWith(normPlain)) {
+                    if (plainText.length < 120) return true
+                }
+            }
+        }
+
+        val chNum = chapterIndex + 1
+        if (plainText.length < 120 && plainText.matches(Regex("""^(?:Chương|Hồi|Chapter|Tiết|第)\s*$chNum\b.*""", RegexOption.IGNORE_CASE))) {
+            return true
+        }
+
+        return false
+    }
+
+    private fun normalizeForTitleMatch(s: String): String {
+        return s.lowercase().replace(Regex("""[^\p{L}\p{Nd}]"""), "")
+    }
+
+    private fun isVolumeLine(plainText: String): Boolean {
+        if (plainText.length >= 100) return false
+        return plainText.matches(
+            Regex("""^(?:Quyển|Tập|Volume|Vol|第)\s*(?:\d+|[IVXLCDM]+|[一二三四五六七八九十百千]+)\b.*""", RegexOption.IGNORE_CASE)
+        )
+    }
+
+    private fun isWatermarkLine(plainText: String): Boolean {
+        val trimmed = plainText.trim()
+        if (trimmed.isEmpty()) return false
+        if (WATERMARK_PREFIX_REGEX.matches(trimmed)) return true
+        if (STANDALONE_WATERMARK_REGEX.matches(trimmed)) return true
+        return false
+    }
+
+    private fun stripHtmlTags(line: String): String {
+        var text = line.trim()
+        if (text.startsWith("<usehtml>") && text.endsWith("</usehtml>")) {
+            text = text.substring(9, text.length - 10)
+        }
+        text = text.replace(Regex("<[^>]+>"), "")
+        return text.replace("&nbsp;", " ")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
+            .trim()
+    }
+
+    private fun applyReplaceRulesToHtmlBlock(
+        htmlBlock: String,
+        chapter: BookChapter,
+        replaceBook: SearchBook,
+        rules: List<ReplaceRule>,
+        effectiveRules: ArrayList<ReplaceRule>
+    ): String {
+        val trimmed = htmlBlock.trim()
+        if (!trimmed.startsWith("<usehtml>") || !trimmed.endsWith("</usehtml>")) {
+            return htmlBlock
+        }
+        val innerHtml = trimmed.substring(9, trimmed.length - 10)
+        if (innerHtml.isBlank()) return ""
+
+        val doc = Jsoup.parseBodyFragment(innerHtml)
+        val body = doc.body()
+        val isHeading = body.select("h1, h2, h3, h4, h5, h6").isNotEmpty()
+
+        // 1. Kiểm tra watermark trên toàn bộ block text
+        val blockText = body.text().trim()
+        if (!isHeading && isWatermarkLine(blockText)) {
+            return ""
+        }
+
+        // 2. Duyệt qua từng TextNode để lọc rác và áp dụng replace rules
+        var textChanged = false
+        val textNodes = body.textNodesDeep().toList()
+        for (textNode in textNodes) {
+            val originalText = textNode.text()
+            if (originalText.isBlank()) continue
+            var currentText = originalText
+
+            val parentIsHeading = textNode.parent()?.normalName() in setOf("h1", "h2", "h3", "h4", "h5", "h6")
+            if (!parentIsHeading && isWatermarkLine(currentText.trim())) {
+                currentText = ""
+            } else if (rules.isNotEmpty()) {
+                for (item in rules) {
+                    if (item.pattern.isEmpty()) continue
+                    try {
+                        val tmp = if (item.isRegex) {
+                            currentText.replace(
+                                item.regex,
+                                item.replacement,
+                                item.getValidTimeoutMillisecond(),
+                                chapter,
+                                replaceBook
+                            )
+                        } else {
+                            if (item.pattern.contains("\n") && item.replacement.isEmpty()) {
+                                var textTemp = currentText
+                                val normText = textTemp.replace('\u00A0', ' ')
+                                for (subLine in item.pattern.lines()) {
+                                    val normSub = subLine.trim().replace('\u00A0', ' ')
+                                    if (normSub.isNotEmpty() && normText.contains(normSub, ignoreCase = true)) {
+                                        textTemp = ""
+                                        break
+                                    }
+                                }
+                                textTemp
+                            } else if (item.pattern.contains('\u00A0') || currentText.contains('\u00A0')) {
+                                val normPat = item.pattern.replace('\u00A0', ' ')
+                                val normText = currentText.replace('\u00A0', ' ')
+                                if (normText.contains(normPat, ignoreCase = false)) {
+                                    normText.replace(normPat, item.replacement)
+                                } else {
+                                    currentText.replace(item.pattern, item.replacement)
+                                }
+                            } else {
+                                currentText.replace(item.pattern, item.replacement)
+                            }
+                        }
+                        if (tmp != currentText) {
+                            effectiveRules.add(item)
+                            currentText = tmp
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+
+            if (currentText != originalText) {
+                textNode.text(currentText)
+                textChanged = true
+            }
+        }
+
+        val remainingText = body.text().trim()
+        val hasImages = body.select("img").isNotEmpty()
+        if (remainingText.isEmpty() && !hasImages) {
+            return ""
+        }
+
+        return if (textChanged) {
+            "\n<usehtml>${body.html()}</usehtml>\n"
+        } else {
+            htmlBlock
+        }
+    }
+
+    private fun purgeDefaultWatermarkFromHtmlBlock(htmlBlock: String): String {
+        val trimmed = htmlBlock.trim()
+        if (!trimmed.startsWith("<usehtml>") || !trimmed.endsWith("</usehtml>")) {
+            return htmlBlock
+        }
+        val innerHtml = trimmed.substring(9, trimmed.length - 10)
+        if (innerHtml.isBlank()) return ""
+
+        val doc = Jsoup.parseBodyFragment(innerHtml)
+        val body = doc.body()
+        val isHeading = body.select("h1, h2, h3, h4, h5, h6").isNotEmpty()
+        val blockText = body.text().trim()
+        if (!isHeading && isWatermarkLine(blockText)) {
+            return ""
+        }
+        return htmlBlock
+    }
 }

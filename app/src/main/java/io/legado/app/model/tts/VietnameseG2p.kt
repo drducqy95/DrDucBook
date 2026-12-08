@@ -57,12 +57,36 @@ internal class VietnameseG2p {
             if (token.isEmpty()) return@forEach
             val word = token.trimEnd(*PUNCTUATION)
             if (word.isNotEmpty()) {
-                val (wordPhones, sourceTone) = syllable(word)
-                val tone = toneMap[sourceTone] ?: 0
-                wordPhones.forEach { phone ->
-                    phones += symbolToId[phone] ?: symbolToId["UNK"] ?: 305
-                    tones += tone + VI_TONE_OFFSET
-                    languages += languageId
+                val foreignPhones = when {
+                    io.legado.app.model.tts.piper.KoreanG2pEngine.containsHangul(word) ->
+                        io.legado.app.model.tts.piper.KoreanG2pEngine.phonemizeHangul(word)
+                    io.legado.app.model.tts.piper.JapaneseG2pEngine.containsKana(word) ->
+                        io.legado.app.model.tts.piper.JapaneseG2pEngine.phonemizeKana(word)
+                    else -> null
+                }
+
+                if (foreignPhones != null && foreignPhones.isNotEmpty()) {
+                    foreignPhones.forEach { phone ->
+                        phones += symbolToId[phone] ?: symbolToId["UNK"] ?: 305
+                        tones += VI_TONE_OFFSET
+                        languages += languageId
+                    }
+                } else {
+                    val (wordPhones, sourceTone) = syllable(word)
+                    val effectivePhones = if (wordPhones.isNotEmpty()) {
+                        wordPhones
+                    } else {
+                        runCatching {
+                            io.legado.app.model.tts.piper.EnglishRuleG2pEngine.phonemize(word)
+                        }.getOrNull() ?: emptyList()
+                    }
+
+                    val tone = toneMap[sourceTone] ?: 0
+                    effectivePhones.forEach { phone ->
+                        phones += symbolToId[phone] ?: symbolToId["UNK"] ?: 305
+                        tones += tone + VI_TONE_OFFSET
+                        languages += languageId
+                    }
                 }
             }
             token.drop(word.length).forEach { punctuation ->

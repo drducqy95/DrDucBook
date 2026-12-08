@@ -27,12 +27,26 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import io.legado.app.data.entities.BookSource
+import io.legado.app.domain.gateway.BookSourceHealthProbeGateway
+import io.legado.app.domain.gateway.VbookSourceHealthProbeGateway
+import io.legado.app.domain.model.BookSourceHealthStatus
+import io.legado.app.domain.model.VbookImportPreview
+import io.legado.app.domain.model.VbookImportPreviewItem
+import io.legado.app.domain.sourcehealth.SourceCheckClassifier
+import io.legado.app.domain.sourcehealth.SourceCheckProfile
+import io.legado.app.domain.usecase.ImportVbookRegistryUseCase
 import kotlinx.coroutines.launch
+
+private const val DEFAULT_VBOOK_STORE_URL = "https://www.vbookext.me/api/plugin.json"
 
 class BookSourceHubViewModel(
     private val application: Application,
     private val repository: OnlineBookSourceRepository,
     private val translateDynamicUiTextUseCase: TranslateDynamicUiTextUseCase,
+    private val importVbookRegistryUseCase: ImportVbookRegistryUseCase,
+    private val bookSourceHealthProbeGateway: BookSourceHealthProbeGateway,
+    private val vbookSourceHealthProbeGateway: VbookSourceHealthProbeGateway,
     private val bookSourceDao: BookSourceDao = appDb.bookSourceDao,
 ) : ViewModel() {
 
@@ -48,6 +62,7 @@ class BookSourceHubViewModel(
 
     private var rawYckceoSources: List<OnlineBookSourceItem> = emptyList()
     private var rawMiaoGongZiBundles: List<OnlineSourceCollectionItem> = emptyList()
+    private var vbookPreviewCache: VbookImportPreview? = null
 
     init {
         loadInitialData()
@@ -111,14 +126,24 @@ class BookSourceHubViewModel(
                     searchYckceo()
                 } else if (intent.tab == BookSourceHubTab.MIAOGONGZI && _uiState.value.miaogongziBundles.isEmpty()) {
                     loadMiaoGongZi()
+                } else if (intent.tab == BookSourceHubTab.VBOOK) {
+                    if (vbookPreviewCache == null) {
+                        loadVbookStore()
+                    } else {
+                        filterVbookSources(_uiState.value.searchQuery)
+                    }
                 }
             }
             is BookSourceHubIntent.ChangeSearchQuery -> {
                 _uiState.update { it.copy(searchQuery = intent.query) }
                 searchJob?.cancel()
                 searchJob = viewModelScope.launch(Dispatchers.IO) {
-                    delay(500)
-                    searchYckceo()
+                    if (_uiState.value.currentTab == BookSourceHubTab.VBOOK) {
+                        filterVbookSources(intent.query)
+                    } else {
+                        delay(500)
+                        searchYckceo()
+                    }
                 }
             }
             is BookSourceHubIntent.ChangeCategory -> {
@@ -127,11 +152,16 @@ class BookSourceHubViewModel(
             }
             BookSourceHubIntent.Search -> {
                 searchJob?.cancel()
-                searchYckceo()
+                if (_uiState.value.currentTab == BookSourceHubTab.VBOOK) {
+                    filterVbookSources(_uiState.value.searchQuery)
+                } else {
+                    searchYckceo()
+                }
             }
             BookSourceHubIntent.LoadInitialData -> loadInitialData()
             is BookSourceHubIntent.ImportYckceoSource -> importYckceo(intent.item)
             is BookSourceHubIntent.ImportBundle -> importBundle(intent.item)
+            is BookSourceHubIntent.ImportVbookSource -> importVbook(intent.item)
             is BookSourceHubIntent.ToggleSelectSource -> toggleSelectSource(intent.id)
             BookSourceHubIntent.SelectAllSources -> selectAllSources()
             BookSourceHubIntent.ClearSourceSelection -> clearSourceSelection()
@@ -162,6 +192,7 @@ class BookSourceHubViewModel(
     private fun loadInitialData() {
         searchYckceo()
         loadMiaoGongZi()
+        loadVbookStore()
     }
 
     private fun searchYckceo() {
@@ -305,17 +336,160 @@ class BookSourceHubViewModel(
         }
     }
 
+    private fun checkHealthAndNotify(source: BookSource) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val probeResult = if (source.bookSourceUrl.startsWith("vbook://")) {
+                    vbookSourceHealthProbeGateway.probe(source, SourceCheckProfile.QUICK)
+                } else {
+                    bookSourceHealthProbeGateway.probe(source, SourceCheckProfile.QUICK)
+                }
+                val latency = probeResult.stages.fold(0L) { acc, stage -> acc + (stage.latencyMs ?: 0L) }.coerceAtLeast(10L)
+                val statusEvidence = SourceCheckClassifier.classify(
+                    stages = probeResult.stages,
+                    startedAt = 0L,
+                    finishedAt = latency,
+                )
+                val isHealthy = statusEvidence.status == BookSourceHealthStatus.HEALTHY ||
+                    statusEvidence.status == BookSourceHealthStatus.DEGRADED
+                val statusLabel = if (isHealthy) {
+                    "Khỏe mạnh"
+                } else {
+                    "Kém (${statusEvidence.failureStep ?: "Lỗi"})"
+                }
+                val msg = application.getString(
+                    R.string.source_hub_health_report,
+                    source.bookSourceName,
+                    statusLabel,
+                    latency,
+                )
+                _effects.tryEmit(BookSourceHubEffect.ShowToast(msg))
+            } catch (e: Exception) {
+                AppLog.put("Health check error: ${e.message}", e)
+                _effects.tryEmit(
+                    BookSourceHubEffect.ShowToast(
+                        application.getString(R.string.source_hub_imported_success, 1)
+                    )
+                )
+            }
+        }
+    }
+
+    private fun filterVbookSources(query: String) {
+        val allItems = vbookPreviewCache?.items ?: return
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            val q = query.trim().lowercase()
+            allItems.filter { item ->
+                item.name.lowercase().contains(q) ||
+                    item.author.lowercase().contains(q) ||
+                    item.description.lowercase().contains(q) ||
+                    item.pluginId.lowercase().contains(q)
+            }
+        }
+        _uiState.update {
+            it.copy(vbookSources = filtered.toImmutableList())
+        }
+    }
+
+    private fun loadVbookStore() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val preview = importVbookRegistryUseCase.preview(DEFAULT_VBOOK_STORE_URL)
+                vbookPreviewCache = preview
+                val query = _uiState.value.searchQuery
+                val items = if (query.isBlank()) {
+                    preview.items
+                } else {
+                    val q = query.trim().lowercase()
+                    preview.items.filter { item ->
+                        item.name.lowercase().contains(q) ||
+                            item.author.lowercase().contains(q) ||
+                            item.description.lowercase().contains(q) ||
+                            item.pluginId.lowercase().contains(q)
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        vbookSources = items.toImmutableList(),
+                    )
+                }
+            } catch (e: Exception) {
+                AppLog.put("Failed to load Vbook store: ${e.message}", e)
+                _uiState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
+    private fun importVbook(item: VbookImportPreviewItem) {
+        val id = item.pluginId
+        viewModelScope.launch(Dispatchers.IO) {
+            val preview = vbookPreviewCache ?: run {
+                runCatching { importVbookRegistryUseCase.preview(DEFAULT_VBOOK_STORE_URL) }.getOrNull()
+            } ?: return@launch
+            vbookPreviewCache = preview
+
+            _uiState.update { it.copy(importingIds = (it.importingIds + id).toImmutableList()) }
+            try {
+                val report = importVbookRegistryUseCase.install(
+                    preview = preview,
+                    selectedPluginIds = setOf(item.pluginId),
+                    allowDowngrade = true,
+                )
+                val success = report.results.firstOrNull { it.pluginId == item.pluginId }?.installed == true
+                if (success) {
+                    val installedSource = bookSourceDao.getBookSource("vbook://${item.pluginId}")
+                    if (installedSource != null) {
+                        checkHealthAndNotify(installedSource)
+                    } else {
+                        _effects.tryEmit(
+                            BookSourceHubEffect.ShowToast(
+                                application.getString(R.string.source_hub_imported_success, 1)
+                            )
+                        )
+                    }
+                } else {
+                    _effects.tryEmit(
+                        BookSourceHubEffect.ShowToast(
+                            application.getString(
+                                R.string.source_hub_import_failed,
+                                report.results.firstOrNull()?.message ?: "Lỗi cài đặt"
+                            )
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _effects.tryEmit(
+                    BookSourceHubEffect.ShowToast(
+                        application.getString(R.string.source_hub_import_failed, e.localizedMessage ?: "Lỗi")
+                    )
+                )
+            } finally {
+                _uiState.update { it.copy(importingIds = (it.importingIds - id).toImmutableList()) }
+            }
+        }
+    }
+
     private fun importYckceo(item: OnlineBookSourceItem) {
         val id = item.id
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(importingIds = (it.importingIds + id).toImmutableList()) }
             try {
                 val count = repository.importFromUrl(item.downloadUrl)
-                _effects.tryEmit(
-                    BookSourceHubEffect.ShowToast(
-                        application.getString(R.string.source_hub_imported_success, count)
+                val imported = bookSourceDao.getBookSource(item.id)
+                    ?: bookSourceDao.all.firstOrNull { it.bookSourceName.equals(item.name, ignoreCase = true) }
+                if (imported != null) {
+                    checkHealthAndNotify(imported)
+                } else {
+                    _effects.tryEmit(
+                        BookSourceHubEffect.ShowToast(
+                            application.getString(R.string.source_hub_imported_success, count)
+                        )
                     )
-                )
+                }
             } catch (e: Exception) {
                 _effects.tryEmit(
                     BookSourceHubEffect.ShowToast(

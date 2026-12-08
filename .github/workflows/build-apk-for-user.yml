@@ -1,19 +1,27 @@
-name: Build APK for User
+name: Build Debug APK (Manual)
 
 on:
   workflow_dispatch:
     inputs:
       branch:
-        description: '要构建的分支'
+        description: 'Branch to build'
         required: true
-        default: 'trae/solo-agent-vhkVM3'
+        default: 'main'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      GOOGLE_AUTH_CLIENT_ID: ${{ secrets.GOOGLE_AUTH_CLIENT_ID }}
+      GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+      GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
+      DRDUC_UPDATE_REPOSITORY: ${{ secrets.DRDUC_UPDATE_REPOSITORY }}
+      HF_DATASET_TOKEN: ${{ secrets.HF_DATASET_TOKEN }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -27,62 +35,69 @@ jobs:
           distribution: 'temurin'
           java-version: 21
 
+      - name: Install Android NDK 27 and CMake 3.22.1
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;27.0.12077973" \
+            "cmake;3.22.1" \
+            "platforms;android-37"
+
+      - name: Set up Rust toolchain for SEA-G2P
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache cargo-ndk binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: ${{ runner.os }}-cargo-ndk-4.1.2
+
+      - name: Cache native C++/Rust runtimes
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/src/main/cpp/local-ai/third_party/llama.cpp
+            modules/vieneu-tts/src/main/cpp/third_party/audio.cpp
+            modules/vieneu-tts/src/main/jniLibs
+          key: native-runtimes-781aadf8-0097d365-dae5ca83
+
+      - name: Prepare native C++/Rust runtimes
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
+        run: |
+          sed -i 's/\r$//' scripts/setup-native-runtimes.sh
+          chmod +x scripts/setup-native-runtimes.sh
+          bash scripts/setup-native-runtimes.sh "$GITHUB_WORKSPACE"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Clear 18PlusList.txt
-        run: |
-          echo "清空18PlusList.txt"
-          echo "" > $GITHUB_WORKSPACE/app/src/main/assets/18PlusList.txt
-
       - name: Remove Aliyun mirrors (unreliable in CI)
-        run: |
-          sed -i '/maven.aliyun.com/d' settings.gradle
+        run: sed -i '/maven.aliyun.com/d' settings.gradle
 
       - name: Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleAppDebug --no-daemon --no-configuration-cache
-        env:
-          COMMIT_NUMBER: ${{ github.run_number }}
-          APP_VERSION_NAME: debug-${{ github.run_number }}
+          COMMIT_COUNT=$(git rev-list --count HEAD)
+          export COMMIT_NUMBER=$((22641 + COMMIT_COUNT))
+          export APP_VERSION_NAME="debug-${GITHUB_RUN_NUMBER}"
+          ./gradlew :app:assembleAppDebug --no-daemon --no-configuration-cache
 
       - name: Check Build Output
         run: |
           APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/app/debug"
-          echo "检查 APK 输出目录: $APK_PATH"
-          ls -la "$APK_PATH" || true
+          ls -lh "$APK_PATH" || true
           if [ -z "$(find "$APK_PATH" -name "*.apk" -print -quit)" ]; then
-            echo "未找到 APK 文件！"
+            echo "ERROR: No APK files generated!" >&2
             exit 1
           fi
-
-      - name: Rename APK Files
-        run: |
-          APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/app/debug"
-          cd "$APK_PATH"
-          for f in *.apk; do
-            mv "$f" "legado-debug-${GITHUB_RUN_NUMBER}-${f}"
-          done
-          ls -la
-
-      - name: Create ZIP Archive
-        run: |
-          APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/app/debug"
-          ZIP_NAME="legado-debug-apks-${GITHUB_RUN_NUMBER}.zip"
-          cd "$APK_PATH"
-          zip "$GITHUB_WORKSPACE/$ZIP_NAME" *.apk
-          echo "ZIP 文件已创建: $ZIP_NAME"
-          ls -la "$GITHUB_WORKSPACE/$ZIP_NAME"
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: legado-apks-${{ github.run_number }}
+          name: drducbook-debug-apks-${{ github.run_number }}
           path: app/build/outputs/apk/app/debug/*.apk
-
-      - name: Upload ZIP Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: legado-apks-zip-${{ github.run_number }}
-          path: legado-debug-apks-*.zip

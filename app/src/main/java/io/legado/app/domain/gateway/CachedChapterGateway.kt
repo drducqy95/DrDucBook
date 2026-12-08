@@ -4,6 +4,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.domain.model.CachedChapterSnapshot
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Read-only access to chapter files already present on the device.
@@ -22,4 +23,18 @@ interface CachedChapterGateway {
     suspend fun getChapterCount(bookUrl: String): Int
 
     fun streamChapterCache(book: Book): Flow<CachedChapterSnapshot>
+
+    fun streamChapterCache(
+        book: Book,
+        startIndex: Int,
+        count: Int,
+    ): Flow<CachedChapterSnapshot> = flow {
+        var emitted = 0
+        streamChapterCache(book).collect { snapshot ->
+            if (snapshot.index >= startIndex && emitted < count) {
+                emit(snapshot)
+                emitted++
+            }
+        }
+    }
 }

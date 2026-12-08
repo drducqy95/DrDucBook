@@ -25,6 +25,7 @@ import androidx.media3.common.util.UnstableApi
 import com.drducbook.app.R
 import io.legado.app.base.BaseService
 import io.legado.app.constant.AppConst
+import io.legado.app.constant.AppLog
 import io.legado.app.constant.NotificationId
 import io.legado.app.domain.model.MediaPlaybackRequest
 import io.legado.app.domain.model.MediaPlaybackSnapshot
@@ -84,6 +85,7 @@ class MediaPlaybackService : BaseService(), Player.Listener,
         }
     }
     private var currentRequest: MediaPlaybackRequest? = null
+    private var lastPreparedRequest: MediaPlaybackRequest? = null
     private var clipEnded = false
     private var snapshotJob: Job? = null
     private var resumeAfterFocusGain = false
@@ -92,6 +94,7 @@ class MediaPlaybackService : BaseService(), Player.Listener,
     private var desiredSubtitleId: String? = null
     private var desiredAudioTrackId: String? = null
     private var lastInteractionAt = System.currentTimeMillis()
+    private var boundClientCount = 0
     private val routeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -122,6 +125,11 @@ class MediaPlaybackService : BaseService(), Player.Listener,
             },
         )
         routeReceiverRegistered = true
+        ensureSnapshotJobRunning()
+    }
+
+    private fun ensureSnapshotJobRunning() {
+        if (snapshotJob?.isActive == true) return
         snapshotJob = lifecycleScope.launch {
             var lastPersistedAt = 0L
             while (isActive) {
@@ -132,7 +140,7 @@ class MediaPlaybackService : BaseService(), Player.Listener,
                     persistProgress()
                     lastPersistedAt = now
                 }
-                if (currentRequest != null && !resolvedPlayer.player.isPlaying &&
+                if (boundClientCount == 0 && currentRequest != null && !resolvedPlayer.player.isPlaying &&
                     now - lastInteractionAt >= IDLE_STOP_MS
                 ) {
                     stopPlayback()
@@ -145,7 +153,16 @@ class MediaPlaybackService : BaseService(), Player.Listener,
 
     override fun onBind(intent: Intent): IBinder {
         super.onBind(intent)
+        boundClientCount++
+        lastInteractionAt = System.currentTimeMillis()
+        ensureSnapshotJobRunning()
         return binder
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        boundClientCount = (boundClientCount - 1).coerceAtLeast(0)
+        lastInteractionAt = System.currentTimeMillis()
+        return super.onUnbind(intent)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -162,7 +179,9 @@ class MediaPlaybackService : BaseService(), Player.Listener,
 
     fun prepare(request: MediaPlaybackRequest) {
         currentRequest = request
+        lastPreparedRequest = request
         lastInteractionAt = System.currentTimeMillis()
+        ensureSnapshotJobRunning()
         clipEnded = false
         val persistedPosition = if (request.resumeStoredPosition) {
             preferences.getLong(positionKey(request), 0L)
@@ -180,7 +199,13 @@ class MediaPlaybackService : BaseService(), Player.Listener,
             ?: request.subtitles.firstOrNull { it.isDefault }?.id
         desiredAudioTrackId = preferences.getString(trackKey(request, "audio"), null)
             ?: request.audioTracks.firstOrNull { it.isDefault }?.id
-        resolvedPlayer.prepare(request.variant, request.subtitles, request.playWhenReady)
+        resolvedPlayer.prepare(
+            variant = request.variant,
+            subtitles = request.subtitles,
+            audioTracks = request.audioTracks,
+            desiredAudioTrackId = desiredAudioTrackId,
+            playWhenReady = request.playWhenReady,
+        )
         resolvedPlayer.player.setPlaybackSpeed(speed)
         if (startPosition > 0L) resolvedPlayer.player.seekTo(startPosition)
         updateMetadata(request)
@@ -191,11 +216,25 @@ class MediaPlaybackService : BaseService(), Player.Listener,
     fun play() {
         lastInteractionAt = System.currentTimeMillis()
         if (!MediaHelp.requestFocus(focusRequest)) return
+        ensureSnapshotJobRunning()
+        val request = currentRequest ?: lastPreparedRequest
+        val exoPlayer = resolvedPlayer.player
+        if (request != null && (exoPlayer.playbackState == Player.STATE_IDLE || exoPlayer.mediaItemCount == 0)) {
+            AppLog.put("MediaPlaybackService: Player in STATE_IDLE on play(), re-preparing request: ${request.episodeTitle}")
+            val resumePos = preferences.getLong(positionKey(request), 0L)
+                .coerceAtLeast(exoPlayer.currentPosition.coerceAtLeast(0L))
+            prepare(request.copy(startPositionMs = resumePos, playWhenReady = true))
+            return
+        }
+        if (exoPlayer.playbackState == Player.STATE_ENDED || (exoPlayer.duration > 0 && exoPlayer.currentPosition >= exoPlayer.duration - 500L)) {
+            AppLog.put("MediaPlaybackService: Player in STATE_ENDED on play(), rewinding to start position")
+            exoPlayer.seekTo(currentRequest?.clipStartMs ?: 0L)
+        }
         if (clipEnded) {
             clipEnded = false
-            resolvedPlayer.player.seekTo(currentRequest?.clipStartMs ?: 0L)
+            exoPlayer.seekTo(currentRequest?.clipStartMs ?: 0L)
         }
-        resolvedPlayer.player.play()
+        exoPlayer.play()
         publishSnapshot()
         updateNotification()
     }
@@ -242,6 +281,18 @@ class MediaPlaybackService : BaseService(), Player.Listener,
         desiredAudioTrackId = trackId
         currentRequest?.let { request ->
             preferences.edit().putString(trackKey(request, "audio"), trackId).apply()
+            if (request.variant.contentKind == io.legado.app.domain.model.MediaContentKind.VIDEO && request.audioTracks.isNotEmpty()) {
+                val currentPos = resolvedPlayer.player.currentPosition
+                val isPlaying = resolvedPlayer.player.isPlaying
+                resolvedPlayer.prepare(
+                    variant = request.variant,
+                    subtitles = request.subtitles,
+                    audioTracks = request.audioTracks,
+                    desiredAudioTrackId = trackId,
+                    playWhenReady = isPlaying,
+                )
+                if (currentPos > 0) resolvedPlayer.player.seekTo(currentPos)
+            }
         }
         applyTrackSelection(C.TRACK_TYPE_AUDIO, trackId)
         publishSnapshot()
@@ -250,6 +301,9 @@ class MediaPlaybackService : BaseService(), Player.Listener,
     fun stopPlayback() {
         persistProgress()
         resolvedPlayer.player.stop()
+        if (currentRequest != null) {
+            lastPreparedRequest = currentRequest
+        }
         currentRequest = null
         resumeAfterFocusGain = false
         @Suppress("DEPRECATION")
@@ -541,8 +595,8 @@ class MediaPlaybackService : BaseService(), Player.Listener,
         const val ACTION_PREVIOUS = "io.legado.app.media.PREVIOUS"
         const val ACTION_NEXT = "io.legado.app.media.NEXT"
         private const val KEY_SPEED = "playback_speed"
-        private const val SNAPSHOT_INTERVAL_MS = 500L
+        private const val SNAPSHOT_INTERVAL_MS = 200L
         private const val PROGRESS_PERSIST_INTERVAL_MS = 5_000L
-        private const val IDLE_STOP_MS = 30_000L
+        private const val IDLE_STOP_MS = 15 * 60 * 1000L
     }
 }

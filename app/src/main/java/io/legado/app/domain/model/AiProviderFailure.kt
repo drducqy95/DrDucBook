@@ -127,8 +127,11 @@ data class AiProviderFailure(
             append(" · lần thử ").append(attempt.coerceAtLeast(1))
             append(": ").append(kind.vietnameseLabel)
             statusCode?.let { append(" (HTTP ").append(it).append(')') }
-            if (technicalDetail.isNotBlank() && (technicalDetail.contains("👉") || technicalDetail.contains("Vui lòng") || technicalDetail.contains("Access Token") || technicalDetail.contains("SNlM0e"))) {
+            if (technicalDetail.isNotBlank()) {
                 append(".\n").append(technicalDetail)
+                if (!technicalDetail.contains(kind.vietnameseAction)) {
+                    append("\n👉 ").append(kind.vietnameseAction)
+                }
             } else {
                 append(". ").append(kind.vietnameseAction)
             }
@@ -239,6 +242,13 @@ object AiProviderFailureClassifier {
                     "access token",
                     "refresh token",
                     "đăng nhập lại",
+                    "missing token",
+                    "invalid token",
+                    "authorization failed",
+                    "invalid_token",
+                    "40002",
+                    "40003",
+                    "40004",
                 )
             ) -> AiFailureKind.AUTHENTICATION
             statusCode == 429 || normalized.containsAny(rateLimitTerms) -> AiFailureKind.RATE_LIMIT
@@ -317,6 +327,12 @@ object AiProviderFailureClassifier {
                     "thinking is not supported",
                     "thinking level is not supported",
                     "unsupported thinking",
+                    "x-ds-pow-response",
+                    "create_pow_challenge",
+                    "chat_session_id",
+                    "deepseekhash",
+                    "pow required",
+                    "proof of work",
                 )
             ) -> AiFailureKind.PROTOCOL
             statusCode != null && statusCode in 500..599 -> AiFailureKind.SERVER

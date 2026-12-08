@@ -1,5 +1,10 @@
 package io.legado.app.ui.dict
 
+import android.text.method.LinkMovementMethod
+import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.text.HtmlCompat
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -7,11 +12,20 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.res.painterResource
+import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.button.AppIconButton
+import io.legado.app.ui.widget.components.icon.AppIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,9 +40,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -95,11 +106,53 @@ private fun DictSheetContent(
         }
     }
 
-    DictContent(
-        state = state,
-        onIntent = onIntent,
-        modifier = modifier,
-    )
+    Column(modifier = modifier) {
+        if (state.word.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
+                    AppText(
+                        text = state.word,
+                        style = LegadoTheme.typography.titleLarge,
+                        color = LegadoTheme.colorScheme.onSurface,
+                    )
+                    val cleanPhonetic = state.phonetic?.trim()?.removeSurrounding("/")?.removeSurrounding("[", "]")
+                    if (!cleanPhonetic.isNullOrBlank() && cleanPhonetic.length <= 40 && !cleanPhonetic.contains("<") && !cleanPhonetic.contains(">")) {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        AppText(
+                            text = "/$cleanPhonetic/",
+                            style = LegadoTheme.typography.bodyLarge,
+                            color = LegadoTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                AppIconButton(
+                    onClick = { onIntent(DictIntent.Pronounce) },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    AppIcon(
+                        painter = painterResource(R.drawable.ic_volume_up),
+                        contentDescription = "Phát âm mẫu",
+                        tint = LegadoTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+
+        DictContent(
+            state = state,
+            onIntent = onIntent,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
@@ -171,6 +224,7 @@ private fun DictPagerContent(
             tabTitles = tabTitles,
             selectedTabIndex = pagerState.currentPage.coerceIn(0, state.rules.lastIndex),
             onTabSelected = { index ->
+                currentOnIntent(DictIntent.SelectRule(index))
                 scope.launch {
                     pagerState.animateScrollToPage(
                         page = index,
@@ -217,7 +271,6 @@ private fun DictPagerContent(
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
-            .drop(1)
             .collect { page ->
                 currentOnIntent(DictIntent.SelectRule(page))
             }
@@ -245,17 +298,6 @@ private fun DictPageContent(
                 }
             }
 
-            emptyMessage != null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    EmptyMessage(message = emptyMessage)
-                }
-            }
-
             state.htmlContent.isNotBlank() -> {
                 DictHtmlContent(
                     htmlContent = state.htmlContent,
@@ -269,6 +311,28 @@ private fun DictPageContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
+            emptyMessage != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmptyMessage(message = emptyMessage)
+                }
+            }
+
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppCircularProgressIndicator()
+                }
+            }
         }
     }
 }
@@ -279,22 +343,41 @@ private fun QuickLookupContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+        modifier = modifier.padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
-        AppText(text = stringResource(R.string.dict_translation_result))
-        AppText(text = state.translation)
-        AppText(
-            text = stringResource(R.string.dict_han_viet_result),
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        AppText(text = state.hanViet)
-        AppText(
-            text = stringResource(R.string.dict_effective_scope),
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        if (state.scopedEntries.isEmpty()) {
-            AppText(text = stringResource(R.string.dict_no_scoped_entries))
-        } else {
+        if (state.translation.isNotBlank()) {
+            AppText(
+                text = stringResource(R.string.dict_translation_result),
+                style = LegadoTheme.typography.labelMedium,
+                color = LegadoTheme.colorScheme.primary,
+            )
+            AppText(
+                text = state.translation,
+                style = LegadoTheme.typography.bodyLarge,
+                color = LegadoTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
+            )
+        }
+        if (state.hanViet.isNotBlank() && state.hanViet != state.translation) {
+            AppText(
+                text = stringResource(R.string.dict_han_viet_result),
+                style = LegadoTheme.typography.labelMedium,
+                color = LegadoTheme.colorScheme.primary,
+            )
+            AppText(
+                text = state.hanViet,
+                style = LegadoTheme.typography.bodyLarge,
+                color = LegadoTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
+            )
+        }
+        if (state.scopedEntries.isNotEmpty()) {
+            AppText(
+                text = stringResource(R.string.dict_effective_scope),
+                style = LegadoTheme.typography.labelMedium,
+                color = LegadoTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
             state.scopedEntries.forEach { entry ->
                 AppText(
                     text = stringResource(
@@ -304,7 +387,9 @@ private fun QuickLookupContent(
                         entry.raw,
                         entry.value,
                     ),
-                    modifier = Modifier.padding(top = 6.dp),
+                    style = LegadoTheme.typography.bodyMedium,
+                    color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 2.dp),
                 )
             }
         }
@@ -339,21 +424,35 @@ private fun io.legado.app.domain.model.QuickDictionaryType.displayName(): String
         stringResource(R.string.quick_dictionary_type_ignore)
 }
 
-@OptIn(ExperimentalTextApi::class)
 @Composable
 private fun DictHtmlContent(
     htmlContent: String,
     modifier: Modifier = Modifier,
 ) {
     val blocks = remember(htmlContent) { parseHtmlBlocks(htmlContent) }
-    Column(modifier = modifier.padding(horizontal = 32.dp, vertical = 16.dp)) {
+    val textColor = LegadoTheme.colorScheme.onSurface
+
+    Column(modifier = modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
         blocks.forEach { block ->
             when (block) {
                 is HtmlBlock.Text -> {
-                    AppText(
-                        text = remember(block.content) {
-                            AnnotatedString.fromHtml(block.content)
+                    val spanned = remember(block.content) {
+                        HtmlCompat.fromHtml(block.content, HtmlCompat.FROM_HTML_MODE_LEGACY)
+                    }
+                    AndroidView(
+                        factory = { ctx ->
+                            TextView(ctx).apply {
+                                movementMethod = LinkMovementMethod.getInstance()
+                                setTextIsSelectable(true)
+                                textSize = 15f
+                                setLineSpacing(4f, 1.3f)
+                            }
                         },
+                        update = { tv ->
+                            tv.setTextColor(textColor.toArgb())
+                            tv.text = spanned
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 is HtmlBlock.Image -> {

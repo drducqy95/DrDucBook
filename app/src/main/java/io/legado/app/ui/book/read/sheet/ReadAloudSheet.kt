@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -29,16 +32,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.drducbook.app.R
 import io.legado.app.domain.model.PlaybackTimer
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookUiState
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
+import io.legado.app.ui.widget.components.button.series.SmallTonalButton
 import io.legado.app.ui.widget.components.menuItem.RoundDropdownMenu
 import io.legado.app.ui.widget.components.menuItem.RoundDropdownMenuItem
+import io.legado.app.ui.widget.components.settingItem.PrecisionStepperSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
+import kotlin.math.roundToInt
 
 @Composable
 fun ReadAloudContent(
@@ -49,10 +58,12 @@ fun ReadAloudContent(
     onGoToBackground: () -> Unit,
     onOpenMainMenu: () -> Unit,
     onShowReadAloudConfig: () -> Unit,
+    onOpenAudiobookMode: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val timerMinute = state.readAloudTtsTimer
     val ttsSpeechRate = state.readAloudTtsSpeechRate
+    val ttsPitch = state.readAloudTtsPitch
     var timerMenuExpanded by remember { mutableStateOf(false) }
 
     Column(
@@ -90,7 +101,7 @@ fun ReadAloudContent(
             MediumTonalButton(
                 onClick = { onIntent(ReadBookIntent.ReadAloudNextParagraph) },
                 icon = Icons.Default.SkipNext,
-                text = stringResource(R.string.next_sentence),
+                contentDescription = stringResource(R.string.next_sentence),
             )
         }
 
@@ -157,42 +168,97 @@ fun ReadAloudContent(
             },
         )
 
-        TinySliderSettingItem(
-            title = stringResource(R.string.read_aloud_speed),
-            value = ttsSpeechRate.toFloat(),
-            valueRange = 0f..80f,
-            steps = 79,
-            enabled = !state.readAloudTtsFollowSys,
-            onValueChange = {
-                onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it.toInt()))
+        if (!state.readAloudTtsFollowSys) {
+            Spacer(Modifier.height(8.dp))
+            PrecisionStepperSettingItem(
+                title = stringResource(R.string.read_aloud_speed),
+                value = (ttsSpeechRate + 5) / 10f,
+                valueRange = 0.5f..8.5f,
+                stepSize = 0.1f,
+                defaultValue = 1.0f,
+                onValueChange = { newMultiplier ->
+                    val rate = ((newMultiplier * 10f) - 5f).roundToInt().coerceIn(0, 80)
+                    onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(rate))
+                },
+            )
+
+            Spacer(Modifier.height(8.dp))
+            PrecisionStepperSettingItem(
+                title = stringResource(R.string.read_aloud_pitch),
+                value = ttsPitch / 10f,
+                valueRange = 0.5f..2.0f,
+                stepSize = 0.1f,
+                defaultValue = 1.0f,
+                onValueChange = { newPitch ->
+                    val pitch = (newPitch * 10f).roundToInt().coerceIn(5, 20)
+                    onIntent(ReadBookIntent.SetReadAloudTtsPitch(pitch))
+                },
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        TinySwitchSettingItem(
+            title = stringResource(R.string.tts_background_music),
+            checked = state.readAloudTtsBgmEnabled,
+            onCheckedChange = {
+                onIntent(ReadBookIntent.SetReadAloudTtsBgmEnabled(it))
             },
         )
+
+        if (state.readAloudTtsBgmEnabled) {
+            Spacer(Modifier.height(8.dp))
+            PrecisionStepperSettingItem(
+                title = stringResource(R.string.tts_background_music_volume),
+                value = state.readAloudTtsBgmVolume.toFloat(),
+                valueRange = 0f..100f,
+                stepSize = 5f,
+                defaultValue = 30f,
+                valueFormat = { "${it.roundToInt()}%" },
+                onValueChange = { newVol ->
+                    onIntent(ReadBookIntent.SetReadAloudTtsBgmVolume(newVol.roundToInt()))
+                },
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
         ) {
             ActionButton(
                 icon = Icons.Default.Menu,
                 label = stringResource(R.string.main_menu),
                 onClick = onOpenMainMenu,
+                modifier = Modifier.weight(1f),
             )
             ActionButton(
                 icon = Icons.AutoMirrored.Filled.List,
                 label = stringResource(R.string.chapter_list),
                 onClick = onOpenChapterList,
+                modifier = Modifier.weight(1f),
+            )
+            ActionButton(
+                icon = Icons.Default.Headphones,
+                label = stringResource(R.string.audiobook_mode),
+                onClick = onOpenAudiobookMode,
+                modifier = Modifier.weight(1f),
             )
             ActionButton(
                 icon = Icons.Default.VisibilityOff,
                 label = stringResource(R.string.to_backstage),
                 onClick = onGoToBackground,
+                modifier = Modifier.weight(1f),
             )
             ActionButton(
                 icon = Icons.Default.Settings,
                 label = stringResource(R.string.setting),
                 onClick = onShowReadAloudConfig,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -203,19 +269,25 @@ private fun ActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        MediumTonalButton(
+        SmallTonalButton(
             onClick = onClick,
             icon = icon,
             contentDescription = label,
+            modifier = Modifier.size(40.dp),
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }

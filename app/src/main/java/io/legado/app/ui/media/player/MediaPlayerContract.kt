@@ -3,6 +3,9 @@ package io.legado.app.ui.media.player
 import androidx.compose.runtime.Stable
 import io.legado.app.domain.model.MediaContentKind
 import io.legado.app.domain.model.MediaProtocol
+import io.legado.app.help.media.subtitle.SttEngineMode
+import io.legado.app.help.media.subtitle.SubtitleCue
+import io.legado.app.help.media.subtitle.SubtitleDisplayMode
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -54,6 +57,27 @@ data class MediaPlayerUiState(
     val subtitleBottomPaddingDp: Int = 0,
     val subtitleFontWeight: Int = 1,
     val gestureIndicator: MediaGestureIndicator? = null,
+    val isGeneratingStt: Boolean = false,
+    val sttStatusMessage: String? = null,
+    val isTranslatingSubtitles: Boolean = false,
+    val subtitleTranslationProgress: Float = 0f,
+    val subtitleDisplayMode: SubtitleDisplayMode = SubtitleDisplayMode.VIETNAMESE_ONLY,
+    val subtitleSyncOffsetMs: Long = 0L,
+    val activeSubtitleCues: ImmutableList<SubtitleCue> = persistentListOf(),
+    val showSttOptionsSheet: Boolean = false,
+    val selectedSttEngine: SttEngineMode = SttEngineMode.VIDEO_OCR,
+    val selectedSttLanguage: String = "auto",
+    val selectedSttAiModelId: String? = null,
+    val availableAiModels: ImmutableList<Pair<String, String>> = persistentListOf(),
+    val customSubtitleLabel: String? = null,
+    val showSubtitleTranslationSheet: Boolean = false,
+    val selectedSubtitleTargetLanguage: String = "vi",
+    val selectedSubtitleProvider: String = io.legado.app.domain.model.TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
+    val selectedSubtitleAiModelId: String? = null,
+    val selectedSubtitleCustomPrompt: String? = null,
+    val selectedSubtitlePromptPresetId: String? = null,
+    val autoRealtimeSubtitles: Boolean = true,
+    val isRealtimePipelining: Boolean = false,
 )
 
 @Stable
@@ -109,6 +133,7 @@ sealed interface MediaPlayerIntent {
     data class SetAutoPlay(val enabled: Boolean) : MediaPlayerIntent
     data class SetAutoNext(val enabled: Boolean) : MediaPlayerIntent
     data class SetAutoEnterPipOnExit(val enabled: Boolean) : MediaPlayerIntent
+    data class SetAutoRealtimeSubtitles(val enabled: Boolean) : MediaPlayerIntent
     data class SetResumePosition(val enabled: Boolean) : MediaPlayerIntent
     data class SetSeekForwardSeconds(val seconds: Int) : MediaPlayerIntent
     data class SetSeekBackwardSeconds(val seconds: Int) : MediaPlayerIntent
@@ -136,6 +161,31 @@ sealed interface MediaPlayerIntent {
     ) : MediaPlayerIntent
 
     data class PlayerFailed(val message: String) : MediaPlayerIntent
+    data class LoadCustomSubtitle(val uri: android.net.Uri) : MediaPlayerIntent
+    data class ShowSttOptionsSheet(val show: Boolean) : MediaPlayerIntent
+    data class SelectSttEngine(val engine: SttEngineMode) : MediaPlayerIntent
+    data class SelectSttLanguage(val langCode: String) : MediaPlayerIntent
+    data class SelectSttAiModel(val modelId: String) : MediaPlayerIntent
+    data class StartSttGeneration(val autoTranslate: Boolean = true) : MediaPlayerIntent
+    data object CancelSttGeneration : MediaPlayerIntent
+    data class ShowSubtitleTranslationSheet(val show: Boolean) : MediaPlayerIntent
+    data class SelectSubtitleTargetLanguage(val targetLang: String) : MediaPlayerIntent
+    data class SelectSubtitleTranslationProvider(val provider: String) : MediaPlayerIntent
+    data class SelectSubtitleAiModel(val modelId: String?) : MediaPlayerIntent
+    data class SetSubtitleCustomPrompt(val prompt: String?) : MediaPlayerIntent
+    data class SelectSubtitlePromptPreset(val presetId: String?) : MediaPlayerIntent
+    data class TranslateCurrentSubtitleWithOptions(
+        val targetLanguage: String,
+        val provider: String,
+        val aiModelId: String? = null,
+        val customPrompt: String? = null,
+    ) : MediaPlayerIntent
+    data object TranslateCurrentSubtitle : MediaPlayerIntent
+    data class SetSubtitleDisplayMode(val mode: SubtitleDisplayMode) : MediaPlayerIntent
+    data class AdjustSubtitleSyncOffset(val deltaMs: Long) : MediaPlayerIntent
+    data object ResetSubtitleSyncOffset : MediaPlayerIntent
+    data object RequestPickSubtitleFile : MediaPlayerIntent
+    data object ForceRestartRealtimeSubtitles : MediaPlayerIntent
 }
 
 sealed interface MediaPlayerEffect {
@@ -144,6 +194,7 @@ sealed interface MediaPlayerEffect {
     data object ExitAfterStop : MediaPlayerEffect
     data object StartDownloadService : MediaPlayerEffect
     data object OpenDownloads : MediaPlayerEffect
+    data object PickSubtitleFile : MediaPlayerEffect
     data class ShowMessage(val message: String) : MediaPlayerEffect
     data class OpenExternal(val url: String) : MediaPlayerEffect
     data class SetFullscreen(val enabled: Boolean) : MediaPlayerEffect

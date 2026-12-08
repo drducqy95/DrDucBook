@@ -36,13 +36,17 @@ class OnlineBookSourceRepository {
         }
 
         val html = try {
-            okHttpClient.newCallStrResponse {
-                url(url)
-                header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-                header("Referer", "https://www.yckceo.com/yuedu/shuyuan/index.html")
-            }.body ?: return@withContext emptyList()
-        } catch (_: Throwable) {
-            return@withContext emptyList()
+            okHttpClient.newBuilder()
+                .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+                .newCallStrResponse {
+                    url(url)
+                    header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                    header("Referer", "https://www.yckceo.com/yuedu/shuyuan/index.html")
+                }.body ?: throw java.io.IOException("Máy chủ YCKCEO không trả về dữ liệu")
+        } catch (e: Throwable) {
+            throw java.io.IOException("Không thể kết nối đến máy chủ YCKCEO (${e.localizedMessage ?: "Hết thời gian chờ"}). Máy chủ hiện đang bảo trì hoặc mạng bị gián đoạn.", e)
         }
 
         parseYckceoHtml(html)
@@ -118,72 +122,89 @@ class OnlineBookSourceRepository {
     suspend fun getMiaoGongZiBundles(): List<OnlineSourceCollectionItem> = withContext(Dispatchers.IO) {
         listOf(
             OnlineSourceCollectionItem(
-                title = "喵公子全量精品书源",
+                title = "喵公子 1886 优选全能书源",
                 description = "Kho nguồn chất lượng cao tổng hợp từ Miao Gong Zi, duy trì cập nhật thường xuyên, lọc sạch quảng cáo.",
-                sourceCount = 1850,
-                updateTime = "2026-09",
-                downloadUrl = "https://yuedu.miaogongzi.net/shuyuan/all.json",
+                sourceCount = 1886,
+                updateTime = "2026-10",
+                downloadUrl = "https://raw.githubusercontent.com/mgz0227/yuedushuyuan/master/1886shuyuan.json",
                 author = "喵公子 (Miao Gong Zi)",
+            ),
+            OnlineSourceCollectionItem(
+                title = "喵公子 3400+ 全量书源",
+                description = "Bộ sưu tập đồ sộ bao phủ toàn bộ thể loại truyện chữ, tiểu thuyết mạng, tiên hiệp, đô thị.",
+                sourceCount = 3400,
+                updateTime = "2026-10",
+                downloadUrl = "https://raw.githubusercontent.com/mgz0227/yuedushuyuan/master/3400shuyuan.json",
+                author = "喵公子",
+            ),
+            OnlineSourceCollectionItem(
+                title = "喵公子 1071 精选书源",
+                description = "Nguồn tuyển chọn kỹ lưỡng, độ ổn định cực cao, parse mục lục và nội dung chuẩn xác.",
+                sourceCount = 1071,
+                updateTime = "2026-10",
+                downloadUrl = "https://raw.githubusercontent.com/mgz0227/yuedushuyuan/master/1071shuyuan.json",
+                author = "喵公子",
+            ),
+            OnlineSourceCollectionItem(
+                title = "喵公子 1517 常用书源",
+                description = "Tổng hợp các nguồn có trang Khám phá (Discovery) phong phú, phân loại bảng xếp hạng chi tiết.",
+                sourceCount = 1517,
+                updateTime = "2026-10",
+                downloadUrl = "https://raw.githubusercontent.com/mgz0227/yuedushuyuan/master/1517shuyuan.json",
+                author = "喵公子",
+            ),
+            OnlineSourceCollectionItem(
+                title = "喵公子 聚合API优质源 (番茄/七猫...)",
+                description = "Gói nguồn chuyên khai thác API chính hãng, tốc độ tải nhanh như chớp, đầy đủ phân trang.",
+                sourceCount = 260,
+                updateTime = "2026-10",
+                downloadUrl = "https://raw.githubusercontent.com/mgz0227/yuedushuyuan/master/hffsy1227.json",
+                author = "喵公子",
             ),
             OnlineSourceCollectionItem(
                 title = "XIU2 精品书源 (Toàn diện)",
                 description = "Nguồn truyện chất lượng cao số 1 cộng đồng Legado, tốc độ tải nhanh, hỗ trợ đầy đủ tìm kiếm và khám phá.",
                 sourceCount = 360,
-                updateTime = "2026-09",
-                downloadUrl = "https://fastly.jsdelivr.net/gh/XIU2/Yuedu@master/shuyuan.json",
+                updateTime = "2026-10",
+                downloadUrl = "https://raw.githubusercontent.com/XIU2/Yuedu/master/shuyuan",
                 author = "XIU2",
-            ),
-            OnlineSourceCollectionItem(
-                title = "一程书源 (Yicheng)",
-                description = "Nguồn tuyển chọn kỹ lưỡng, độ ổn định cực cao, parse mục lục và nội dung chuẩn xác.",
-                sourceCount = 420,
-                updateTime = "2026-09",
-                downloadUrl = "https://gitee.com/yc-0/yuedu/raw/master/yicheng.json",
-                author = "一程",
-            ),
-            OnlineSourceCollectionItem(
-                title = "喵公子发现精选源",
-                description = "Tổng hợp các nguồn có trang Khám phá (Discovery) phong phú, phân loại bảng xếp hạng chi tiết.",
-                sourceCount = 280,
-                updateTime = "2026-09",
-                downloadUrl = "https://yuedu.miaogongzi.net/shuyuan/faxian.json",
-                author = "喵公子",
-            ),
-            OnlineSourceCollectionItem(
-                title = "破冰精品书源 (Pobing)",
-                description = "Gói nguồn truyện chuyên văn học, tiểu thuyết mạng, tiên hiệp, huyền huyễn chọn lọc.",
-                sourceCount = 310,
-                updateTime = "2026-08",
-                downloadUrl = "https://yuedu.miaogongzi.net/shuyuan/pobing.json",
-                author = "破冰",
-            ),
-            OnlineSourceCollectionItem(
-                title = "小寒漫画精选 (Manga/Comic)",
-                description = "Chuyên nguồn truyện tranh tranh màu, manga, manhwa chất lượng cao.",
-                sourceCount = 95,
-                updateTime = "2026-09",
-                downloadUrl = "https://yuedu.miaogongzi.net/shuyuan/manhua.json",
-                author = "小寒",
-            ),
-            OnlineSourceCollectionItem(
-                title = "有声听书精选 (Audiobook)",
-                description = "Tổng hợp nguồn sách nói, audio kịch truyền thanh, radio online chất lượng cao.",
-                sourceCount = 68,
-                updateTime = "2026-09",
-                downloadUrl = "https://yuedu.miaogongzi.net/shuyuan/yousheng.json",
-                author = "喵公子",
             )
         )
     }
 
     suspend fun importFromUrl(url: String): Int = withContext(Dispatchers.IO) {
-        val json = okHttpClient.newCallStrResponse {
-            url(url)
-            header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-            header("Referer", "https://www.yckceo.com/")
-        }.body ?: throw IllegalStateException("Không nhận được dữ liệu từ máy chủ")
+        val candidateUrls = if (url.startsWith("https://raw.githubusercontent.com/")) {
+            listOf(
+                url,
+                "https://gh-proxy.com/$url",
+                "https://ghproxy.net/$url",
+                url.replace("raw.githubusercontent.com", "raw.gitmirror.com")
+            )
+        } else {
+            listOf(url)
+        }
 
-        importFromJson(json)
+        var lastError: Throwable? = null
+        for (targetUrl in candidateUrls) {
+            try {
+                val json = okHttpClient.newCallStrResponse {
+                    url(targetUrl)
+                    header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                    if (targetUrl.contains("yckceo.com")) {
+                        header("Referer", "https://www.yckceo.com/")
+                    }
+                }.body
+                if (!json.isNullOrBlank()) {
+                    return@withContext importFromJson(json)
+                }
+            } catch (t: Throwable) {
+                lastError = t
+            }
+        }
+
+        throw IllegalStateException(
+            "Không nhận được dữ liệu từ máy chủ: ${lastError?.localizedMessage ?: "Kết nối thất bại"}"
+        )
     }
 
     suspend fun importFromJson(jsonStr: String): Int = withContext(Dispatchers.IO) {
@@ -193,8 +214,19 @@ class OnlineBookSourceRepository {
                 GSON.fromJsonArray<BookSource>(trimmed).getOrThrow()
             }
             trimmed.startsWith("{") -> {
-                val single = GSON.fromJsonObject<BookSource>(trimmed).getOrThrow()
-                listOf(single)
+                val singleResult = GSON.fromJsonObject<BookSource>(trimmed)
+                if (singleResult.isSuccess && !singleResult.getOrThrow().bookSourceUrl.isNullOrBlank()) {
+                    listOf(singleResult.getOrThrow())
+                } else {
+                    // Try to unwrap if inside {"data": [...]} or {"sources": [...]}
+                    val root = org.json.JSONObject(trimmed)
+                    val array = root.optJSONArray("data") ?: root.optJSONArray("sources") ?: root.optJSONArray("list")
+                    if (array != null) {
+                        GSON.fromJsonArray<BookSource>(array.toString()).getOrThrow()
+                    } else {
+                        listOf(singleResult.getOrThrow())
+                    }
+                }
             }
             else -> throw IllegalArgumentException("Dữ liệu không phải JSON nguồn truyện hợp lệ")
         }

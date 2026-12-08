@@ -38,6 +38,8 @@ import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.exoplayer.InputStreamDataSource
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.help.text.SpeechTextMapping
+import io.legado.app.help.text.compactSpeechTextWithOffsets
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.model.analyzeRule.AnalyzeUrl
@@ -45,6 +47,7 @@ import io.legado.app.ui.book.read.page.entities.TextChapter
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.config.readConfig.ReadConfig
 import io.legado.app.utils.FileUtils
+import io.legado.app.help.coroutine.ReadAloudWatchdog
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.servicePendingIntent
@@ -79,6 +82,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     private val exoPlayer: ExoPlayer by lazy {
         ExoPlayer.Builder(this).build()
     }
+    private val bufferingWatchdog by lazy { ReadAloudWatchdog(lifecycleScope) }
 
     // 改为外部存储
     private val ttsFolderPath: String by lazy {
@@ -115,6 +119,7 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     override fun onDestroy() {
         super.onDestroy()
+        bufferingWatchdog.disarm()
         downloadTask?.cancel()
         exoPlayer.release()
         cache.release()
@@ -143,6 +148,8 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     override fun playStop() {
+        bufferingWatchdog.disarm()
+        io.legado.app.model.audio.TtsBgmPlayer.unduck()
         exoPlayer.stop()
         playIndexJob?.cancel()
     }
@@ -168,7 +175,9 @@ class HttpReadAloudService : BaseReadAloudService(),
         downloadTask = execute {
             downloadTaskActiveLock.withLock {
                 ensureActive()
-                val httpTts = ReadAloud.httpTTS ?: throw NoStackTraceException("tts is null")
+                val httpTts = ReadAloud.httpTTS
+                    ?: ReadAloud.ttsEngine?.toLongOrNull()?.let { appDb.httpTTSDao.get(it) }
+                    ?: throw NoStackTraceException("tts is null")
                 
                 contentList.forEachIndexed { index, content ->
                     ensureActive()
@@ -310,7 +319,9 @@ class HttpReadAloudService : BaseReadAloudService(),
         downloadTask = execute {
             downloadTaskActiveLock.withLock {
                 ensureActive()
-                val httpTts = ReadAloud.httpTTS ?: throw NoStackTraceException("tts is null")
+                val httpTts = ReadAloud.httpTTS
+                    ?: ReadAloud.ttsEngine?.toLongOrNull()?.let { appDb.httpTTSDao.get(it) }
+                    ?: throw NoStackTraceException("tts is null")
                 val downloaderChannel = Channel<Downloader>()
                 launch {
                     for (downloader in downloaderChannel) {
@@ -445,6 +456,21 @@ class HttpReadAloudService : BaseReadAloudService(),
     ): InputStream? {
         while (true) {
             try {
+                if (httpTts.url.startsWith(io.legado.app.help.vbook.VbookTtsEngine.URI_SCHEME)) {
+                    val uri = Uri.parse(httpTts.url)
+                    val pluginId = uri.host?.takeIf(String::isNotBlank)
+                        ?: uri.path?.trim('/')?.takeIf(String::isNotBlank)
+                        ?: throw java.io.IOException("Mã plugin VBook TTS không hợp lệ: ${httpTts.url}")
+                    val voice = uri.getQueryParameter("voice").orEmpty()
+                    val stream = io.legado.app.help.vbook.VbookTtsEngine.synthesize(
+                        context = this,
+                        pluginId = pluginId,
+                        voice = voice,
+                        text = speakText,
+                    )
+                    downloadErrorNo = 0
+                    return stream
+                }
                 val analyzeUrl = AnalyzeUrl(
                     httpTts.url,
                     speakText = speakText,
@@ -583,6 +609,7 @@ class HttpReadAloudService : BaseReadAloudService(),
 
 
     override fun pauseReadAloud(abandonFocus: Boolean) {
+        bufferingWatchdog.disarm()
         super.pauseReadAloud(abandonFocus)
         kotlin.runCatching {
             playIndexJob?.cancel()
@@ -606,11 +633,11 @@ class HttpReadAloudService : BaseReadAloudService(),
         playIndexJob?.cancel()
         if (textChapter == null) return
         val trackedSpeak = nowSpeak
-        val trackedReadAloudNumber = readAloudNumber
         val trackedParagraphStartPos = paragraphStartPos
+        val paragraphBase = chapterOffsetForParagraph(trackedSpeak)
         playIndexJob = lifecycleScope.launch {
             if (exoPlayer.duration <= 0) {
-                upTtsProgress(trackedReadAloudNumber + 1)
+                upTtsProgress(paragraphBase + trackedParagraphStartPos + 1)
                 return@launch
             }
             var sourceText = contentList.getOrNull(trackedSpeak).orEmpty()
@@ -630,21 +657,20 @@ class HttpReadAloudService : BaseReadAloudService(),
             ) {
                 val duration = exoPlayer.duration
                 if (duration <= 0) break
-                val normalizedOffset = (speakTextLength * exoPlayer.currentPosition / duration)
+                val compensatedPos = (exoPlayer.currentPosition - 120L).coerceAtLeast(0L)
+                val normalizedOffset = (speakTextLength * compensatedPos / duration)
                     .toInt()
                     .coerceIn(0, speakTextLength)
                 val originalStart = mapping.originalOffsetFor(
                     normalizedOffset = normalizedOffset,
                     fallback = trackedParagraphStartPos + normalizedOffset,
                 )
-                val chapterPosition = trackedReadAloudNumber + originalStart - trackedParagraphStartPos
+                val chapterPosition = paragraphBase + originalStart
+                readAloudNumber = chapterPosition
                 updateReadAloudProgressSnapshot(chapterPosition + 1)
-                if (moveToReadAloudPage(chapterPosition)) {
-                    upTtsProgress(chapterPosition + 1)
-                } else {
-                    upTtsProgress(chapterPosition + 1)
-                }
-                delay(120)
+                moveToReadAloudPage(chapterPosition)
+                upTtsProgress(chapterPosition + 1)
+                delay(100)
             }
         }
     }
@@ -663,26 +689,51 @@ class HttpReadAloudService : BaseReadAloudService(),
         }
     }
 
+    override fun upPitch(reset: Boolean) {
+        val speed = if (ReadConfig.ttsFollowSys) 1f else (ReadConfig.ttsSpeechRate + 5) / 10f
+        val pitch = if (ReadConfig.ttsFollowSys) 1f else ReadConfig.pitchPlay
+        exoPlayer.playbackParameters = androidx.media3.common.PlaybackParameters(
+            speed.coerceIn(0.25f, 3f),
+            pitch.coerceIn(0.5f, 2f)
+        )
+    }
+
     override fun onPlaybackStateChanged(playbackState: Int) {
         super.onPlaybackStateChanged(playbackState)
         when (playbackState) {
             Player.STATE_IDLE -> {
                 // 空闲
+                bufferingWatchdog.disarm()
+                io.legado.app.model.audio.TtsBgmPlayer.unduck()
             }
 
             Player.STATE_BUFFERING -> {
                 // 缓冲中
+                io.legado.app.model.audio.TtsBgmPlayer.unduck()
+                bufferingWatchdog.armFixed(8000L) {
+                    AppLog.put("HttpTTS buffering quá 8s, tự động chuyển đoạn tiếp theo")
+                    updateNextPos()
+                    exoPlayer.stop()
+                    exoPlayer.clearMediaItems()
+                    if (!pause) {
+                        play()
+                    }
+                }
             }
 
             Player.STATE_READY -> {
                 // 准备好
+                bufferingWatchdog.disarm()
                 if (pause) return
+                io.legado.app.model.audio.TtsBgmPlayer.duck()
                 exoPlayer.play()
                 upPlayPos()
             }
 
             Player.STATE_ENDED -> {
                 // 结束
+                bufferingWatchdog.disarm()
+                io.legado.app.model.audio.TtsBgmPlayer.unduck()
                 playErrorNo = 0
                 val interval = ReadConfig.ttsParagraphInterval.toLong()
                 if (interval > 0) {
@@ -738,6 +789,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     override fun onPlayerError(error: PlaybackException) {
+        bufferingWatchdog.disarm()
         super.onPlayerError(error)
         AppLog.put("朗读错误\n${contentList[nowSpeak]}", error)
         deleteCurrentSpeakFile()
@@ -776,9 +828,9 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     private fun skipNonSpeechParagraphs(): Boolean {
         while (nowSpeak in contentList.indices && !isSpeakableText(contentList[nowSpeak])) {
-            readAloudNumber += contentList[nowSpeak].length + 1 - paragraphStartPos
-            paragraphStartPos = 0
             nowSpeak++
+            paragraphStartPos = 0
+            readAloudNumber = chapterOffsetForParagraph(nowSpeak)
         }
         return nowSpeak in contentList.indices
     }

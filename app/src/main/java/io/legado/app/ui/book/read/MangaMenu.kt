@@ -29,14 +29,26 @@ import io.legado.app.utils.loadAnimation
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.visible
+import io.legado.app.domain.usecase.TranslateDynamicUiTextUseCase
+import io.legado.app.domain.usecase.containsCjk
+import io.legado.app.ui.config.translation.TranslationConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 class MangaMenu @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-) : FrameLayout(context, attrs) {
+) : FrameLayout(context, attrs), KoinComponent {
     private val binding = ViewMangaMenuBinding.inflate(LayoutInflater.from(context), this, true)
     private val callBack: CallBack get() = activity as CallBack
     var canShowMenu: Boolean = false
+    private val translateDynamicUiTextUseCase: TranslateDynamicUiTextUseCase by inject()
+    private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private val sourceMenu by lazy {
         PopupMenu(context, binding.tvSourceAction).apply {
@@ -166,15 +178,60 @@ class MangaMenu @JvmOverloads constructor(
 
     fun upBookView() {
         binding.titleBar.title = " "
-        binding.tvBookName.text = ReadManga.book?.name
+        val book = ReadManga.book
+        val bookName = book?.name.orEmpty()
+        val cachedBookName = translateDynamicUiTextUseCase.peekCachedTranslation(bookName)
+        binding.tvBookName.text = cachedBookName ?: bookName
+
         updateSourceActionDescription()
+        val rawChapterTitle = ReadManga.curMangaChapter?.chapter?.title?.takeIf(String::isNotBlank)
+            ?: book?.durChapterTitle.orEmpty()
+        val cachedChapterTitle = translateDynamicUiTextUseCase.peekCachedTranslation(rawChapterTitle)
+        binding.tvChapterName.text = cachedChapterTitle ?: rawChapterTitle
+
         ReadManga.curMangaChapter?.let {
-            binding.tvChapterName.text = ReadManga.book?.durChapterTitle
             binding.tvPre.isEnabled = ReadManga.durChapterIndex != 0
             binding.tvNext.isEnabled =
                 ReadManga.durChapterIndex != ReadManga.simulatedChapterSize - 1
         } ?: let {
             binding.tvChapterUrl.gone()
+        }
+
+        if (TranslationConfig.dynamicUiTranslationEnabled && book != null) {
+            val scopeKey = "book:${book.bookUrl}"
+            if (bookName.containsCjk() && cachedBookName == null) {
+                coroutineScope.launch(Dispatchers.IO) {
+                    val translatedName = translateDynamicUiTextUseCase.executeBookName(
+                        scopeKey = scopeKey,
+                        originalText = bookName,
+                        book = book,
+                    ).getOrNull()
+                    if (!translatedName.isNullOrBlank() && translatedName != bookName) {
+                        withContext(Dispatchers.Main) {
+                            if (ReadManga.book?.bookUrl == book.bookUrl) {
+                                binding.tvBookName.text = translatedName
+                            }
+                        }
+                    }
+                }
+            }
+            if (rawChapterTitle.containsCjk() && cachedChapterTitle == null) {
+                coroutineScope.launch(Dispatchers.IO) {
+                    val translatedTitle = translateDynamicUiTextUseCase.executeChapterTitle(
+                        scopeKey = scopeKey,
+                        originalText = rawChapterTitle,
+                        book = book,
+                        chapterIndex = ReadManga.durChapterIndex,
+                    ).getOrNull()
+                    if (!translatedTitle.isNullOrBlank() && translatedTitle != rawChapterTitle) {
+                        withContext(Dispatchers.Main) {
+                            if (ReadManga.book?.bookUrl == book.bookUrl) {
+                                binding.tvChapterName.text = translatedTitle
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

@@ -20,6 +20,9 @@ class AccountEntitlementUseCase(
         kind: AccountQuotaKind,
         operationIds: Collection<String>,
     ): AccountQuotaUsage {
+        if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+            return AccountQuotaUsage(kind = kind, used = 0, limit = null)
+        }
         val session = accountAuthUseCase.currentSession()
         val keys = operationIds
             .asSequence()

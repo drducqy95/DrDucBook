@@ -56,4 +56,6 @@ val appDatabaseModule = module {
     factory<HighlightTagRuleDao> { get<AppDatabase>().highlightTagRuleDao }
     factory<TagGroupRuleDao> { get<AppDatabase>().tagGroupRuleDao }
     factory<MediaDownloadDao> { get<AppDatabase>().mediaDownloadDao }
+    factory<TtsWordReplaceDao> { get<AppDatabase>().ttsWordReplaceDao }
+    factory<GameDao> { get<AppDatabase>().gameDao }
 }

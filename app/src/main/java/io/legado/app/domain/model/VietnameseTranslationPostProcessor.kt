@@ -7,6 +7,12 @@ object VietnameseTranslationPostProcessor {
 
     private val sentenceEnd = setOf('.', '!', '?', '…', '。', '！', '？')
     private val paragraphEnd = setOf('\n', '\r', '\u2028', '\u2029')
+    private val quotedTextRegex = Regex("\"[^\"\\r\\n]+\"|“[^”\\r\\n]+”|«[^»\\r\\n]+»|「[^」\\r\\n]+」|『[^』\\r\\n]+』")
+    private val dialogueAttributionRegex = Regex(
+        """(?i)^\s*(?:[,，、:]?\s*)(?:(?:cô|anh|chị|em|hắn|nàng|ông|bà|người kia)\s*)?(?:nói|hỏi|đáp|trả lời|cười|quát|gào|thầm nghĩ|lẩm bẩm|bảo)\b"""
+    )
+    private val outsideQuotePunctuation = setOf(',', '.', ';', ':', '!', '?', '…', '，', '。', '；', '：', '！', '？', '、')
+    private val inlineDashDialogueBoundary = Regex("""(?<=[.!?…:：。！？])[\t ]+(?=[—–][\t ]*\p{L})""")
 
     private val ROGUE_SCRIPT_REGEX = Regex("[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF\\u200B-\\u200D\\uFFFD]")
     private val ABNORMAL_MIXED_CASE_REGEX = Regex("""\b(\p{Lu})(\p{Ll}+)(\p{Lu}+)(\p{Ll}*)\b""")
@@ -166,6 +172,60 @@ object VietnameseTranslationPostProcessor {
         return next == null || next.isWhitespace() || next in "\"'”’»)]}"
     }
 
+    /** Splits clearly punctuated direct speech while leaving quoted terminology in its sentence. */
+    fun formatDialogueAsLines(text: String): String {
+        if (text.isBlank()) return text
+        if (text.none { it in DIALOGUE_QUOTE_STARTERS }) return splitInlineDashDialogue(text)
+        val output = StringBuilder(text.length)
+        var cursor = 0
+        quotedTextRegex.findAll(text).forEach { match ->
+            if (match.range.first < cursor) return@forEach
+            val quoted = match.value
+            val body = quoted.substring(1, quoted.lastIndex).trim()
+            val suffix = text.substring(match.range.last + 1)
+            if (!isClearlyDirectDialogue(body, suffix)) return@forEach
+
+            val prefix = text.substring(cursor, match.range.first)
+            output.append(prefix.trimEnd(' ', '\t'))
+            if (output.isNotEmpty() && output.last() != '\n' && prefix.isNotBlank()) output.append('\n')
+            output.append(quoted)
+
+            var suffixOffset = match.range.last + 1
+            while (suffixOffset < text.length && text[suffixOffset] in outsideQuotePunctuation) {
+                output.append(text[suffixOffset])
+                suffixOffset++
+            }
+            val remainder = text.substring(suffixOffset)
+            if (remainder.isNotBlank()) {
+                val whitespaceLength = remainder.indexOfFirst { !it.isWhitespace() }
+                val separator = remainder.substring(0, whitespaceLength)
+                if (separator.any { it == '\n' || it == '\r' }) {
+                    output.append(separator.trimStart(' ', '\t'))
+                } else {
+                    output.append('\n')
+                }
+                cursor = suffixOffset + whitespaceLength
+            } else {
+                cursor = text.length
+            }
+        }
+        if (cursor == 0) return splitInlineDashDialogue(text)
+        output.append(text.substring(cursor))
+        return splitInlineDashDialogue(output.toString())
+    }
+
+    private fun splitInlineDashDialogue(text: String): String =
+        inlineDashDialogueBoundary.replace(text, "\n")
+
+    private fun isClearlyDirectDialogue(body: String, suffix: String): Boolean {
+        if (body.isBlank()) return false
+        val last = body.last()
+        if (last == '?' || last == '!' || last == '？' || last == '！') return true
+        val words = body.split(Regex("\\s+")).count(String::isNotBlank)
+        if (last in sentenceEnd && words >= 2) return true
+        return last in setOf(',', '，') && dialogueAttributionRegex.containsMatchIn(suffix)
+    }
+
     private fun nextVisibleChar(text: String, start: Int): Char? {
         var offset = start
         while (offset < text.length) {
@@ -174,6 +234,8 @@ object VietnameseTranslationPostProcessor {
         }
         return null
     }
+
+    private val DIALOGUE_QUOTE_STARTERS = setOf('"', '“', '«', '「', '『')
 
     /** Markup and entities are copied exactly and do not consume the pending capital letter. */
     private fun protectedSpanEnd(text: String, start: Int): Int? {

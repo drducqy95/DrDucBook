@@ -1,14 +1,22 @@
 package io.legado.app.ui.book.read
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -17,6 +25,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drducbook.app.R
 import io.legado.app.data.repository.ReadPreferences
+import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.book.read.sheet.AiRewritePresetConfigSheet
 import io.legado.app.ui.book.read.sheet.AiTextCleanSheet
@@ -86,6 +95,88 @@ fun ReadBookScreen(
     val payDialog = state.activeDialog as? ReadBookDialog.ConfirmChapterPay
     val addToBookshelfDialog = state.activeDialog as? ReadBookDialog.ConfirmAddToBookshelf
     val editTitleDialog = state.activeDialog as? ReadBookDialog.EditChapterTitle
+    val ttsPronounceDialog = state.activeDialog as? ReadBookDialog.AddTtsPronounce
+    val cleanSpamDialog = state.activeDialog as? ReadBookDialog.ConfirmQuickCleanSpam
+
+    if (ttsPronounceDialog != null) {
+        var word by remember(ttsPronounceDialog) { mutableStateOf(ttsPronounceDialog.word) }
+        var replacement by remember(ttsPronounceDialog) { mutableStateOf("") }
+        AppAlertDialog(
+            show = true,
+            onDismissRequest = { onIntent(ReadBookIntent.DismissDialog) },
+            title = "Thêm từ điển phát âm TTS",
+            content = {
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppTextField(
+                        value = word,
+                        onValueChange = { word = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "Từ/Cụm từ gốc",
+                        singleLine = true,
+                    )
+                    AppTextField(
+                        value = replacement,
+                        onValueChange = { replacement = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "Cách đọc/phiên âm thay thế",
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmText = stringResource(R.string.save),
+            onConfirm = {
+                if (word.isNotBlank()) {
+                    onIntent(ReadBookIntent.SaveTtsPronounce(word.trim(), replacement.trim()))
+                }
+                onIntent(ReadBookIntent.DismissDialog)
+            },
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { onIntent(ReadBookIntent.DismissDialog) },
+        )
+    }
+
+    if (cleanSpamDialog != null) {
+        var cleanScopeGlobal by remember(cleanSpamDialog) { mutableStateOf(false) }
+        AppAlertDialog(
+            show = true,
+            onDismissRequest = { onIntent(ReadBookIntent.DismissDialog) },
+            title = "Lọc rác / Xoá nội dung thừa",
+            content = {
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Bạn có chắc muốn tự động xóa bỏ cụm từ/đoạn rác này khỏi nội dung?",
+                        style = LegadoTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = "\"${cleanSpamDialog.text.take(120)}${if (cleanSpamDialog.text.length > 120) "..." else ""}\"",
+                        style = LegadoTheme.typography.bodySmall,
+                        color = LegadoTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { cleanScopeGlobal = !cleanScopeGlobal }
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = cleanScopeGlobal,
+                            onCheckedChange = { cleanScopeGlobal = it },
+                        )
+                        Text(
+                            text = "Áp dụng toàn cục (tất cả các sách)",
+                            style = LegadoTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            },
+            confirmText = "Lọc rác ngay",
+            onConfirm = {
+                onIntent(ReadBookIntent.SaveQuickCleanSpam(cleanSpamDialog.text, cleanScopeGlobal))
+                onIntent(ReadBookIntent.DismissDialog)
+            },
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { onIntent(ReadBookIntent.DismissDialog) },
+        )
+    }
 
     if (editTitleDialog != null) {
         var editedTitle by remember(editTitleDialog) { mutableStateOf(editTitleDialog.currentTitle) }
@@ -602,4 +693,57 @@ fun ReadBookScreen(
         onAction = { reminder -> reminder.actionIntent?.let { onIntent(it) } },
         onDismiss = { onIntent(ReadBookIntent.DismissReminder) },
     )
+
+    if (state.isInitFinish && state.curTextChapter == null && !state.msg.isNullOrBlank()) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+                ),
+                elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.load_book_content_error, state.msg.orEmpty()),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                    ) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onBack
+                        ) {
+                            Text(stringResource(R.string.back))
+                        }
+                        androidx.compose.material3.Button(
+                            onClick = { onIntent(ReadBookIntent.RefreshCurrentChapter) }
+                        ) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

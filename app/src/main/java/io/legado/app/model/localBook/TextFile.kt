@@ -474,12 +474,14 @@ class TextFile(private var book: Book) {
      */
     private fun getTocRules(): List<TxtTocRule> {
         var rules = appDb.txtTocRuleDao.enabled
-        if (appDb.txtTocRuleDao.count == 0) {
-            rules = DefaultData.txtTocRules.apply {
-                appDb.txtTocRuleDao.insert(*this.toTypedArray())
-            }.filter {
-                it.enable
+        if (appDb.txtTocRuleDao.count == 0 || rules.none { it.id in listOf(-50L, -51L, -52L) }) {
+            val defaults = DefaultData.txtTocRules
+            defaults.forEach { dRule ->
+                if (appDb.txtTocRuleDao.get(dRule.id) == null) {
+                    appDb.txtTocRuleDao.insert(dRule)
+                }
             }
+            rules = appDb.txtTocRuleDao.enabled
         }
         return rules
     }

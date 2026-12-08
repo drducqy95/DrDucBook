@@ -42,8 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -78,6 +80,23 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
+
+private fun DrawScope.drawGlassReflection(alpha: Float) {
+    if (size.height <= 0f || alpha <= 0f) return
+
+    drawRect(
+        brush = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0f to Color.White.copy(alpha = alpha),
+                0.16f to Color.White.copy(alpha = alpha * 0.3f),
+                0.5f to Color.Transparent,
+                1f to Color.Transparent,
+            ),
+            startY = 0f,
+            endY = size.height,
+        ),
+    )
+}
 
 @Composable
 fun RowScope.FloatingBottomBarItem(
@@ -157,7 +176,10 @@ fun FloatingBottomBarAction(
                         color = Color.Black.copy(if (isInLightTheme) 0.1f else 0.2f)
                     )
                 },
-                onDrawSurface = { drawRect(containerColor) }
+                onDrawSurface = {
+                    drawRect(containerColor)
+                    if (isBlurEnabled) drawGlassReflection(alpha = 0.14f)
+                }
             ),
         contentAlignment = Alignment.Center,
         content = content,
@@ -354,7 +376,10 @@ fun FloatingBottomBar(
                             scaleY = scale
                         }
                     },
-                    onDrawSurface = { drawRect(containerColor) }
+                    onDrawSurface = {
+                        drawRect(containerColor)
+                        if (isBlurEnabled) drawGlassReflection(alpha = 0.11f)
+                    }
                 )
                 .then(
                     if (isBlurEnabled && interactiveHighlight != null) {
@@ -497,6 +522,7 @@ fun FloatingBottomBar(
                                 },
                                 alpha = 1f - progress
                             )
+                            drawGlassReflection(alpha = 0.12f * progress)
                             drawRect(Color.Black.copy(alpha = 0.03f * progress))
                         }
                     )

@@ -1,5 +1,8 @@
 package io.legado.app.ui.ai.router
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -26,6 +30,8 @@ import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.settingItem.ClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.DropdownListSettingItem
 import io.legado.app.ui.widget.components.settingItem.SettingItem
+import io.legado.app.utils.CookieJsonParser
+import io.legado.app.utils.toastOnUi
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable
@@ -39,6 +45,32 @@ internal fun ProviderConfigEditor(
     onAddCredential: () -> Unit,
     onOpenWebLogin: ((protocol: String, isAddingAccount: Boolean) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val jsonCookiePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                val resolved = CookieJsonParser.resolveCredentialForProtocol(editor.protocol, text)
+                val parsed = CookieJsonParser.parse(text)
+                if (!resolved.isNullOrBlank()) {
+                    onChange(
+                        editor.copy(
+                            apiKey = resolved,
+                            testStatus = AiConnectionStatus.UNVERIFIED,
+                        )
+                    )
+                    val count = parsed?.count ?: 1
+                    context.toastOnUi("Đã nạp thành công $count cookies/token từ file JSON")
+                } else {
+                    context.toastOnUi("Không tìm thấy cookies hoặc token hợp lệ trong file JSON đã chọn")
+                }
+            }.onFailure {
+                context.toastOnUi("Lỗi đọc file: ${it.localizedMessage}")
+            }
+        }
+    }
     var showModelPicker by remember(editor.catalogId, editor.providerProfileId) { mutableStateOf(false) }
     var showAdvanced by remember(editor.catalogId, editor.providerProfileId) { mutableStateOf(false) }
     val modelOptions = editor.discoveredModels.map { option ->
@@ -134,16 +166,31 @@ internal fun ProviderConfigEditor(
             ),
             onValueChange = { onChange(editor.copy(authType = it, testStatus = AiConnectionStatus.UNVERIFIED)) },
         )
-        val isWebProtocol = editor.protocol == AiProtocol.GEMINI_WEB || editor.protocol == AiProtocol.CHATGPT_WEB
-        if (isWebProtocol && onOpenWebLogin != null) {
+        val isWebProtocol = CookieJsonParser.isWebProtocol(editor.protocol) || CookieJsonParser.isWebProvider(editor.catalogId, editor.protocol)
+        if (isWebProtocol) {
+            if (onOpenWebLogin != null) {
+                val webDesc = when (editor.protocol) {
+                    AiProtocol.GEMINI_WEB -> "Mở WebView đăng nhập Google để tự động lấy Cookie"
+                    AiProtocol.CHATGPT_WEB -> "Mở WebView đăng nhập ChatGPT để tự động lấy Token"
+                    AiProtocol.DEEPSEEK_WEB -> "Mở WebView đăng nhập DeepSeek để tự động lấy User Token"
+                    else -> "Mở WebView đăng nhập để tự động lấy Token / Cookie"
+                }
+                ClickableSettingItem(
+                    title = "🌐 Đăng nhập qua trình duyệt (WebView)",
+                    description = webDesc,
+                    onClick = { onOpenWebLogin(editor.protocol, false) },
+                )
+            }
             ClickableSettingItem(
-                title = "🌐 Đăng nhập qua trình duyệt",
-                description = if (editor.protocol == AiProtocol.GEMINI_WEB) {
-                    "Mở WebView đăng nhập Google để tự động lấy Cookie"
-                } else {
-                    "Mở WebView đăng nhập ChatGPT để tự động lấy Token"
+                title = "📁 Nạp Cookies / Token từ file JSON (máy tính)",
+                description = "Nạp file JSON xuất từ EditThisCookie, Cookie-Editor, J2TEAM hoặc DevTools",
+                onClick = {
+                    runCatching {
+                        jsonCookiePickerLauncher.launch("*/*")
+                    }.onFailure {
+                        context.toastOnUi("Không thể mở trình chọn file: ${it.localizedMessage}")
+                    }
                 },
-                onClick = { onOpenWebLogin(editor.protocol, false) },
             )
         }
         if (editor.authType != AiProviderAuthType.NONE) {
@@ -151,12 +198,17 @@ internal fun ProviderConfigEditor(
                 AiProtocol.GEMINI_WEB -> if (editor.hasStoredSecret) {
                     "Cookie mới (để trống để giữ Đã lưu)"
                 } else {
-                    "Google Cookie (__Secure-1PSID)"
+                    "Google Cookie (__Secure-1PSID) hoặc nạp JSON"
                 }
                 AiProtocol.CHATGPT_WEB -> if (editor.hasStoredSecret) {
-                    "Token mới (để trống để giữ Đã lưu)"
+                    "Token/Cookie mới (để trống để giữ Đã lưu)"
                 } else {
                     "Access Token (eyJ...) hoặc Session Cookie"
+                }
+                AiProtocol.DEEPSEEK_WEB -> if (editor.hasStoredSecret) {
+                    "Token/Cookie mới (để trống để giữ Đã lưu)"
+                } else {
+                    "User Token hoặc Cookie DeepSeek Web"
                 }
                 else -> if (editor.hasStoredSecret) {
                     "Token mới (để trống để giữ Đã lưu)"
@@ -176,13 +228,19 @@ internal fun ProviderConfigEditor(
             )
             if (editor.protocol == AiProtocol.GEMINI_WEB) {
                 Text(
-                    text = "💡 Gemini Web hỗ trợ Chế độ Miễn phí 100% không cần Cookie hay đăng nhập. Bạn có thể để trống ô trên, hoặc dán Cookie Google nếu muốn đồng bộ tài khoản cá nhân.",
+                    text = "💡 Gemini Web hỗ trợ Chế độ Miễn phí 100% không cần Cookie hay đăng nhập. Bạn có thể để trống ô trên, hoặc dán/nạp Cookie JSON nếu muốn đồng bộ tài khoản cá nhân.",
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
                 )
             } else if (editor.protocol == AiProtocol.CHATGPT_WEB) {
                 Text(
-                    text = "💡 Đăng nhập ChatGPT qua WebView ở trên, hoặc dán Access Token (bắt đầu bằng eyJ...) / Cookie __Secure-next-auth.session-token.",
+                    text = "💡 Đăng nhập ChatGPT qua WebView ở trên, hoặc nạp file JSON Cookies / dán Access Token (bắt đầu bằng eyJ...).",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (editor.protocol == AiProtocol.DEEPSEEK_WEB) {
+                Text(
+                    text = "💡 Nạp file JSON Cookies từ máy tính hoặc dán trực tiếp User Token (userToken).",
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 )

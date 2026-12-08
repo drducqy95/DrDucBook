@@ -62,6 +62,9 @@ data class AccountAccess(
     val lastSignInAtEpochMillis: Long? = null,
 ) {
     fun effectiveRole(nowEpochMillis: Long = System.currentTimeMillis()): AccountRole {
+        if (io.legado.app.help.config.AppConfig.temporaryAuthBypass && (userId == ANONYMOUS_USER_ID || role == AccountRole.FREE)) {
+            return AccountRole.PREMIUM
+        }
         val hasStarted = roleStartsAtEpochMillis?.let { nowEpochMillis >= it } ?: true
         val hasNotExpired = roleExpiresAtEpochMillis?.let { nowEpochMillis < it } ?: true
         return if (hasStarted && hasNotExpired) role else AccountRole.FREE
@@ -83,7 +86,16 @@ data class AccountAccess(
             permissions = AccountRole.FREE.defaultPermissions,
         )
 
-        fun anonymous(): AccountAccess = defaultFor(userId = ANONYMOUS_USER_ID)
+        fun anonymous(): AccountAccess = if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+            AccountAccess(
+                userId = ANONYMOUS_USER_ID,
+                email = "guest@drducbook.local",
+                role = AccountRole.PREMIUM,
+                permissions = AccountRole.PREMIUM.defaultPermissions,
+            )
+        } else {
+            defaultFor(userId = ANONYMOUS_USER_ID)
+        }
 
         const val ANONYMOUS_USER_ID = "anonymous"
     }

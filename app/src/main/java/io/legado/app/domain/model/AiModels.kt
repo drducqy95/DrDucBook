@@ -25,6 +25,13 @@ object AiProtocol {
     const val COMMAND_CODE = "commandcode"
     const val GEMINI_WEB = "gemini_web"
     const val CHATGPT_WEB = "chatgpt_web"
+    const val QWEN_WEB = "qwen_web"
+    const val DEEPSEEK_WEB = "deepseek_web"
+    const val KIMI_WEB = "kimi_web"
+    const val MIMO_WEB = "mimo_web"
+    @Deprecated("Removed from Web AI providers")
+    const val MUSE_AI = "muse_ai"
+    const val GOOGLE_TRANSLATE_WEB = "google_translate_web"
 }
 
 object AiProviderAuthType {
@@ -491,12 +498,19 @@ data class AiTaskRuntimeOptions(
 }
 
 @Keep
+data class AiMediaAttachment(
+    val mimeType: String,
+    val base64Data: String,
+)
+
+@Keep
 data class AiMessage(
     val role: String,
     val content: String,
     val toolCalls: List<AiToolCall> = emptyList(),
     val toolCallId: String? = null,
-    val name: String? = null
+    val name: String? = null,
+    val attachments: List<AiMediaAttachment> = emptyList(),
 )
 
 @Keep

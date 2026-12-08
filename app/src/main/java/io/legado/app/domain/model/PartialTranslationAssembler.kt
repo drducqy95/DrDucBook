@@ -13,17 +13,24 @@ object PartialTranslationAssembler {
      * @param translatedMap Map of chunk index to translated content
      * @return Mixed content string with translated chunks replacing originals
      */
-    fun assemble(originalChunks: List<TextChunk>, translatedMap: Map<Int, String>): String {
+    fun assemble(
+        originalChunks: List<TextChunk>,
+        translatedMap: Map<Int, String>,
+        targetLanguage: String = "",
+    ): String {
         if (originalChunks.isEmpty()) return ""
 
-        val result = StringBuilder()
-        for (chunk in originalChunks) {
-            val translated = translatedMap[chunk.index]
-            val content = translated ?: ContentChunker.sourceWithLayout(chunk)
-            result.append(content)
+        return buildString {
+            for (chunk in originalChunks) {
+                val translated = translatedMap[chunk.index]
+                TranslationFragmentJoiner.appendFragment(
+                    output = this,
+                    fragment = translated ?: ContentChunker.sourceWithLayout(chunk),
+                    targetLanguage = targetLanguage,
+                    insertMissingSeparator = translated != null && chunk.joinTranslatedWithSpaceBefore,
+                )
+            }
         }
-
-        return result.toString()
     }
 
     /** Builds a display-only preview. Partial values are never persisted as translated chunks. */
@@ -31,16 +38,22 @@ object PartialTranslationAssembler {
         originalChunks: List<TextChunk>,
         translatedMap: Map<Int, String>,
         partialMap: Map<Int, String>,
+        targetLanguage: String = "",
     ): String {
         if (originalChunks.isEmpty()) return ""
         return buildString {
             originalChunks.forEach { chunk ->
-                append(
-                    translatedMap[chunk.index]
-                        ?: partialMap[chunk.index]?.let { partial ->
-                            ContentChunker.previewWithLayout(chunk, partial)
-                        }
-                        ?: ContentChunker.sourceWithLayout(chunk)
+                val translated = translatedMap[chunk.index]
+                val partial = partialMap[chunk.index]
+                val content = translated
+                    ?: partial?.let { ContentChunker.previewWithLayout(chunk, it) }
+                    ?: ContentChunker.sourceWithLayout(chunk)
+                TranslationFragmentJoiner.appendFragment(
+                    output = this,
+                    fragment = content,
+                    targetLanguage = targetLanguage,
+                    insertMissingSeparator = (translated != null || partial != null) &&
+                        chunk.joinTranslatedWithSpaceBefore,
                 )
             }
         }

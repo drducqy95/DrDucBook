@@ -1313,13 +1313,16 @@ class AiToolRepository(
         require(relationship.isNotBlank()) { "relationship is required" }
         val description = args.string("description")?.trim().orEmpty()
         val chapterIndex = args.int("chapterIndex", -1)
+        val (canonicalRelation, defaultAppellation) = io.legado.app.domain.model.StoryRelationshipCatalog.resolveRelationAndAppellation(relationship)
+        val appellation = args.string("appellation")?.trim().orEmpty().ifBlank { defaultAppellation }
 
         val rel = AiTranslationStoryRelationship(
             source = source,
             target = target,
-            relationship = relationship,
+            relationship = canonicalRelation,
             description = description,
             chapterIndex = chapterIndex,
+            appellation = appellation,
         )
         useCase.upsertRelationship(book.bookUrl, rel)
         return GSON.toJson(mapOf("success" to true, "relationship" to rel))

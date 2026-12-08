@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,7 +77,59 @@ import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
+import io.legado.app.help.permission.StoragePermissionUtils
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.koin.androidx.compose.koinViewModel
+
+@Composable
+private fun StoragePermissionBanner(
+    onRequestPermission: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppIcon(
+                imageVector = Icons.Default.FolderOpen,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                AppText(
+                    text = stringResource(R.string.storage_permission_banner_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                AppText(
+                    text = stringResource(R.string.storage_permission_banner_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallTonalButton(
+                        text = stringResource(R.string.storage_permission_banner_btn),
+                        onClick = onRequestPermission
+                    )
+                    SmallPlainButton(
+                        text = stringResource(R.string.storage_permission_banner_dismiss),
+                        onClick = onDismiss
+                    )
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +151,10 @@ private fun ImportBookContent(
     onAddToBookshelf: () -> Unit,
     onItemAddToBookshelf: (ImportBook) -> Unit,
     onDeleteSelection: () -> Unit,
-    onItemClick: (ImportBook) -> Unit
+    onItemClick: (ImportBook) -> Unit,
+    showStorageBanner: Boolean = false,
+    onRequestStoragePermission: () -> Unit = {},
+    onDismissStorageBanner: () -> Unit = {}
 ) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     ListScaffold(
@@ -204,30 +260,38 @@ private fun ImportBookContent(
             topPadding = paddingValues.calculateTopPadding(),
             scrollBehavior = scrollBehavior
         ) {
-            when {
-                state.items.isEmpty() && state.isLoading -> {
-                    AppCircularProgressIndicator(modifier = Modifier
-                        .fillMaxSize()
-                        .wrapContentSize(Alignment.Center))
-                }
-
-                state.items.isEmpty() -> {
-                    EmptyMessage(
-                        modifier = Modifier.fillMaxSize(),
-                        message = stringResource(R.string.empty_msg_import_book)
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (showStorageBanner) {
+                    StoragePermissionBanner(
+                        onRequestPermission = onRequestStoragePermission,
+                        onDismiss = onDismissStorageBanner
                     )
                 }
+                when {
+                    state.items.isEmpty() && state.isLoading -> {
+                        AppCircularProgressIndicator(modifier = Modifier
+                            .fillMaxSize()
+                            .wrapContentSize(Alignment.Center))
+                    }
 
-                else -> {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(state.items, key = { it.selectionId }) { item ->
-                            ImportBookItem(
-                                modifier = Modifier.animateItem(),
-                                item = item,
-                                isSelected = item.selectionId in state.selectedIds,
-                                onClick = { onItemClick(item) },
-                                onAddToBookshelf = { onItemAddToBookshelf(item) }
-                            )
+                    state.items.isEmpty() -> {
+                        EmptyMessage(
+                            modifier = Modifier.fillMaxSize(),
+                            message = stringResource(R.string.empty_msg_import_book)
+                        )
+                    }
+
+                    else -> {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            items(state.items, key = { it.selectionId }) { item ->
+                                ImportBookItem(
+                                    modifier = Modifier.animateItem(),
+                                    item = item,
+                                    isSelected = item.selectionId in state.selectedIds,
+                                    onClick = { onItemClick(item) },
+                                    onAddToBookshelf = { onItemAddToBookshelf(item) }
+                                )
+                            }
                         }
                     }
                 }
@@ -243,6 +307,24 @@ fun ImportBookScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var hasStoragePerm by remember {
+        mutableStateOf(StoragePermissionUtils.hasStoragePermission(context))
+    }
+    var bannerDismissed by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasStoragePerm = StoragePermissionUtils.hasStoragePermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     var showFolderPicker by remember { mutableStateOf(false) }
     var showImportFileNameDialog by remember { mutableStateOf(false) }
     var pendingSingleAddBook by remember { mutableStateOf<ImportBook?>(null) }
@@ -400,7 +482,12 @@ fun ImportBookScreen(
         onAddToBookshelf = { viewModel.dispatch(ImportBookIntent.AddToBookshelf) },
         onItemAddToBookshelf = { pendingSingleAddBook = it },
         onDeleteSelection = { viewModel.dispatch(ImportBookIntent.DeleteSelection) },
-        onItemClick = { viewModel.dispatch(ImportBookIntent.ItemClick(it)) }
+        onItemClick = { viewModel.dispatch(ImportBookIntent.ItemClick(it)) },
+        showStorageBanner = !hasStoragePerm && !bannerDismissed,
+        onRequestStoragePermission = {
+            StoragePermissionUtils.requestStoragePermission(context)
+        },
+        onDismissStorageBanner = { bannerDismissed = true }
     )
 }
 

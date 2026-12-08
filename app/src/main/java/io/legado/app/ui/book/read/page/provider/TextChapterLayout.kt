@@ -2,6 +2,7 @@ package io.legado.app.ui.book.read.page.provider
 
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.Build
 import android.text.Layout
 import android.text.Spanned
@@ -11,6 +12,8 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.style.SuperscriptSpan
 import android.text.style.URLSpan
 import android.util.Size
 import androidx.core.util.component1
@@ -33,6 +36,7 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.model.ImageProvider
 import io.legado.app.model.ReadBook
 import io.legado.app.model.analyzeRule.AnalyzeUrl.Companion.paramPattern
+import io.legado.app.utils.GSON
 import io.legado.app.ui.book.read.page.entities.TextChapter
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
@@ -157,8 +161,27 @@ class TextChapterLayout(
     private var pendingTextPage = TextPage()
 
     private val bookChapter inline get() = textChapter.chapter
-    private val displayTitle inline get() = textChapter.title
+    private val displayTitle inline get() = run {
+        val raw = textChapter.title
+        if (book.isEpub && (raw.endsWith(".xhtml", ignoreCase = true) || raw.endsWith(".html", ignoreCase = true))) {
+            when {
+                raw.contains("cover", ignoreCase = true) || bookChapter.url.contains("cover", ignoreCase = true) -> "Bìa sách"
+                raw.contains("endpaper", ignoreCase = true) || bookChapter.url.contains("endpaper", ignoreCase = true) -> "Tờ gác"
+                raw.contains("toc", ignoreCase = true) || bookChapter.url.contains("toc", ignoreCase = true) -> "Mục lục"
+                else -> raw.substringBeforeLast(".")
+            }
+        } else raw
+    }
     private val chaptersSize inline get() = textChapter.chaptersSize
+
+    private val footnotesMap: Map<String, String> by lazy {
+        runCatching {
+            bookChapter.getVariable("epub_footnotes")?.let { json ->
+                GSON.fromJsonObject<Map<String, String>>(json).getOrNull()
+            }
+        }.getOrNull() ?: emptyMap()
+    }
+    private val pageFootnoteKeys = linkedSetOf<String>()
 
     private var durY = 0f
     private var absStartX = paddingLeft
@@ -277,7 +300,42 @@ class TextChapterLayout(
         val imageStyle = book.getImageStyle()
         val isTextImageStyle = imageStyle.equals(Book.imgStyleText, true)
 
-        val allTitleSegments = if (titleMode != 2 || bookChapter.isVolume || contents.isEmpty()) {
+        val isFullPageCoverOrEndpaper = book.isEpub && (
+            bookChapter.url.contains("cover", ignoreCase = true) ||
+            bookChapter.url.contains("endpaper", ignoreCase = true) ||
+            bookChapter.title.contains("bìa", ignoreCase = true) ||
+            bookChapter.title.contains("tờ gác", ignoreCase = true) ||
+            displayTitle.contains("bìa", ignoreCase = true) ||
+            displayTitle.contains("tờ gác", ignoreCase = true) ||
+            (contents.size == 1 && contents[0].trim().startsWith("<img", ignoreCase = true))
+        )
+
+        val hasEmbeddedOpener = book.isEpub && run {
+            val firstNonEmpty = contents.firstOrNull { it.isNotBlank() && it.trim() != "[newpage]" } ?: return@run false
+            firstNonEmpty.contains("<h1", ignoreCase = true) ||
+            firstNonEmpty.contains("<h2", ignoreCase = true) ||
+            firstNonEmpty.contains("chapter-opener", ignoreCase = true) ||
+            bookChapter.url.contains("toc", ignoreCase = true) ||
+            bookChapter.title.contains("mục lục", ignoreCase = true) ||
+            displayTitle.contains("mục lục", ignoreCase = true)
+        }
+
+        fun isDuplicateOfTitle(str: String): Boolean {
+            val raw = if (str.startsWith("<usehtml>") && str.endsWith("</usehtml>")) {
+                str.substring(9, str.length - 10)
+            } else str
+            val plain = raw.replace(Regex("<[^>]+>"), "")
+                .replace("&nbsp;", " ")
+                .replace("&quot;", "\"")
+                .trim { it <= ' ' || it == '　' }
+            if (plain.isBlank()) return false
+            val normPlain = plain.replace(Regex("[\\s\\p{Punct}]+"), "").lowercase()
+            val normTitle = displayTitle.replace(Regex("[\\s\\p{Punct}]+"), "").lowercase()
+            val normChapTitle = bookChapter.title.replace(Regex("[\\s\\p{Punct}]+"), "").lowercase()
+            return normPlain == normTitle || normPlain == normChapTitle
+        }
+
+        val allTitleSegments = if (!isFullPageCoverOrEndpaper && !hasEmbeddedOpener && (titleMode != 2 || bookChapter.isVolume || contents.isEmpty())) {
             displayTitle.splitNotBlank("\n").flatMap { rawTitle ->
                 TitleStyleParser.getSegments(
                     rawTitle,
@@ -343,7 +401,7 @@ class TextChapterLayout(
                     }
                 }
 
-                pendingTextPage.lines.last().isParagraphEnd = true
+                pendingTextPage.lines.lastOrNull()?.isParagraphEnd = true
                 stringBuilder.append("\n")
 
                 if (index < allTitleSegments.lastIndex) {
@@ -359,18 +417,33 @@ class TextChapterLayout(
         val sb = StringBuffer()
         var isSetTypedImage = false
         var wordCount = 0
+        var leadParaIndex = 0
         contents.forEachIndexed { contentIndex, content ->
             currentCoroutineContext().ensureActive()
             highlightStyleContext?.bodyContentOffsets?.getOrNull(contentIndex)?.let {
                 bodyHighlightOffset = it
             }
+            val textTrimmed = content.trim { it <= ' ' || it == '　' }
+            if (leadParaIndex < 5 && allTitleSegments != null && isDuplicateOfTitle(textTrimmed)) {
+                return@forEachIndexed
+            }
+            if (textTrimmed.isNotBlank() && textTrimmed != "[newpage]") {
+                leadParaIndex++
+            }
             if (adaptSpecialStyle) {
-                val text = content.trim()
+                val text = textTrimmed
                 if (text == "[newpage]") {
                     prepareNextPageIfNeed()
                     return@forEachIndexed
                 } else if (text.startsWith("<usehtml>")) {
-                    setTypeHtml(imageStyle, book, text.substring(9, text.lastIndexOf("<")))
+                    val htmlContent = if (text.endsWith("</usehtml>")) {
+                        text.substring(9, text.length - 10)
+                    } else if (text.contains("<")) {
+                        text.substring(9, text.lastIndexOf("<"))
+                    } else {
+                        text.substring(9)
+                    }
+                    setTypeHtml(imageStyle, book, htmlContent)
                     return@forEachIndexed
                 }
             }
@@ -411,6 +484,7 @@ class TextChapterLayout(
                 sb.setLength(0)
                 var isFirstLine = true
                 if (content.contains("<img")) {
+                    AppLog.putDebug("TextChapterLayout found img in content: $content, chapUrl: ${bookChapter.url}")
                     val matcher = AppPattern.imgPattern.matcher(text)
                     while (matcher.find()) {
                         currentCoroutineContext().ensureActive()
@@ -516,24 +590,30 @@ class TextChapterLayout(
                     bodyHighlightOffset += text.length
                 }
             }
-            pendingTextPage.lines.last().isParagraphEnd = true
+            pendingTextPage.lines.lastOrNull()?.isParagraphEnd = true
             stringBuilder.append("\n")
             bodyHighlightOffset += 1
         }
         val chapterWordCount = StringUtils.wordCountFormat(wordCount.toString())
         bookChapter.wordCount = chapterWordCount
         appDb.bookChapterDao.upWordCount(bookChapter.bookUrl, bookChapter.url, chapterWordCount)
-        val textPage = pendingTextPage
-        val endPadding = 20.dpToPx()
-        val durYPadding = durY + endPadding
-        if (textPage.height < durYPadding) {
-            textPage.height = durYPadding
-        } else {
-            textPage.height += endPadding
+        if (pageFootnoteKeys.isNotEmpty()) {
+            renderPageFootnotes()
+            pageFootnoteKeys.clear()
         }
-        textPage.text = stringBuilder.toString()
-        currentCoroutineContext().ensureActive()
-        onPageCompleted()
+        if (textPages.isEmpty() || pendingTextPage.lines.isNotEmpty()) {
+            val textPage = pendingTextPage
+            val endPadding = 20.dpToPx()
+            val durYPadding = durY + endPadding
+            if (textPage.height < durYPadding) {
+                textPage.height = durYPadding
+            } else {
+                textPage.height += endPadding
+            }
+            textPage.text = stringBuilder.toString()
+            currentCoroutineContext().ensureActive()
+            onPageCompleted()
+        }
         onCompleted()
     }
 
@@ -548,78 +628,131 @@ class TextChapterLayout(
         size: Size,
         click: String? = null
     ) {
-        if (size.width > 0 && size.height > 0) {
-            prepareNextPageIfNeed(durY)
-            var height = size.height
-            var width = size.width
-            when (imageStyle?.uppercase()) {
+        val effVisibleWidth = visibleWidth.takeIf { it > 0 }
+            ?: ChapterProvider.viewWidth.takeIf { it > 0 }
+            ?: splitties.init.appCtx.resources.displayMetrics.widthPixels
+        val effVisibleHeight = visibleHeight.takeIf { it > 0 }
+            ?: ChapterProvider.viewHeight.takeIf { it > 0 }
+            ?: splitties.init.appCtx.resources.displayMetrics.heightPixels
+
+        val validSize = if (size.width > 0 && size.height > 0) size else Size(effVisibleWidth, effVisibleHeight)
+
+        val isCoverOrEndpaper = book.isEpub && (
+            bookChapter.url.contains("cover", ignoreCase = true) ||
+            bookChapter.url.contains("endpaper", ignoreCase = true) ||
+            bookChapter.title.contains("bìa", ignoreCase = true) ||
+            bookChapter.title.contains("tờ gác", ignoreCase = true) ||
+            src.contains("cover", ignoreCase = true) ||
+            src.contains("endpaper", ignoreCase = true)
+        )
+
+        if (validSize.width > 0 && validSize.height > 0) {
+            if (pendingTextPage.lines.isNotEmpty()) {
+                prepareNextPageIfNeed(durY)
+            }
+            var height = validSize.height
+            var width = validSize.width
+
+            if (isCoverOrEndpaper) {
+                width = effVisibleWidth
+                height = (validSize.height.toFloat() * effVisibleWidth / validSize.width).toInt().coerceAtLeast(1)
+                if (height > effVisibleHeight) {
+                    width = (width.toFloat() * effVisibleHeight / height).toInt().coerceAtLeast(1)
+                    height = effVisibleHeight
+                }
+                val adjustY = if (height < effVisibleHeight) (effVisibleHeight - height) / 2f else 0f
+                durY = adjustY
+            } else when (imageStyle?.uppercase()) {
                 Book.imgStyleFull -> {
-                    width = visibleWidth
-                    height = size.height * visibleWidth / size.width
-                    if (pageAnim != PageAnim.scrollPageAnim && height > visibleHeight - durY) {
-                        if (height > visibleHeight) {
-                            width = width * visibleHeight / height
-                            height = visibleHeight
+                    width = effVisibleWidth
+                    height = validSize.height * effVisibleWidth / validSize.width
+                    if (pageAnim != PageAnim.scrollPageAnim && height > effVisibleHeight - durY) {
+                        if (height > effVisibleHeight) {
+                            width = width * effVisibleHeight / height
+                            height = effVisibleHeight
                         }
-                        prepareNextPageIfNeed(durY + height)
+                        if (pendingTextPage.lines.isNotEmpty()) {
+                            prepareNextPageIfNeed(durY + height)
+                        }
                     }
                 }
 
                 Book.imgStyleSingle -> {
-                    width = visibleWidth
-                    height = size.height * visibleWidth / size.width
-                    if (height > visibleHeight) {
-                        width = width * visibleHeight / height
-                        height = visibleHeight
+                    width = effVisibleWidth
+                    height = validSize.height * effVisibleWidth / validSize.width
+                    if (height > effVisibleHeight) {
+                        width = width * effVisibleHeight / height
+                        height = effVisibleHeight
                     }
-                    if (durY > 0f) {
+                    if (durY > 0f && pendingTextPage.lines.isNotEmpty()) {
                         prepareNextPageIfNeed()
                     }
 
                     // 图片竖直方向居中：调整 Y 坐标
-                    if (height < visibleHeight) {
-                        val adjustHeight = (visibleHeight - height) / 2f
+                    if (height < effVisibleHeight) {
+                        val adjustHeight = (effVisibleHeight - height) / 2f
                         durY = adjustHeight // 将 Y 坐标设置为居中位置
                     }
                 }
 
                 else -> {
-                    if (size.width > visibleWidth) {
-                        height = size.height * visibleWidth / size.width
-                        width = visibleWidth
+                    if (validSize.width > effVisibleWidth) {
+                        height = validSize.height * effVisibleWidth / validSize.width
+                        width = effVisibleWidth
                     }
-                    if (height > visibleHeight) {
-                        width = width * visibleHeight / height
-                        height = visibleHeight
+                    if (height > effVisibleHeight) {
+                        width = width * effVisibleHeight / height
+                        height = effVisibleHeight
                     }
-                    prepareNextPageIfNeed(durY + height)
+                    val isDingbat = src.contains("dingbat", ignoreCase = true) ||
+                        src.contains("ornament", ignoreCase = true)
+                    if (isDingbat) {
+                        val maxDingbatHeight = effVisibleHeight * 0.22f
+                        if (height > maxDingbatHeight) {
+                            width = (width * maxDingbatHeight / height).toInt().coerceAtLeast(1)
+                            height = maxDingbatHeight.toInt()
+                        }
+                    }
+                    if (pendingTextPage.lines.isNotEmpty()) {
+                        prepareNextPageIfNeed(durY + height)
+                    }
                 }
             }
             val textLine = TextLine(isImage = true)
             textLine.text = " "
-            textLine.lineTop = durY + paddingTop
+            val lineTopY = durY + paddingTop
+            textLine.lineTop = lineTopY
             durY += height
             textLine.lineBottom = durY + paddingTop
-            val (start, end) = if (visibleWidth > width) {
+            val (start, end) = if (isCoverOrEndpaper) {
+                val startX = absStartX + ((effVisibleWidth - width) / 2f).coerceAtLeast(0f)
+                Pair(startX, startX + width.toFloat())
+            } else if (effVisibleWidth > width) {
                 when (imageStyle?.uppercase()) {
-                    "RIGHT" -> Pair(visibleWidth - width, visibleWidth)
-                    "LEFT" -> Pair(0f, width)
+                    "RIGHT" -> Pair((absStartX + effVisibleWidth - width).toFloat(), (absStartX + effVisibleWidth).toFloat())
+                    "LEFT" -> Pair(absStartX.toFloat(), (absStartX + width).toFloat())
                     else -> {
-                        val adjustWidth = (visibleWidth - width) / 2f
-                        Pair(adjustWidth, adjustWidth + width)
+                        val adjustWidth = (effVisibleWidth - width) / 2f
+                        Pair(absStartX + adjustWidth, absStartX + adjustWidth + width.toFloat())
                     }
                 }
             } else {
-                Pair(0f, width)
+                Pair(absStartX.toFloat(), (absStartX + width).toFloat())
             }
             textLine.addColumn(
-                ImageColumn(start = absStartX + start.toFloat(), end = absStartX + end.toFloat(), src = src)
+                ImageColumn(start = start, end = end, src = src)
             )
             calcTextLinePosition(textPages, textLine, stringBuilder.length)
             stringBuilder.append(" ") // 确保翻页时索引计算正确
             pendingTextPage.addLine(textLine)
+            val pageHeight = (durY + paddingTop).coerceAtLeast(effVisibleHeight.toFloat())
+            if (pendingTextPage.height < pageHeight) {
+                pendingTextPage.height = pageHeight
+            }
         }
-        durY += textHeight * paragraphSpacing / 10f
+        if (!isCoverOrEndpaper) {
+            durY += textHeight * paragraphSpacing / 10f
+        }
     }
 
     /**
@@ -658,10 +791,35 @@ class TextChapterLayout(
             return builder.build()
         }
         var staticLayout = createLayout(null)
-        repeat(3) {
-            val indents = DropCapHtmlSupport.lineIndents(spanned, staticLayout)
-                ?: return@repeat
-            staticLayout = createLayout(indents)
+        val defaultIndentPx = (paragraphIndent.length * indentCharWidth).toInt()
+        val hasDropCap = htmlContent.contains("dropcap", ignoreCase = true) ||
+            spanned.getSpans(0, spanned.length, DropCapLayoutSpan::class.java).isNotEmpty()
+        val isHeading = htmlContent.contains("<h1", ignoreCase = true) ||
+            htmlContent.contains("<h2", ignoreCase = true) ||
+            htmlContent.contains("<h3", ignoreCase = true) ||
+            htmlContent.contains("<h4", ignoreCase = true) ||
+            htmlContent.contains("<h5", ignoreCase = true) ||
+            htmlContent.contains("<h6", ignoreCase = true)
+        if (hasDropCap) {
+            repeat(3) {
+                val indents = DropCapHtmlSupport.lineIndents(
+                    spanned,
+                    staticLayout,
+                    defaultIndentPx = defaultIndentPx,
+                    baseTextSize = textPaint.textSize,
+                ) ?: return@repeat
+                staticLayout = createLayout(indents)
+            }
+        } else if (!isHeading) {
+            val indents = DropCapHtmlSupport.lineIndents(
+                spanned,
+                staticLayout,
+                defaultIndentPx = defaultIndentPx,
+                baseTextSize = textPaint.textSize,
+            )
+            if (indents != null) {
+                staticLayout = createLayout(indents)
+            }
         }
         val tempPaint = TextPaint(textPaint)
         val dropCapSpans = spanned.getSpans(
@@ -826,6 +984,8 @@ class TextChapterLayout(
                         addedImage = true
                     }
                 if (!addedImage) {
+                    val isBold = extractTextBold(spanned, charIndex)
+                    val isItalic = dialogueMask?.getOrNull(charIndex) == true || extractTextItalic(spanned, charIndex)
                     columns.add(
                         TextHtmlColumn(
                             absStartX + charX,
@@ -834,7 +994,8 @@ class TextChapterLayout(
                             textSize,
                             textColor,
                             linkUrl,
-                            italic = dialogueMask?.getOrNull(charIndex) == true,
+                            italic = isItalic,
+                            bold = isBold,
                         )
                     )
                 }
@@ -845,6 +1006,16 @@ class TextChapterLayout(
                 }
             }
             textLine.text = lineText.toString()
+            if (footnotesMap.isNotEmpty()) {
+                val hasSuperscript = spanned.getSpans(lineStart, lineEnd, SuperscriptSpan::class.java).isNotEmpty()
+                if (hasSuperscript) {
+                    footnotesMap.keys.forEach { key ->
+                        if (lineText.contains(key)) {
+                            pageFootnoteKeys.add(key)
+                        }
+                    }
+                }
+            }
             val epubAlignment = spanned.getSpans(
                 lineStart,
                 lineEnd.coerceAtLeast(lineStart + 1).coerceAtMost(spanned.length),
@@ -887,13 +1058,19 @@ class TextChapterLayout(
     ) {
         if (columns.isEmpty()) return
         // 计算当前行的总宽度
-        val firstCol = columns.first()
-        val lastCol = columns.last()
+        val firstCol = columns.firstOrNull() ?: return
+        val lastCol = columns.lastOrNull() ?: return
         val currentWidth = lastCol.end - firstCol.start
         // 计算剩余空间
         val residualWidth = lineWidth - currentWidth
 
         if (residualWidth <= 0) {
+            textLine.addColumns(columns)
+            return
+        }
+
+        // Chống kéo giãn khoảng cách chữ đối với dòng ngắn / tiêu đề
+        if (currentWidth < lineWidth * 0.70f) {
             textLine.addColumns(columns)
             return
         }
@@ -985,6 +1162,16 @@ class TextChapterLayout(
             return span.url
         }
         return null
+    }
+
+    private fun extractTextBold(spanned: Spanned, index: Int): Boolean {
+        val styleSpans = spanned.getSpans(index, index + 1, StyleSpan::class.java)
+        return styleSpans.any { it.style == Typeface.BOLD || it.style == Typeface.BOLD_ITALIC }
+    }
+
+    private fun extractTextItalic(spanned: Spanned, index: Int): Boolean {
+        val styleSpans = spanned.getSpans(index, index + 1, StyleSpan::class.java)
+        return styleSpans.any { it.style == Typeface.ITALIC || it.style == Typeface.BOLD_ITALIC }
     }
 
 
@@ -1390,8 +1577,98 @@ class TextChapterLayout(
         }
     }
 
+    private fun getReservedFootnoteHeight(): Float {
+        if (pageFootnoteKeys.isEmpty()) return 0f
+        var total = contentPaintTextHeight * 1.5f
+        val noteTextPaint = TextPaint(contentPaint).apply { textSize = contentPaint.textSize * 0.82f }
+        for (key in pageFootnoteKeys) {
+            val text = footnotesMap[key] ?: continue
+            val noteLayout = StaticLayout.Builder.obtain(text, 0, text.length, noteTextPaint, visibleWidth)
+                .setLineSpacing(paragraphSpacing.toFloat(), 1.15f)
+                .setIncludePad(true)
+                .build()
+            total += noteLayout.height + contentPaintTextHeight * 0.4f
+        }
+        return total
+    }
+
+    private fun renderPageFootnotes() {
+        if (pageFootnoteKeys.isEmpty()) return
+        durY += contentPaintTextHeight * 0.4f
+
+        val dividerLine = TextLine(isHtml = true)
+        dividerLine.lineTop = durY + paddingTop
+        val dividerHeight = contentPaintTextHeight * 0.6f
+        durY += dividerHeight
+        dividerLine.lineBottom = durY + paddingTop
+        dividerLine.lineBase = dividerLine.lineTop + dividerHeight * 0.5f
+        val dividerText = "――――――――――――――――――――――――――――――"
+        dividerLine.text = dividerText
+        val colEnd = absStartX + (visibleWidth * 0.45f).coerceAtLeast(200f)
+        dividerLine.addColumn(
+            TextHtmlColumn(
+                absStartX.toFloat(),
+                colEnd,
+                dividerText,
+                contentPaint.textSize * 0.7f,
+                ReadBookConfig.textColor,
+                null
+            )
+        )
+        calcTextLinePosition(textPages, dividerLine, stringBuilder.length)
+        stringBuilder.append("\n")
+        pendingTextPage.addLine(dividerLine)
+
+        val notePaint = TextPaint(contentPaint).apply {
+            textSize = contentPaint.textSize * 0.82f
+            color = ReadBookConfig.textColor
+        }
+        for (key in pageFootnoteKeys) {
+            val noteText = footnotesMap[key] ?: continue
+            val noteLayout = StaticLayout.Builder.obtain(noteText, 0, noteText.length, notePaint, visibleWidth)
+                .setLineSpacing(paragraphSpacing.toFloat(), 1.15f)
+                .setIncludePad(true)
+                .build()
+            for (i in 0 until noteLayout.lineCount) {
+                val lStart = noteLayout.getLineStart(i)
+                val lEnd = noteLayout.getLineEnd(i)
+                if (lStart == lEnd) continue
+                val lineStr = noteText.substring(lStart, lEnd)
+                val nLine = TextLine(isHtml = true)
+                nLine.text = lineStr
+                nLine.lineTop = durY + paddingTop
+                val lHeight = noteLayout.getLineBottom(i) - noteLayout.getLineTop(i)
+                durY += lHeight
+                nLine.lineBottom = durY + paddingTop
+                nLine.lineBase = nLine.lineTop + noteLayout.getLineBaseline(i) - noteLayout.getLineTop(i)
+                nLine.addColumn(
+                    TextHtmlColumn(
+                        absStartX + noteLayout.getLineLeft(i),
+                        absStartX + noteLayout.getLineWidth(i),
+                        lineStr,
+                        notePaint.textSize,
+                        notePaint.color,
+                        null
+                    )
+                )
+                calcTextLinePosition(textPages, nLine, stringBuilder.length)
+                stringBuilder.append(lineStr)
+                pendingTextPage.addLine(nLine)
+            }
+            durY += contentPaintTextHeight * 0.3f
+        }
+    }
+
     private suspend fun prepareNextPageIfNeed(requestHeight: Float = -1f) {
-        if (requestHeight > visibleHeight || requestHeight == -1f) {
+        if (pendingTextPage.lines.isEmpty()) {
+            return
+        }
+        val maxAvailableHeight = visibleHeight - getReservedFootnoteHeight()
+        if (requestHeight > maxAvailableHeight || requestHeight == -1f) {
+            if (pageFootnoteKeys.isNotEmpty()) {
+                renderPageFootnotes()
+                pageFootnoteKeys.clear()
+            }
             val textPage = pendingTextPage
             // 双页的 durY 不正确，可能会小于实际高度
             if (textPage.height < durY) {
@@ -1550,7 +1827,7 @@ class TextChapterLayout(
             contents.forEachIndexed { index, content ->
                 contentOffsets[index] = length
                 if (adaptSpecialStyle) {
-                    val text = content.trim()
+                    val text = content.trim { it <= ' ' || it == '　' }
                     if (text == "[newpage]" || text.startsWith("<usehtml>")) {
                         return@forEachIndexed
                     }

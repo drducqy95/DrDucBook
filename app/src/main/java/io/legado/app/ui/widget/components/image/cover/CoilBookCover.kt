@@ -44,8 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withSave
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.drducbook.app.R
 import io.legado.app.ui.config.coverConfig.CoverConfig
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.image.OrientalCoverRenderer
 import org.koin.compose.koinInject
 import io.legado.app.model.BookCover as BookCoverModel
 
@@ -137,13 +139,19 @@ fun BookCoverImage(
         }
 
         if (showDefaultIcon) {
-            Icon(
-                Icons.Default.Book,
+            AsyncImage(
+                model = buildCoverImageRequest(
+                    context = context,
+                    data = R.drawable.cover_oriental_thread_bound,
+                    sourceOrigin = null,
+                    loadOnlyWifi = false,
+                    crossfade = showLoadingPlaceholder,
+                    memoryCacheKey = "default_oriental_cover",
+                ),
                 contentDescription = null,
-                tint = LegadoTheme.colorScheme.secondary,
-                modifier = Modifier
-                    .fillMaxSize(0.35f)
-                    .align(Alignment.Center)
+                imageLoader = koinInject(),
+                contentScale = contentScale,
+                modifier = Modifier.fillMaxSize()
             )
         }
 
@@ -367,16 +375,7 @@ private fun CoverTextOverlay(
 
     if (!showName && !showAuthor) return
 
-    val secondaryColor = MaterialTheme.colorScheme.secondary.toArgb()
-    val textColor = if (CoverConfig.coverDefaultColor) {
-        secondaryColor
-    } else {
-        if (isNight) CoverConfig.coverTextColorN else CoverConfig.coverTextColor
-    }
-    val shadowColor = if (isNight) CoverConfig.coverShadowColorN else CoverConfig.coverShadowColor
-    val configIsHorizontal = CoverConfig.coverInfoOrientation == "1"
-    // If text contains Latin letters, force horizontal layout
-    val isHorizontal = configIsHorizontal || isLatinBasedText(name)
+    val context = LocalContext.current
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         val viewWidth = size.width
@@ -384,107 +383,14 @@ private fun CoverTextOverlay(
 
         drawIntoCanvas { canvas ->
             val nativeCanvas = canvas.nativeCanvas
-
-            if (showName && !name.isNullOrBlank()) {
-                val paint = Paint().apply {
-                    isAntiAlias = true
-                    textAlign = Paint.Align.CENTER
-                    typeface = Typeface.DEFAULT_BOLD
-                    textSize = viewWidth / 8f
-                    color = textColor
-                    if (CoverConfig.coverShowShadow) {
-                        setShadowLayer(4f, 2f, 2f, shadowColor)
-                    }
-                }
-
-                if (isHorizontal) {
-                    val maxWidth = (viewWidth * 0.8f).toInt()
-                    val textPaint = TextPaint(paint).apply { textAlign = Paint.Align.LEFT }
-                    val layout = StaticLayout.Builder
-                        .obtain(name, 0, name.length, textPaint, maxWidth)
-                        .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                        .setMaxLines(3)
-                        .setEllipsize(TextUtils.TruncateAt.END)
-                        .build()
-
-                    nativeCanvas.withSave {
-                        val textX = (viewWidth - maxWidth) / 2f
-                        val textY = viewHeight * 0.08f
-                        translate(textX, textY)
-                        if (CoverConfig.coverShowStroke) {
-                            textPaint.style = Paint.Style.STROKE
-                            textPaint.strokeWidth = textPaint.textSize / 12
-                            val originalColor = textPaint.color
-                            textPaint.color = Color.White.toArgb()
-                            textPaint.clearShadowLayer()
-                            layout.draw(this)
-                            textPaint.style = Paint.Style.FILL
-                            textPaint.color = originalColor
-                            if (CoverConfig.coverShowShadow) {
-                                textPaint.setShadowLayer(4f, 2f, 2f, shadowColor)
-                            }
-                        }
-                        layout.draw(this)
-                    }
-                } else {
-                    var startX = viewWidth * 0.16f
-                    var startY = viewHeight * 0.16f
-                    val fm = paint.fontMetrics
-                    val charHeight = fm.bottom - fm.top
-                    name.forEach { char ->
-                        if (CoverConfig.coverShowStroke) {
-                            val strokePaint = Paint(paint).apply {
-                                color = Color.White.toArgb()
-                                style = Paint.Style.STROKE
-                                strokeWidth = paint.textSize / 10
-                                clearShadowLayer()
-                            }
-                            nativeCanvas.drawText(char.toString(), startX, startY, strokePaint)
-                        }
-                        nativeCanvas.drawText(char.toString(), startX, startY, paint)
-                        startY += charHeight
-                        if (startY > viewHeight * 0.8f) {
-                            startX += paint.textSize * 1.2f
-                            startY = viewHeight * 0.2f
-                        }
-                    }
-                }
-            }
-
-            if (showAuthor && !author.isNullOrBlank()) {
-                val paint = Paint().apply {
-                    isAntiAlias = true
-                    textAlign = Paint.Align.CENTER
-                    textSize = viewWidth / 12f
-                    color = textColor
-                    if (CoverConfig.coverShowShadow) {
-                        setShadowLayer(4f, 1f, 1f, shadowColor)
-                    }
-                }
-                if (isHorizontal) {
-                    val authorText = TextUtils.ellipsize(author, TextPaint(paint), viewWidth * 0.9f, TextUtils.TruncateAt.END)
-                    if (CoverConfig.coverShowStroke) {
-                        val strokePaint = Paint(paint).apply {
-                            color = Color.White.toArgb()
-                            style = Paint.Style.STROKE
-                            strokeWidth = paint.textSize / 10
-                            clearShadowLayer()
-                        }
-                        nativeCanvas.drawText(authorText.toString(), viewWidth / 2, viewHeight * 0.75f, strokePaint)
-                    }
-                    nativeCanvas.drawText(authorText.toString(), viewWidth / 2, viewHeight * 0.75f, paint)
-                } else {
-                    val startX = viewWidth * 0.84f
-                    val fm = paint.fontMetrics
-                    val charHeight = fm.bottom - fm.top
-                    var startY = viewHeight * 0.16f - (author.length * charHeight)
-                    startY = startY.coerceAtLeast(viewHeight * 0.2f)
-                    author.forEach { char ->
-                        nativeCanvas.drawText(char.toString(), startX, startY, paint)
-                        startY += charHeight
-                    }
-                }
-            }
+            OrientalCoverRenderer.draw(
+                context = context,
+                canvas = nativeCanvas,
+                width = viewWidth,
+                height = viewHeight,
+                rawName = if (showName) name else null,
+                rawAuthor = if (showAuthor) author else null,
+            )
         }
     }
 }

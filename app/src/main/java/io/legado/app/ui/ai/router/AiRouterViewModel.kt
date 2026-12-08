@@ -8,6 +8,8 @@ import io.legado.app.domain.gateway.AiOAuthGateway
 import io.legado.app.domain.gateway.AiTextGateway
 import io.legado.app.domain.gateway.LocalAiEngineGateway
 import io.legado.app.data.entities.AiModelProfile
+import io.legado.app.data.repository.ai.AiAccountPoolManager
+import io.legado.app.data.repository.ai.QwenWebHandler
 import io.legado.app.domain.model.AiConnectionStatus
 import io.legado.app.domain.model.AiCredentialKind
 import io.legado.app.domain.model.AiCredentialStatus
@@ -76,6 +78,10 @@ class AiRouterViewModel(
         // Catalog bootstrap can fetch models and write several Room rows. Keep it off the main
         // dispatcher and make it idempotent so reopening the dashboard stays cheap.
         viewModelScope.launch(Dispatchers.IO) {
+            listOf("kimi_web", "mimo_web", "catalog_kimi_web", "catalog_mimo_web", "qwen_web", "catalog_qwen_web").forEach { deprecatedId ->
+                runCatching { profileGateway.deleteProvider(deprecatedId) }
+            }
+            runCatching { AiAccountPoolManager.clearPool(AiProtocol.QWEN_WEB) }
             AiProviderCatalog.autoInstallIds.forEach { providerId ->
                 runCatching { installCatalogEntry(providerId) }
             }
@@ -325,43 +331,87 @@ class AiRouterViewModel(
             is AiRouterIntent.SelectProviderFilter -> selectProviderFilter(intent.filter)
             is AiRouterIntent.CreateComboTemplate -> createComboTemplate(intent.templateId)
             is AiRouterIntent.OpenWebLogin -> openWebLogin(intent.protocol, intent.isAddingAccount)
-            is AiRouterIntent.WebLoginComplete -> completeWebLogin(intent.cookieString, intent.isAddingAccount)
+            is AiRouterIntent.WebLoginComplete -> completeWebLogin(intent.cookieString, intent.protocol, intent.isAddingAccount)
             AiRouterIntent.DismissEditor -> updateEditor(null)
         }
     }
 
     private fun openWebLogin(protocol: String, isAddingAccount: Boolean = false) {
-        val url = when (protocol) {
-            AiProtocol.GEMINI_WEB -> "https://gemini.google.com/app"
-            AiProtocol.CHATGPT_WEB -> "https://chatgpt.com"
-            else -> return
+        viewModelScope.launch {
+            val cleanProto = protocol.removePrefix("catalog_").trim().lowercase()
+            val url = when {
+                cleanProto == AiProtocol.GEMINI_WEB || cleanProto.contains("gemini") -> "https://gemini.google.com/app"
+                cleanProto == AiProtocol.CHATGPT_WEB || cleanProto.contains("chatgpt") -> "https://chatgpt.com"
+                cleanProto == AiProtocol.DEEPSEEK_WEB || cleanProto.contains("deepseek") -> "https://chat.deepseek.com"
+                cleanProto == AiProtocol.QWEN_WEB || cleanProto.contains("qwen") -> {
+                    QwenWebHandler.lastPunishUrl?.also { QwenWebHandler.lastPunishUrl = null }
+                        ?: QwenWebHandler.obtainFreshPunishUrl()
+                        ?: "https://chat.qwen.ai"
+                }
+                else -> "https://chatgpt.com"
+            }
+            _effects.tryEmit(AiRouterEffect.LaunchWebLogin(url, protocol, isAddingAccount))
         }
-        _effects.tryEmit(AiRouterEffect.LaunchWebLogin(url, protocol, isAddingAccount))
     }
 
-    private fun completeWebLogin(cookieString: String, isAddingAccount: Boolean = false) {
+    private fun completeWebLogin(
+        cookieString: String,
+        protocolOrProviderId: String = "",
+        isAddingAccount: Boolean = false,
+    ) {
         val currentEditor = (_uiState.value.editor as? AiRouterEditor.ProviderConfig)
+        val catalogId = currentEditor?.catalogId
+            ?: protocolOrProviderId.removePrefix("catalog_").takeIf { it.isNotBlank() }
+            ?: ""
+        val entry = if (catalogId.isNotBlank()) AiProviderCatalog.byId(catalogId) else null
+        val providerProfileId = currentEditor?.providerProfileId
+            ?: (_uiState.value.editor as? AiRouterEditor.ProviderCredentials)?.providerProfileId
+            ?: if (catalogId.isNotBlank()) "catalog_$catalogId" else return
+
+        val protocol = currentEditor?.protocol
+            ?: entry?.protocol
+            ?: protocolOrProviderId
+
+        val providerName = currentEditor?.name
+            ?: entry?.name
+            ?: when (protocol) {
+                AiProtocol.GEMINI_WEB -> "Gemini Web"
+                AiProtocol.CHATGPT_WEB -> "ChatGPT Web"
+                AiProtocol.DEEPSEEK_WEB -> "DeepSeek Web"
+                AiProtocol.QWEN_WEB -> "Qwen Web"
+                else -> if (protocol.contains("gemini", true)) "Gemini Web" else "ChatGPT Web"
+            }
+
+        val poolProviderId = if (catalogId.isNotBlank()) catalogId else protocol
+
         if (cookieString.isBlank() && !isAddingAccount) {
             if (currentEditor != null) {
                 updateEditor(currentEditor.copy(apiKey = "", testStatus = AiConnectionStatus.READY, testMessage = "Kích hoạt Chế độ Miễn phí thành công"))
+            } else {
+                viewModelScope.launch(Dispatchers.IO) {
+                    if (catalogId.isNotBlank() && profileGateway.getProvider(providerProfileId) == null) {
+                        installCatalogEntry(catalogId)
+                    }
+                    _effects.tryEmit(AiRouterEffect.ShowMessage("Đã kích hoạt Chế độ Miễn phí cho $providerName"))
+                }
             }
             return
         }
+
         if (currentEditor != null && !isAddingAccount) {
             updateEditor(currentEditor.copy(apiKey = cookieString, testStatus = AiConnectionStatus.UNVERIFIED))
             testProviderConfig()
         } else {
-            val providerProfileId = currentEditor?.providerProfileId
-                ?: (_uiState.value.editor as? AiRouterEditor.ProviderCredentials)?.providerProfileId
-                ?: currentEditor?.catalogId?.let { "catalog_$it" }
-                ?: return
-            val protocol = currentEditor?.protocol ?: AiProtocol.GEMINI_WEB
-            val providerName = currentEditor?.name
-                ?: if (protocol == AiProtocol.GEMINI_WEB) "Gemini Web" else "ChatGPT Web"
             val count = _uiState.value.credentials.count { it.providerId == providerProfileId } + 1
             val label = "$providerName #$count"
-            viewModelScope.launch {
+            viewModelScope.launch(Dispatchers.IO) {
                 try {
+                    // 1. Ensure provider profile exists in Room DB
+                    if (catalogId.isNotBlank() && profileGateway.getProvider(providerProfileId) == null) {
+                        installCatalogEntry(catalogId)
+                    }
+
+                    // 2. Save credential into Room DB
                     routerGateway.saveCredential(
                         AiCredentialDraft(
                             providerId = providerProfileId,
@@ -371,7 +421,26 @@ class AiRouterViewModel(
                             enabled = true,
                         )
                     )
-                    _effects.tryEmit(AiRouterEffect.ShowMessage("Đã thêm $label vào pool"))
+
+                    // 3. Upsert into AiAccountPoolManager
+                    val account = io.legado.app.domain.model.UpstreamAccount(
+                        providerId = poolProviderId,
+                        label = label,
+                        credential = cookieString,
+                        status = io.legado.app.domain.model.AccountStatus.ACTIVE,
+                    )
+                    io.legado.app.data.repository.ai.AiAccountPoolManager.upsertAccount(poolProviderId, account)
+
+                    // 4. Also upsert under protocol alias if different
+                    if (protocol.isNotBlank() && protocol != poolProviderId) {
+                        io.legado.app.data.repository.ai.AiAccountPoolManager.upsertAccount(
+                            protocol,
+                            account.copy(providerId = protocol),
+                        )
+                    }
+
+                    _effects.tryEmit(AiRouterEffect.ShowMessage("Đã lưu $label vào pool thành công!"))
+
                     if (currentEditor != null && currentEditor.apiKey.isBlank()) {
                         updateEditor(currentEditor.copy(apiKey = cookieString, testStatus = AiConnectionStatus.UNVERIFIED))
                     }
@@ -490,7 +559,9 @@ class AiRouterViewModel(
                 oauthProviderId = oauthProvider?.id,
                 oauthAvailable = oauthProvider?.available == true,
                 supportsApiKey = provider.category != AiRouterProviderFilter.OAUTH && provider.requiresKey,
-                protocol = AiProviderCatalog.byId(provider.id)?.protocol.orEmpty(),
+                protocol = AiProviderCatalog.byId(provider.id.removePrefix("catalog_"))?.protocol
+                    ?: AiProviderCatalog.byId(provider.id)?.protocol
+                    ?: provider.id.removePrefix("catalog_"),
             )
         )
     }
@@ -629,7 +700,11 @@ class AiRouterViewModel(
                 )
             )
         }
-        val isWebProtocol = draft.protocol == AiProtocol.GEMINI_WEB || draft.protocol == AiProtocol.CHATGPT_WEB
+        val isWebProtocol = draft.protocol in setOf(
+            AiProtocol.GEMINI_WEB,
+            AiProtocol.CHATGPT_WEB,
+            AiProtocol.DEEPSEEK_WEB,
+        ) || draft.protocol.endsWith("_web")
         if ((draft.authType != AiProviderAuthType.NONE || isWebProtocol) && draft.apiKey.isNotBlank()) {
             routerGateway.saveCredential(
                 AiCredentialDraft(
@@ -1379,6 +1454,8 @@ class AiRouterViewModel(
         val RETIRED_AUTO_PROVIDER_PROFILE_IDS = setOf(
             "catalog_mimo_free",
             "catalog_opencode_free",
+            "catalog_muse_ai",
+            "muse_ai",
         )
         val GEMINI_WEB_KNOWN_FREE_MODELS = setOf(
             "gemini-web-3.5-flash-lite",
@@ -1395,6 +1472,7 @@ class AiRouterViewModel(
             "gemini-web-thinking",
         )
         val GEMINI_FREE_TIER_MODELS = setOf(
+            "gemini-3.5-transcribe",
             "gemini-3.8-flash",
             "gemini-3.8-flash-lite",
             "gemini-3.7-flash",
@@ -1402,6 +1480,8 @@ class AiRouterViewModel(
             "gemini-3.6-flash",
             "gemini-3.5-flash",
             "gemini-3.5-flash-lite",
+            "gemini-3.8-flash-tts",
+            "gemini-3.8-flash-lite-tts",
             "gemini-3.1-flash-lite",
             "gemini-3.1-flash",
         )
@@ -1412,6 +1492,7 @@ class AiRouterViewModel(
             "gemini-3.1-pro",
         )
         val PREFERRED_GEMINI_MODELS = listOf(
+            "gemini-3.5-transcribe",
             "gemini-3.8-flash",
             "gemini-3.5-flash",
             "gemini-3.6-flash",
@@ -1420,6 +1501,8 @@ class AiRouterViewModel(
             "gemini-3.7-flash",
             "gemini-3.7-flash-lite",
             "gemini-3.5-flash-lite",
+            "gemini-3.8-flash-tts",
+            "gemini-3.8-flash-lite-tts",
             "gemini-3.1-flash",
             "gemini-3.8-pro",
             "gemini-3.7-pro",
@@ -1443,7 +1526,6 @@ class AiRouterViewModel(
             "x-preview-f-free",
             "laguna-s-2.1-free",
             "nemotron-3-ultra-free",
-            "muse-spark-1.2-contributor-free",
         )
         val PREFERRED_CHAT_MODELS = listOf(
             "meta/llama-3.3-70b-instruct",

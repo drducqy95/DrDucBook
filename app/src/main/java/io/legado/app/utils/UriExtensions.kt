@@ -225,14 +225,42 @@ fun Uri.inputStream(context: Context): Result<InputStream> {
     return kotlin.runCatching {
         try {
             if (isContentScheme()) {
-                DocumentFile.fromSingleUri(context, uri)
-                    ?: throw NoStackTraceException("未获取到文件")
-                return@runCatching context.contentResolver.openInputStream(uri)!!
+                val stream = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+                if (stream != null) return@runCatching stream
+                val path = RealPathUtil.getPath(context, uri)
+                if (path != null) {
+                    val file = File(path)
+                    if (file.exists() && file.canRead()) {
+                        val fs = runCatching { FileInputStream(file) }.getOrNull()
+                        if (fs != null) return@runCatching fs
+                    }
+                }
+                throw NoStackTraceException("未获取到文件")
             } else {
                 val path = RealPathUtil.getPath(context, uri)
                     ?: throw NoStackTraceException("未获取到文件")
                 val file = File(path)
                 if (file.exists()) {
+                    if (file.canRead()) {
+                        val fs = runCatching { FileInputStream(file) }.getOrNull()
+                        if (fs != null) return@runCatching fs
+                    }
+                    // Fallback: If raw file exists but cannot be opened via direct FileInputStream (e.g. Scoped Storage),
+                    // attempt to resolve via persisted SAF permissions
+                    val relativePath = file.absolutePath.substringAfter("/storage/emulated/0/", "").trimStart('/')
+                    if (relativePath.isNotEmpty()) {
+                        val persistedUri = runCatching {
+                            context.contentResolver.persistedUriPermissions.firstOrNull { it.isReadPermission }?.uri
+                        }.getOrNull()
+                        if (persistedUri != null) {
+                            val treeDoc = runCatching { FileDoc.fromUri(persistedUri, true) }.getOrNull()
+                            val foundDoc = treeDoc?.find(file.name, 5, 100)
+                            if (foundDoc != null) {
+                                val s = runCatching { context.contentResolver.openInputStream(foundDoc.uri) }.getOrNull()
+                                if (s != null) return@runCatching s
+                            }
+                        }
+                    }
                     return@runCatching FileInputStream(file)
                 } else {
                     throw NoStackTraceException("文件不存在")

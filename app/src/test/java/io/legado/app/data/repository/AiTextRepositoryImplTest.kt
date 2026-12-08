@@ -83,6 +83,8 @@ class AiTextRepositoryImplTest {
         ): Result<LocalAiModelMetadata> =
             Result.failure(AssertionError("unused"))
 
+        override suspend fun listInstalledModels(): List<LocalAiModelMetadata> = emptyList()
+
         override suspend fun unload() = Unit
     }
 }

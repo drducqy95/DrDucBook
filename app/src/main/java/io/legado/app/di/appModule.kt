@@ -73,6 +73,12 @@ import io.legado.app.data.cookie.AndroidCookieVaultCodec
 import io.legado.app.data.cookie.CookieVaultCodec
 import io.legado.app.data.cookie.CookieVaultRepository
 import io.legado.app.help.media.MediaPlaybackConnection
+import io.legado.app.help.media.subtitle.VideoAudioExtractor
+import io.legado.app.help.media.subtitle.VideoHardsubOcrExtractor
+import io.legado.app.help.media.subtitle.VideoRealtimeSubtitlePipeliner
+import io.legado.app.help.media.subtitle.VideoSpeechToTextGenerator
+import io.legado.app.help.media.subtitle.VideoSubtitleTranslator
+import io.legado.app.help.media.subtitle.OfflineSubtitleModelManager
 import io.legado.app.data.repository.ReadAloudSettingsRepository
 import io.legado.app.data.repository.QuickTranslationRepository
 import io.legado.app.data.repository.MlKitTranslationRepository
@@ -85,6 +91,7 @@ import io.legado.app.data.repository.ReadSettingsRepository
 import io.legado.app.data.repository.ReadStyleRepository
 import io.legado.app.data.repository.RemoteBookRepository
 import io.legado.app.data.repository.ReplaceRuleRepository
+import io.legado.app.data.repository.TtsWordReplaceRepository
 import io.legado.app.data.repository.RssRepository
 import io.legado.app.data.repository.SearchContentRepository
 import io.legado.app.data.repository.SearchRepository
@@ -189,6 +196,8 @@ import io.legado.app.domain.usecase.AccountEntitlementUseCase
 import io.legado.app.domain.usecase.WebServiceAccessUseCase
 import io.legado.app.domain.usecase.AddToBookshelfUseCase
 import io.legado.app.domain.usecase.AnalyzeDownloadedEntitiesUseCase
+import io.legado.app.domain.usecase.StoryRelationshipExtractor
+import io.legado.app.model.nlp.NlpModelRegistry
 import io.legado.app.domain.usecase.EnrichEntitiesWithAiUseCase
 import io.legado.app.domain.usecase.AiChatGenerationUseCase
 import io.legado.app.domain.usecase.AssetDeliveryUseCase
@@ -309,6 +318,7 @@ import io.legado.app.ui.config.translation.prompt.TranslationPromptConfigViewMod
 import io.legado.app.ui.config.translation.dictionary.QuickDictionaryManagerViewModel
 import io.legado.app.ui.config.translation.mlkit.MlKitModelsViewModel
 import io.legado.app.ui.config.tts.TtsModelManagerViewModel
+import io.legado.app.ui.config.tts.replace.TtsWordReplaceViewModel
 import io.legado.app.ui.config.backupConfig.BackupConfigViewModel
 import io.legado.app.ui.config.bookshelfConfig.BookshelfManageScreenConfig
 import io.legado.app.ui.config.coverConfig.CoverAlbumManageViewModel
@@ -326,8 +336,11 @@ import io.legado.app.ui.highlightTagRule.HighlightTagRuleViewModel
 import io.legado.app.ui.main.MainRouteSearchContent
 import io.legado.app.ui.main.MainViewModel
 import io.legado.app.ui.workspace.WorkspaceViewModel
+import io.legado.app.ui.game.GameViewModel
 import io.legado.app.ui.translation.memory.StoryWikiViewModel
 import io.legado.app.ui.translation.memory.BookStoryMemoryViewModel
+import io.legado.app.ui.translation.batch.BatchTranslationViewModel
+import io.legado.app.ui.audiobook.studio.AudiobookStudioViewModel
 import io.legado.app.ui.main.bookshelf.BookshelfViewModel
 import io.legado.app.ui.main.explore.ExploreViewModel
 import io.legado.app.ui.main.home.HomeViewModel
@@ -338,6 +351,7 @@ import io.legado.app.ui.media.player.MediaPlayerViewModel
 import io.legado.app.ui.media.download.MediaDownloadsViewModel
 import io.legado.app.ui.download.center.DownloadCenterViewModel
 import io.legado.app.ui.media.audiobook.AudiobookImportViewModel
+import io.legado.app.ui.book.audio.tts.TtsAudiobookViewModel
 import io.legado.app.ui.quickdict.QuickDictionaryEditorViewModel
 import io.legado.app.ui.replace.ReplaceEditRoute
 import io.legado.app.ui.replace.ReplaceRuleViewModel
@@ -448,6 +462,14 @@ val appModule = module {
         )
     }
     single<AssetDeliveryGateway> { AssetDeliveryRepository(androidContext()) }
+    single<io.legado.app.domain.gateway.HuggingFaceAssetGateway> {
+        io.legado.app.data.repository.HuggingFaceAssetRepository(
+            context = androidContext(),
+            downloader = io.legado.app.help.asset.HuggingFaceAssetDownloader(androidContext()),
+            quickTranslationGateway = getOrNull(),
+            translationCacheGateway = getOrNull(),
+        )
+    }
     single<AssetDeliveryImportGateway> {
         AssetDeliveryImportRepository(
             context = androidContext(),
@@ -484,7 +506,7 @@ val appModule = module {
     single<MlKitTranslationGateway> { MlKitTranslationRepository() }
     single<LocalTtsModelGateway> { LocalTtsModelRepository(get()) }
     singleOf(::TestLocalTtsModelUseCase)
-    single<MangaOcrGateway> { MangaOcrRepository() }
+    single<MangaOcrGateway> { MangaOcrRepository(get()) }
     single<MangaTranslationCacheGateway> { MangaTranslationCacheRepository(get()) }
     singleOf(::MangaTranslationExportRepository)
     single<CookieVaultCodec> { AndroidCookieVaultCodec(androidContext()) }
@@ -607,6 +629,12 @@ val appModule = module {
     single<AudiobookImportGateway> { AudiobookImportRepository(get(), get()) }
     single { MediaPlaybackConnection(get()) }
     single<MediaPlaybackGateway> { get<MediaPlaybackConnection>() }
+    singleOf(::VideoAudioExtractor)
+    singleOf(::VideoHardsubOcrExtractor)
+    singleOf(::OfflineSubtitleModelManager)
+    singleOf(::VideoSpeechToTextGenerator)
+    singleOf(::VideoSubtitleTranslator)
+    singleOf(::VideoRealtimeSubtitlePipeliner)
     single<DatabaseMaintenanceGateway> { DatabaseMaintenanceRepository(get()) }
     single<WebDavBackupGateway> { WebDavBackupRepository() }
     single<ReadingProgressGateway> { WebDavReadingProgressRepository() }
@@ -632,19 +660,28 @@ val appModule = module {
     singleOf(::AiTextFactoryUseCase)
     singleOf(::AuthoringWorkflowUseCase)
     singleOf(::CleanSelectedTextUseCase)
+    singleOf(::NlpModelRegistry)
+    singleOf(::StoryRelationshipExtractor)
     singleOf(::AnalyzeDownloadedEntitiesUseCase)
-    singleOf(::ImportEntityCandidatesUseCase)
+    single {
+        ImportEntityCandidatesUseCase(
+            dictionaryGateway = get(),
+            storyMemoryUseCase = getOrNull(),
+            cachedChapterGateway = getOrNull(),
+        )
+    }
     singleOf(::EnrichEntitiesWithAiUseCase)
     singleOf(::SaveBookContentProcessUseCase)
     singleOf(::TranslateDynamicUiTextUseCase)
     single { TranslateBrowserPageUseCase(get()) }
     singleOf(::ReplaceRuleRepository)
+    singleOf(::TtsWordReplaceRepository)
     single<DictionaryGateway> { DictionaryRepositoryImpl() }
     singleOf(::TranslationStoryMemoryUseCase)
     singleOf(::SyncStoryMemoryWithQuickDictionaryUseCase)
     singleOf(::StoryIllustrationUseCase)
     singleOf(::TranslateChapterUseCase)
-    single<MangaTextTranslationGateway> { MangaTextTranslationRepository(get()) }
+    single<MangaTextTranslationGateway> { MangaTextTranslationRepository(get(), get()) }
     singleOf(::TranslateMangaPageUseCase)
     singleOf(::ManageTranslationRevisionUseCase)
     singleOf(::TranslateDynamicBookUiUseCase)
@@ -669,6 +706,7 @@ val appModule = module {
     }
 
     viewModelOf(::DictRuleViewModel)
+    viewModel { io.legado.app.ui.assetdelivery.hf.HuggingFaceAssetViewModel(get()) }
     viewModelOf(::HighlightTagRuleViewModel)
     viewModelOf(::TagGroupRuleViewModel)
     viewModelOf(::DictViewModel)
@@ -714,6 +752,9 @@ val appModule = module {
             analyzeDownloadedEntities = get(),
             importEntityCandidates = get(),
             enrichEntitiesWithAi = get(),
+            translateChapterUseCase = get(),
+            cachedChapterGateway = get(),
+            quickTranslationGateway = get(),
         )
     }
     viewModelOf(::GroupViewModel)
@@ -748,6 +789,7 @@ val appModule = module {
     viewModelOf(::QuickDictionaryManagerViewModel)
     viewModelOf(::MlKitModelsViewModel)
     viewModelOf(::TtsModelManagerViewModel)
+    viewModelOf(::TtsWordReplaceViewModel)
     viewModelOf(::TranslationRevisionViewModel)
     viewModelOf(::MangaTranslationEditorViewModel)
     viewModelOf(::SourceHealthViewModel)
@@ -763,6 +805,7 @@ val appModule = module {
     viewModelOf(::MediaDownloadsViewModel)
     viewModelOf(::DownloadCenterViewModel)
     viewModelOf(::AudiobookImportViewModel)
+    viewModelOf(::TtsAudiobookViewModel)
     viewModel { (providerId: String?) ->
         AiProviderEditViewModel(
             initialProviderId = providerId,
@@ -786,6 +829,9 @@ val appModule = module {
     viewModelOf(::ServersViewModel)
     viewModelOf(::BookInfoViewModel)
     viewModelOf(::BookInfoEditViewModel)
+    viewModelOf(::BatchTranslationViewModel)
+    viewModelOf(::AudiobookStudioViewModel)
+    viewModelOf(::GameViewModel)
     viewModelOf(::ReadMangaViewModel)
     viewModel {
         ReadBookViewModel(

@@ -574,12 +574,22 @@ class AccountViewModel(
         }
     }
 
-    private fun requireSession(): AccountSession = requireNotNull(activeSession) {
-        "Cần đăng nhập để sử dụng tính năng này"
+    private fun requireSession(): AccountSession = activeSession ?: if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+        AccountSession(
+            userId = AccountAccess.ANONYMOUS_USER_ID,
+            email = "guest@drducbook.local",
+            emailVerified = true,
+            providerIds = emptySet(),
+            expiresAtEpochMillis = Long.MAX_VALUE,
+        )
+    } else {
+        throw IllegalStateException("Cần đăng nhập để sử dụng tính năng này")
     }
 
-    private fun requireAccess(): AccountAccess = requireNotNull(activeAccess) {
-        "Chưa tải được quyền tài khoản"
+    private fun requireAccess(): AccountAccess = activeAccess ?: if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+        AccountAccess.anonymous()
+    } else {
+        throw IllegalStateException("Chưa tải được quyền tài khoản")
     }
 
     private fun launchAuthAction(block: suspend () -> AccountEffect.ShowMessage) {
@@ -599,6 +609,11 @@ class AccountViewModel(
     private fun Throwable.userMessage(): String {
         val raw = message?.takeIf(String::isNotBlank) ?: return "Không thể xác thực tài khoản"
         return when {
+            raw.contains("Unable to resolve host", ignoreCase = true) ||
+                raw.contains("No address associated with hostname", ignoreCase = true) ||
+                raw.contains("ConnectException", ignoreCase = true) ||
+                raw.contains("SocketTimeoutException", ignoreCase = true) ->
+                "Không thể kết nối máy chủ Supabase. Vui lòng kiểm tra mạng hoặc dự án Supabase có thể đang tạm dừng (Paused)."
             "Invalid login credentials" in raw -> "Email hoặc mật khẩu không đúng"
             "Email not confirmed" in raw -> "Email chưa được xác minh"
             raw.contains("access_denied", ignoreCase = true) ||

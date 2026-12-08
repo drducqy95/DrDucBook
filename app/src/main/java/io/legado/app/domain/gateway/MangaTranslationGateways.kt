@@ -21,7 +21,18 @@ interface MangaTextTranslationGateway {
         provider: String,
         targetLanguage: String,
         book: Book? = null,
+        aiModelId: String? = null,
+        customPrompt: String? = null,
     ): String
+
+    suspend fun translateBatch(
+        texts: List<String>,
+        provider: String,
+        targetLanguage: String,
+        book: Book? = null,
+        aiModelId: String? = null,
+        customPrompt: String? = null,
+    ): List<String> = texts.map { translate(it, provider, targetLanguage, book, aiModelId, customPrompt) }
 
     suspend fun dependencyHash(text: String, provider: String, book: Book? = null): String = text
 }

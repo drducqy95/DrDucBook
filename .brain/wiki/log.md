@@ -86,3 +86,76 @@ _Append-only operation history._
 - `2026-10-14T11:27:38` — CREATE [decision] Restore Classic QuickTranslator Algorithm and Pure TXT Dictionaries → .brain\wiki\decisions\restore-classic-quicktranslator-algorithm-and-pure-txt-dictionaries.md
 - `2026-10-14T14:23:55` — CREATE [decision] Optimize QT Speed, Fix Mojibake, Compact Blocks & Source Health Accuracy → .brain\wiki\decisions\optimize-qt-speed-fix-mojibake-compact-blocks-source-health-accuracy.md
 - `2026-10-14T14:24:02` — CREATE [entity] Milestone P80 QuickTranslator Optimization, Mojibake Fix, Compact UI & Source Health Consistency → .brain\wiki\entities\milestone-p80-quicktranslator-optimization-mojibake-fix-compact-ui-source-health-consistency.md
+- `2026-10-15T13:03:20` — CREATE [pattern] TtsModelManager/AssetDelivery - UI_ORCHESTRATION_AND_CATALOG_FILTER Pattern → .brain\wiki\patterns\ttsmodelmanagerassetdelivery-ui-orchestration-and-catalog-filter-pattern.md
+- `2026-10-15T13:03:20` — UPDATE [entity] project-legado-with-md3-main
+- `2026-10-16T01:15:04` — CREATE [decision] Pure ONNX Piper Engine with Phonetic Harmonization → .brain\wiki\decisions\pure-onnx-piper-engine-with-phonetic-harmonization.md
+- `2026-10-16T01:15:09` — CREATE [entity] Milestone P81 Multilingual TTS and Explore UI → .brain\wiki\entities\milestone-p81-multilingual-tts-and-explore-ui.md
+- `2026-10-16T08:06:28` — CREATE [decision] Hybrid Two-Tier Mobile NLP Engine for Novel Story Memory → .brain\wiki\decisions\hybrid-two-tier-mobile-nlp-engine-for-novel-story-memory.md
+- `2026-10-16T08:06:35` — CREATE [entity] Milestone P82 Mobile NLP Story Memory Models → .brain\wiki\entities\milestone-p82-mobile-nlp-story-memory-models.md
+- `2026-10-16T08:25:32` — CREATE [decision] HFL Training Recipe and BAAI RWKV Integration Architecture → .brain\wiki\decisions\hfl-training-recipe-and-baai-rwkv-integration-architecture.md
+- `2026-10-16T08:32:12` — CREATE [decision] Dual-Use Architecture of Tier 2 Models for Novel Translation and Polishing → .brain\wiki\decisions\dual-use-architecture-of-tier-2-models-for-novel-translation-and-polishing.md
+- `2026-10-19T10:15:37` — CREATE [decision] DeepSeek Web Native Proof-of-Work Architecture → .brain\wiki\decisions\deepseek-web-native-proof-of-work-architecture.md
+- `2026-10-19T10:15:43` — CREATE [entity] DeepSeek Web Native Integration → .brain\wiki\entities\deepseek-web-native-integration.md
+- `2026-10-19T10:21:06` — UPDATE [entity] deepseek-web-native-integration
+- `2026-10-20T09:36:39` — CREATE [decision] Game Multiverse Mandala Gateway → .brain\wiki\decisions\game-multiverse-mandala-gateway.md
+- `2026-10-20T09:36:47` — CREATE [entity] Module Game Multiverse Roguelike → .brain\wiki\entities\module-game-multiverse-roguelike.md
+- `2026-10-20T10:00:36` — CREATE [decision] Game Dynamic Map, Movement Engine and Causal Chain → .brain\wiki\decisions\game-dynamic-map-movement-engine-and-causal-chain.md
+- `2026-10-20T10:06:28` — CREATE [decision] Core Quad-Engine Generic Algorithms → .brain\wiki\decisions\core-quad-engine-generic-algorithms.md
+- `2026-10-20T10:14:26` — CREATE [decision] Cross-System Power Alignment and Epoch Dynamics → .brain\wiki\decisions\cross-system-power-alignment-and-epoch-dynamics.md
+- `2026-10-20T10:18:30` — CREATE [decision] Higher Realms Ascension and Transcendent Cultivation Hierarchy → .brain\wiki\decisions\higher-realms-ascension-and-transcendent-cultivation-hierarchy.md
+- `2026-10-21T06:43:22` — CREATE [decision] Curated WebP Game Asset Pipeline and Zero-Allocation Canvas UI → .brain\wiki\decisions\curated-webp-game-asset-pipeline-and-zero-allocation-canvas-ui.md
+- `2026-10-21T06:43:29` — CREATE [entity] Game Asset and High-Fidelity UI System → .brain\wiki\entities\game-asset-and-high-fidelity-ui-system.md
+- 2026-10-21T20:15:00 — COMPLETE [milestone] P103: Dynamic Spatial Storage, Square Grid & Item Popup (Use / Discard)
+- `2026-10-22T21:47:06` — UPDATE [entity] project-legado-with-md3-main
+- `2026-10-22T21:47:06` — CREATE [insight] Session 2026-10-22 21-47-06 → .brain\wiki\insights\session-2026-10-22-21-47-06.md
+- `2026-10-22T21:47:06` — UPDATE [entity] project-legado-with-md3-main
+- `2026-10-22T21:57:56` — CREATE [decision] Lock Game Module for Release Builds → .brain\wiki\decisions\lock-game-module-for-release-builds.md
+- `2026-10-30T08:42:27` — CREATE [entity] Audiobook Studio & Reader TTS Orchestration → .brain\wiki\entities\audiobook-studio-reader-tts-orchestration.md
+- `2026-10-30T08:42:36` — CREATE [decision] Audiobook Concurrency & Reader Priority Lock → .brain\wiki\decisions\audiobook-concurrency-reader-priority-lock.md
+- `2026-11-01T23:46:27` — CREATE [decision] Manga Translation Engine & UI Repair Architecture → .brain\wiki\decisions\manga-translation-engine-ui-repair-architecture.md
+- `2026-11-01T23:47:01` — CREATE [entity] Manga Translation and UI Repair → .brain\wiki\entities\manga-translation-and-ui-repair.md
+- `2026-11-02T01:27:46` — CREATE [decision] Manga Overlay Lifecycle and Bubble Anti Spill Strategy → .brain\wiki\decisions\manga-overlay-lifecycle-and-bubble-anti-spill-strategy.md
+- `2026-11-02T01:27:56` — CREATE [entity] Manga Translation Bubble Engine → .brain\wiki\entities\manga-translation-bubble-engine.md
+- `2026-11-03T21:55:18` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-03T21:55:18` — CREATE [insight] Session 2026-11-03 21-55-18 → .brain\wiki\insights\session-2026-11-03-21-55-18.md
+- `2026-11-03T21:55:18` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-03T23:36:11` — CREATE [entity] P171 HF Token Masking and Gemini STT TTS Auto Subtitles → .brain\wiki\entities\p171-hf-token-masking-and-gemini-stt-tts-auto-subtitles.md
+- `2026-11-03T23:36:29` — CREATE [decision] Use Gemini 3.5 Transcribe for Video Auto Subtitles and Password Masking for HF Token → .brain\wiki\decisions\use-gemini-35-transcribe-for-video-auto-subtitles-and-password-masking-for-hf-token.md
+- `2026-11-06T00:31:06` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-06T00:31:06` — CREATE [insight] Session 2026-11-06 00-31-06 → .brain\wiki\insights\session-2026-11-06-00-31-06.md
+- `2026-11-06T00:31:06` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-06T15:28:55` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-06T15:28:55` — CREATE [insight] Session 2026-11-06 15-28-55 → .brain\wiki\insights\session-2026-11-06-15-28-55.md
+- `2026-11-06T15:28:55` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-06T16:12:38` — CREATE [decision] DrDucBook MiniRBT-h288 NER and Honorific Graph Engine → .brain\wiki\decisions\drducbook-minirbt-h288-ner-and-honorific-graph-engine.md
+- `2026-11-06T16:12:47` — CREATE [entity] Milestone P185 DrDucBook MiniRBT NER and Relationship Graph → .brain\wiki\entities\milestone-p185-drducbook-minirbt-ner-and-relationship-graph.md
+- `2026-11-07T04:20:07` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T04:20:07` — CREATE [insight] Session 2026-11-07 04-20-07 → .brain\wiki\insights\session-2026-11-07-04-20-07.md
+- `2026-11-07T04:20:07` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T04:30:00` — CREATE [decision] Fine-tune Qwen 2.5 0.5B MNN for Novels via Kaggle KRun → .brain\wiki\decisions\fine-tune-qwen-25-05b-mnn-for-novels-via-kaggle-krun.md
+- `2026-11-07T04:30:07` — CREATE [entity] Qwen 2.5 0.5B Story MNN Engine → .brain\wiki\entities\qwen-25-05b-story-mnn-engine.md
+- `2026-11-07T15:40:35` — CREATE [decision] Qwen Story v2 Architecture Anti-Collapse and 5-Language Focus → .brain\wiki\decisions\qwen-story-v2-architecture-anti-collapse-and-5-language-focus.md
+- `2026-11-07T15:40:44` — CREATE [entity] Feature Qwen Story v2 → .brain\wiki\entities\feature-qwen-story-v2.md
+- `2026-11-07T15:41:06` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T15:41:07` — CREATE [insight] Session 2026-11-07 15-41-07 → .brain\wiki\insights\session-2026-11-07-15-41-07.md
+- `2026-11-07T15:41:07` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T15:47:01` — CREATE [decision] Structured Markdown Ingestion vs Fragile JSON for Small LLMs → .brain\wiki\decisions\structured-markdown-ingestion-vs-fragile-json-for-small-llms.md
+- `2026-11-07T15:47:08` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T15:47:08` — CREATE [insight] Session 2026-11-07 15-47-08 → .brain\wiki\insights\session-2026-11-07-15-47-08.md
+- `2026-11-07T15:47:08` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T15:52:54` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T15:52:54` — CREATE [insight] Session 2026-11-07 15-52-54 → .brain\wiki\insights\session-2026-11-07-15-52-54.md
+- `2026-11-07T15:52:54` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T16:01:56` — CREATE [decision] Qwen Vocabulary and Token Pruning for 5 Languages → .brain\wiki\decisions\qwen-vocabulary-and-token-pruning-for-5-languages.md
+- `2026-11-07T16:02:04` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-07T16:02:04` — CREATE [insight] Session 2026-11-07 16-02-04 → .brain\wiki\insights\session-2026-11-07-16-02-04.md
+- `2026-11-07T16:02:04` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-09T18:45:43` — CREATE [decision] QT2025 Tripartite Convert and Zero-Pollution SFT Isolation → .brain\wiki\decisions\qt2025-tripartite-convert-and-zero-pollution-sft-isolation.md
+- `2026-11-09T18:45:57` — CREATE [entity] Universal Dataset Authoring Studio Suite → .brain\wiki\entities\universal-dataset-authoring-studio-suite.md
+- `2026-11-09T18:57:41` — CREATE [decision] Intra-Chapter Segmentation and Pre-Export Book Styling Architecture → .brain\wiki\decisions\intra-chapter-segmentation-and-pre-export-book-styling-architecture.md
+- `2026-11-10T04:15:33` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-10T04:15:33` — CREATE [insight] Session 2026-11-10 04-15-33 → .brain\wiki\insights\session-2026-11-10-04-15-33.md
+- `2026-11-10T04:15:33` — UPDATE [entity] project-legado-with-md3-main
+- `2026-11-10T08:00:32` — CREATE [decision] P197-Dataset-NER-LuatNhan-Skill → .brain\wiki\decisions\p197-dataset-ner-luatnhan-skill.md
+- `2026-11-10T08:00:41` — CREATE [entity] Feature-Story-Dataset-Engineer-Suite → .brain\wiki\entities\feature-story-dataset-engineer-suite.md
+- `2026-11-10T08:43:34` — CREATE [decision] P198-Studio-Mobile-Cloud-QuickNER-QuickREL → .brain\wiki\decisions\p198-studio-mobile-cloud-quickner-quickrel.md

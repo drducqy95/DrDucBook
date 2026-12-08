@@ -10,6 +10,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Stable
 data class DictUiState(
     val word: String = "",
+    val phonetic: String? = null,
     val rules: ImmutableList<DictRuleUi> = persistentListOf(),
     val selectedIndex: Int = 0,
     val pages: ImmutableList<DictPageUiState> = persistentListOf(),
@@ -54,6 +55,7 @@ sealed interface DictEmptyReason {
 sealed interface DictIntent {
     data class Load(val word: String, val bookUrl: String? = null) : DictIntent
     data class SelectRule(val index: Int) : DictIntent
+    data object Pronounce : DictIntent
 }
 
 sealed interface DictEffect {

@@ -2,6 +2,7 @@ package io.legado.app.data.repository.ai
 
 import android.util.Log
 import android.webkit.CookieManager
+import io.legado.app.utils.CookieJsonParser
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -171,29 +172,9 @@ object ChatGptWebSessionManager {
             }.getOrNull().orEmpty()
         }
 
-        // 1. Check Cookie-Editor JSON array format: [{"name":"...","value":"..."}, ...]
-        if (raw.startsWith("[") && raw.endsWith("]")) {
-            val parsedCookies = runCatching {
-                val array = GSON.fromJson(raw, JsonArray::class.java)
-                val list = mutableListOf<String>()
-                for (elem in array) {
-                    val obj = elem.asJsonObject
-                    val name = obj.get("name")?.asString
-                    val value = obj.get("value")?.asString
-                    if (!name.isNullOrBlank() && value != null) {
-                        list.add("$name=$value")
-                    }
-                }
-                list.joinToString("; ")
-            }.getOrNull()
-            if (!parsedCookies.isNullOrBlank()) return parsedCookies
-        }
-
-        // 2. JSON object with "cookie" field
-        if (raw.startsWith("{") && raw.endsWith("}")) {
-            val json = runCatching { GSON.fromJson(raw, JsonObject::class.java) }.getOrNull()
-            val cookie = json?.get("cookie")?.asString
-            if (!cookie.isNullOrBlank()) return cookie
+        val parsed = CookieJsonParser.parse(raw)
+        if (parsed != null && parsed.cookieHeader.isNotBlank()) {
+            return parsed.cookieHeader
         }
 
         // 3. Raw cookie string key=value;
@@ -239,6 +220,33 @@ object ChatGptWebSessionManager {
         val cookieHeader = resolveCookieHeader(rawCookie)
         if (cookieHeader.isBlank()) return null
         return fetchAccessTokenFromSession(cookieHeader)
+    }
+
+    suspend fun testAccessToken(token: String): String = withContext(Dispatchers.IO) {
+        val jwt = extractJwt(token) ?: token.trim()
+        val response = runCatching {
+            okHttpClient.newCallStrResponse {
+                url("https://chatgpt.com/backend-api/models")
+                addHeaders(
+                    mapOf(
+                        "Authorization" to "Bearer $jwt",
+                        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+                        "Accept" to "application/json",
+                        "Referer" to "https://chatgpt.com/",
+                    )
+                )
+            }
+        }.getOrNull()
+
+        if (response == null) {
+            "❌ Không thể kết nối tới máy chủ ChatGPT (Lỗi mạng hoặc Timeout)"
+        } else if (response.isSuccessful()) {
+            "✅ Token hợp lệ và sẵn sàng hoạt động (HTTP 200)!"
+        } else if (response.code() == 401 || response.code() == 403) {
+            "❌ Token không hợp lệ hoặc đã hết hạn (HTTP ${response.code()}). Vui lòng lấy token mới."
+        } else {
+            "⚠️ Phản hồi từ máy chủ: HTTP ${response.code()}"
+        }
     }
 }
 

@@ -17,6 +17,7 @@ import io.legado.app.domain.model.ResolvedMediaChapter
 import io.legado.app.domain.model.ResolvedMediaVariant
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isVideo
+import io.legado.app.help.media.CencMp4Decryptor
 import io.legado.app.help.media.MediaChapterPolicy
 import io.legado.app.help.media.MediaSourceRuleResultParser
 import io.legado.app.help.media.MediaUriResolver
@@ -26,11 +27,13 @@ import io.legado.app.model.webBook.WebBook
 import io.legado.app.utils.TextEncodingRepair
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
+import splitties.init.appCtx
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import androidx.collection.LruCache
 import java.io.File
 import kotlin.coroutines.coroutineContext
 
@@ -45,6 +48,17 @@ class MediaResolverRepository(
         bookUrl: String,
         chapterIndex: Int?,
     ): Result<ResolvedBookMedia> {
+        val cacheKey = "$bookUrl#${chapterIndex ?: -1}"
+        resolvedMediaCache[cacheKey]?.let { cached ->
+            val allFilesValid = cached.media.variants.all { v ->
+                if (v.uri.startsWith("file:", ignoreCase = true)) {
+                    runCatching { File(java.net.URI(v.uri)).length() > 0L }.getOrDefault(false)
+                } else true
+            }
+            if (allFilesValid) {
+                return Result.success(cached)
+            }
+        }
         return try {
             Result.success(withContext(Dispatchers.IO) {
                 withTimeout(MEDIA_RESOLVE_TIMEOUT_MS) {
@@ -133,7 +147,17 @@ class MediaResolverRepository(
                         audioTracks = emptyList(),
                         resolvedAt = System.currentTimeMillis(),
                     )
-                    else -> requireNotNull(onlineMedia)
+                    else -> {
+                        val resolved = requireNotNull(onlineMedia)
+                        val decryptedVariants = resolved.variants.map { variant ->
+                            if (CencMp4Decryptor.isCandidate(variant)) {
+                                CencMp4Decryptor.resolveDecryptedLocalMedia(appCtx, variant)
+                            } else {
+                                variant
+                            }
+                        }
+                        resolved.copy(variants = decryptedVariants)
+                    }
                 }
                 val normalizedMedia = media.copy(
                     title = TextEncodingRepair.repair(media.title).orEmpty(),
@@ -155,7 +179,7 @@ class MediaResolverRepository(
                         bookDao.update(book)
                     }
                 }
-                ResolvedBookMedia(
+                val resolved = ResolvedBookMedia(
                     bookUrl = book.bookUrl,
                     bookTitle = TextEncodingRepair.repair(book.name).orEmpty(),
                     coverUrl = book.getDisplayCover(),
@@ -175,6 +199,9 @@ class MediaResolverRepository(
                     },
                     media = normalizedMedia,
                 )
+                resolvedMediaCache.put(cacheKey, resolved)
+                resolvedMediaCache.put("$bookUrl#${chapter.index}", resolved)
+                resolved
                 }
             })
         } catch (error: TimeoutCancellationException) {
@@ -322,6 +349,7 @@ class MediaResolverRepository(
     }
 
     private companion object {
-        const val MEDIA_RESOLVE_TIMEOUT_MS = 45_000L
+        const val MEDIA_RESOLVE_TIMEOUT_MS = 120_000L
+        val resolvedMediaCache = LruCache<String, ResolvedBookMedia>(30)
     }
 }

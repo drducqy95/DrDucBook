@@ -484,13 +484,17 @@ class AiChatViewModel(
                         fullText.isBlank() &&
                         toolTrace.pendingToolCalls().isEmpty()
                     ) {
-                        error("AI returned reasoning without a final answer")
+                        if (fullReasoning.isNotBlank()) {
+                            fullText.append(fullReasoning)
+                        } else {
+                            error("AI không trả về nội dung phản hồi")
+                        }
                     }
                 } catch (e: CancellationException) {
                     wasCancelled = true
                     throw e
                 } catch (e: Exception) {
-                    failureMessage = "Stream interrupted: ${e.message ?: "unknown error"}"
+                    failureMessage = e.message?.takeIf(String::isNotBlank) ?: "Stream interrupted"
                     ChatBubbleSessionStore.markError(currentConversationId.value, failureMessage.orEmpty())
                     _effects.tryEmit(AiChatEffect.ShowMessage(failureMessage))
                 }
@@ -622,13 +626,17 @@ class AiChatViewModel(
                         fullText.isBlank() &&
                         toolTrace.pendingToolCalls().isEmpty()
                     ) {
-                        error("AI returned reasoning without a final answer")
+                        if (fullReasoning.isNotBlank()) {
+                            fullText.append(fullReasoning)
+                        } else {
+                            error("AI không trả về nội dung phản hồi")
+                        }
                     }
                 } catch (e: CancellationException) {
                     wasCancelled = true
                     throw e
                 } catch (e: Exception) {
-                    failureMessage = "Stream interrupted: ${e.message ?: "unknown error"}"
+                    failureMessage = e.message?.takeIf(String::isNotBlank) ?: "Stream interrupted"
                     ChatBubbleSessionStore.markError(currentConversationId.value, failureMessage.orEmpty())
                     _effects.tryEmit(AiChatEffect.ShowMessage(failureMessage))
                 }
@@ -738,7 +746,11 @@ class AiChatViewModel(
                 fullText.isBlank() &&
                 pending.toolTrace.pendingToolCalls().isEmpty()
             ) {
-                error("AI returned reasoning without a final answer")
+                if (fullReasoning.isNotBlank()) {
+                    fullText.append(fullReasoning)
+                } else {
+                    error("AI không trả về nội dung phản hồi")
+                }
             }
         } catch (e: CancellationException) {
             wasCancelled = true
@@ -814,6 +826,26 @@ class AiChatViewModel(
         var currentRound = startRound
         var currentAssistantTextStart = assistantTextStart
         while (true) {
+            if (toolTrace.pendingToolCalls().isEmpty()) {
+                val roundText = fullText.substring(currentAssistantTextStart)
+                val extracted = io.legado.app.domain.agent.EmbeddedToolCallParser.extract(roundText)
+                if (extracted.isNotEmpty()) {
+                    extracted.forEach { item ->
+                        toolTrace.append(
+                            io.legado.app.domain.gateway.AiStreamEvent.ToolCallDelta(
+                                id = item.toolCall.id,
+                                name = item.toolCall.name,
+                                argumentsDelta = item.toolCall.arguments,
+                            )
+                        )
+                        val idx = fullText.indexOf(item.rawBlock, currentAssistantTextStart)
+                        if (idx >= 0) {
+                            fullText.delete(idx, idx + item.rawBlock.length)
+                        }
+                    }
+                    updateStreamingToolTrace(toolTrace)
+                }
+            }
             toolTrace.validationError()?.let { error(it) }
             val toolCalls = toolTrace.pendingToolCalls()
             if (toolCalls.isEmpty()) return false

@@ -18,6 +18,8 @@ import io.legado.app.domain.model.AiTranslationChunkContext
 import io.legado.app.domain.model.DictPair
 import io.legado.app.domain.model.LocalAiModelCatalog
 import io.legado.app.domain.model.LocalAiTranslationPrompt
+import io.legado.app.model.nlp.NlpModelRegistry
+import io.legado.app.model.nlp.Qwen25OnnxEngine
 import io.legado.app.ui.config.translation.TranslationConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,12 +34,30 @@ class LocalAiTranslationRepository(
     private var cachedMetadata: LocalAiModelMetadata? = null
 
     override val isAvailable: Boolean
-        get() = localAiEngineGateway.nativeRuntimeAvailable && resolveModelPath().isNotBlank()
+        get() {
+            val nlp = NlpModelRegistry(context)
+            if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) {
+                return localAiEngineGateway.nativeRuntimeAvailable
+            }
+            if (nlp.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) return true
+            return localAiEngineGateway.nativeRuntimeAvailable && resolveModelPath().isNotBlank()
+        }
 
     override val loadedModelName: String?
-        get() = resolveModelPath().takeIf { it.isNotBlank() }?.let { File(it).nameWithoutExtension }
+        get() {
+            val nlp = NlpModelRegistry(context)
+            if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) {
+                return "RWKV-7 G1d Translate 0.4B Q8_0"
+            }
+            if (nlp.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) return "Qwen2.5-0.5B-Instruct ONNX"
+            return resolveModelPath().takeIf { it.isNotBlank() }?.let { File(it).nameWithoutExtension }
+        }
 
     override suspend fun contextWindow(): Int {
+        val nlp = NlpModelRegistry(context)
+        if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) return 4_096
+        if (nlp.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) return 4_096
+
         val path = resolveModelPath()
         if (path.isBlank()) return 4_096
         val file = File(path)
@@ -60,9 +80,29 @@ class LocalAiTranslationRepository(
         params: AiGenerationParams?,
         onToken: ((String) -> Unit)?,
     ): LocalAiTranslationResult = withContext(Dispatchers.IO) {
-        val modelPath = resolveModelPath()
+        val nlp = NlpModelRegistry(this@LocalAiTranslationRepository.context)
+        val rwkvInstalled = nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)
+        if (!rwkvInstalled && nlp.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) {
+            val qwenDir = nlp.installedDirectory(NlpModelRegistry.QWEN25_05B_ID)
+            Qwen25OnnxEngine(qwenDir).use { engine ->
+                val entityDict = dictionary.map { it.original to it.translation }
+                val translated = engine.translateWithAnchoring(text, entityDict, onToken)
+                return@withContext LocalAiTranslationResult(
+                    text = translated,
+                    generatedTokens = (translated.length * 1.5).toInt(),
+                    promptTokens = text.length,
+                    modelName = "Qwen2.5-0.5B-Instruct-ONNX",
+                )
+            }
+        }
+
+        val modelPath = if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) {
+            File(nlp.installedDirectory(NlpModelRegistry.RWKV6_04B_ID), "model.gguf").absolutePath
+        } else {
+            resolveModelPath()
+        }
         require(modelPath.isNotBlank()) {
-            "Chưa chọn tệp model Local AI GGUF. Vui lòng cấu hình trong Cài đặt Dịch thuật."
+            "Chưa chọn tệp model Local AI GGUF hoặc cài đặt mô hình ONNX. Vui lòng cấu hình trong Cài đặt Dịch thuật."
         }
 
         val systemPrompt = LocalAiTranslationPrompt.buildSystemPrompt(targetLanguage, configuredPrompt)
@@ -251,11 +291,17 @@ class LocalAiTranslationRepository(
         if (configured.isNotBlank() && File(configured).exists()) {
             return configured
         }
+        val hfHyMt2 = io.legado.app.help.asset.ExternalAssetResolver.resolveLocalAiHyMt2Model(context)
+        if (hfHyMt2 != null && hfHyMt2.isFile) {
+            TranslationConfig.localAiModelPath = hfHyMt2.absolutePath
+            return hfHyMt2.absolutePath
+        }
         val candidateDirs = listOfNotNull(
-            context.getExternalFilesDir(null)?.let { File(it, "local-ai/models") },
-            File(context.filesDir, "local-ai/models"),
+            File(io.legado.app.help.asset.ExternalAssetResolver.getExternalAssetsRootDir(context), "local_ai"),
             context.getExternalFilesDir(null)?.let { File(it, "asset_delivery/local_ai") },
             File(context.filesDir, "asset_delivery/local_ai"),
+            context.getExternalFilesDir(null)?.let { File(it, "local-ai/models") },
+            File(context.filesDir, "local-ai/models"),
         )
         for (dir in candidateDirs) {
             if (dir.exists()) {

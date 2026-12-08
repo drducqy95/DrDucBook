@@ -121,7 +121,14 @@ class CoverImageView @JvmOverloads constructor(
         }
         super.onDraw(canvas)
         if (defaultCover && !isInEditMode) {
-            drawNameAuthor(canvas)
+            OrientalCoverRenderer.draw(
+                context = context,
+                canvas = canvas,
+                width = viewWidth,
+                height = viewHeight,
+                rawName = name,
+                rawAuthor = author
+            )
         }
     }
 

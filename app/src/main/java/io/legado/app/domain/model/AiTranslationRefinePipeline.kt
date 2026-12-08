@@ -611,7 +611,7 @@ object AiTranslationRefinePipeline {
         appendLine("10. Naming rules: ALL Chinese character names, surnames, and Chinese place names (ancient, modern, urban romance, xianxia) use consistent Sino-Vietnamese (Hán-Việt) and NEVER Pinyin; Western settings keep Latin spelling; Japanese uses Hepburn; Korean uses Revised Romanization. Keep item, technique, rank, and place categories stable; never mix ancient and Western naming styles. Use sense_key only when the same raw truly has different meanings; category alone is not a sense discriminator.")
         appendLine("11. Fill story_timeline with: chapter_title (translated title of this chapter in natural Vietnamese title case, e.g. \"Chương 1: Trên Trời Rơi Xuống Kỳ Duyên\"), summary (chapter continuity summary), events (key plot events), characters (characters in this chapter with raw, target, status new or existing, role, and relationships), and discoveries (new items, equipment, techniques, locations, factions). Also fill relationships and world_building when new continuity facts appear.")
         appendLine("12. Every relationship endpoint must be a raw entity name occurring in RAW or in existing memory.")
-        appendLine("13. Populate relationships whenever characters, factions, or entities interact or their connections appear in this chapter. Each item must have source, target, relationship, and description. Keep translation_memory and grammar_notes concise.")
+        appendLine("13. Populate relationships whenever characters, factions, or entities interact or their connections appear in this chapter. Each item must have source, target, relationship, appellation (reciprocal honorifics/address e.g. 'Sư tôn ↔ Đồ nhi', 'Huynh ↔ Đệ', 'Phụ thân ↔ Hài nhi', 'Tiền bối ↔ Vãn bối'), and description. Keep translation_memory and grammar_notes concise.")
         appendLine("14. name_candidates (if present) lists algorithmically-detected foreign names with origin (western/japanese/korean) and suggested romanization. Use 'suggested' as a starting hint, then choose the most natural spelling for the genre. If a locked_dictionary target exists for that name, the locked target takes absolute precedence.")
         appendLine("15. pronouns_addressing maps \"Speaker→Listener\" to \"SELF=X, OTHER=Y\" where SELF is how Speaker refers to themselves (replaces 我/I) and OTHER is how Speaker addresses Listener (replaces 你/you). Example: \"里昂→安格尔\": \"SELF=anh, OTHER=em\" means Lyon says \"anh\" for 我 and \"em\" for 你 when talking to Angel. Reverse: \"安格尔→里昂\": \"SELF=em, OTHER=anh\" means Angel says \"em\" for 我 and \"anh\" for 你. This is MANDATORY — never fall back to \"tôi\" when a kinship pronoun is specified. Between siblings, parent-child, or close family, \"tôi\" is FORBIDDEN. Sibling possession must be natural: \"em trai thân yêu của anh\" (NEVER \"của tôi\"). Uncles/Aunts and Nephews/Nieces use chú/bác/cô/cậu/dì - cháu. Grandparents use ông/bà - cháu. Mentors in fantasy/scholar settings use thầy - trò/con (never gia sư). In Western fantasy dialogue, avoid crude Sino-Vietnamese addressing like \"đệ đệ\" or \"huynh trưởng\"; use natural \"anh\", \"em\", \"em trai\".")
         appendLine("16. Translate Chinese internet, webnovel, and pop-culture slang into natural Vietnamese literary expressions (e.g. 美漫 -> truyện tranh Mỹ/vũ trụ siêu anh hùng, 外挂 -> bàn tay vàng/công cụ gian lận, 咸鱼 -> kẻ an phận/người lười, 导师 in mentorship -> thầy/người thầy); never retain crude transliterated jargon.")
@@ -626,7 +626,7 @@ object AiTranslationRefinePipeline {
         }
         appendLine()
         appendLine("Output JSON schema (one object, no markdown):")
-        appendLine("""{"refined_segments":[{"id":1,"refined_translation":"..."}],"story_timeline":{"chapter_title":"Chương 1: Tiêu đề chương tiếng Việt","summary":"...","events":[],"characters":[{"raw":"...","target":"...","status":"new|existing","role":"...","relationships":[]}],"discoveries":[{"raw":"...","target":"...","sense_key":"","category":"equipment|weapon|technique|faction|location|item|rank|system|concept|other","description":"...","entity_refs":[]}]},"translation_memory":[{"raw":"...","target":"...","sense_key":"","kind":"entity|world|term","origin":"chinese|western|japanese|korean|unknown","name_type":"person|place|faction|title|item|technique|background|term","naming_style":"ancient_sino_vietnamese|western_latin|japanese_hepburn|korean_revised|modern_vietnamese|literal_term","category":"character|weapon|technique|location|faction|rank|system|concept|other","aliases":[]}],"new_entities":[],"relationships":[{"source":"...","target":"...","relationship":"...","description":"..."}],"world_building":[],"grammar_notes":[]}""")
+        appendLine("""{"refined_segments":[{"id":1,"refined_translation":"..."}],"story_timeline":{"chapter_title":"Chương 1: Tiêu đề chương tiếng Việt","summary":"...","events":[],"characters":[{"raw":"...","target":"...","status":"new|existing","role":"...","relationships":[]}],"discoveries":[{"raw":"...","target":"...","sense_key":"","category":"equipment|weapon|technique|faction|location|item|rank|system|concept|other","description":"...","entity_refs":[]}]},"translation_memory":[{"raw":"...","target":"...","sense_key":"","kind":"entity|world|term","origin":"chinese|western|japanese|korean|unknown","name_type":"person|place|faction|title|item|technique|background|term","naming_style":"ancient_sino_vietnamese|western_latin|japanese_hepburn|korean_revised|modern_vietnamese|literal_term","category":"character|weapon|technique|location|faction|rank|system|concept|other","aliases":[]}],"new_entities":[],"relationships":[{"source":"...","target":"...","relationship":"...","appellation":"...","description":"..."}],"world_building":[],"grammar_notes":[]}""")
     }
 
     fun toCompactJson(contextPack: AiTranslationContextPack): String {
@@ -954,24 +954,86 @@ object AiTranslationRefinePipeline {
         return segments.sortedBy { order[it.id] ?: Int.MAX_VALUE }
     }
 
-    private fun extractJsonObject(rawOutput: String): JsonObject? {
+    internal fun extractJsonObject(rawOutput: String): JsonObject? {
         val text = unwrapMarkdownFence(rawOutput).trim()
+
+        // 1. Direct parse attempt
         runCatching { JsonParser.parseString(text) }
             .getOrNull()
             ?.takeIf(JsonElement::isJsonObject)
             ?.asJsonObject
-            ?.let { return it }
-        var firstObject: JsonObject? = null
+            ?.let { root ->
+                if (root.has("refined_segments") && root.get("refined_segments").isJsonArray) {
+                    return root
+                }
+            }
+
+        // 2. Auto-wrap missing outer braces if it starts with "refined_segments" or refined_segments
+        val trimmedCandidate = text.trim()
+        val wrappedCandidates = mutableListOf<String>()
+        if (trimmedCandidate.startsWith("\"refined_segments\"") || trimmedCandidate.startsWith("refined_segments")) {
+            val withKeyQuote = if (trimmedCandidate.startsWith("\"")) trimmedCandidate else "\"$trimmedCandidate"
+            wrappedCandidates.add("{$withKeyQuote}")
+            wrappedCandidates.add("{$withKeyQuote")
+        }
+        if (!trimmedCandidate.startsWith("{") && trimmedCandidate.contains("\"refined_segments\"")) {
+            val idx = trimmedCandidate.indexOf("\"refined_segments\"")
+            val sub = trimmedCandidate.substring(idx)
+            wrappedCandidates.add("{$sub}")
+        }
+        for (wrapped in wrappedCandidates) {
+            val balancedWrapped = if (!wrapped.endsWith("}")) "$wrapped}" else wrapped
+            val parsed = runCatching { JsonParser.parseString(balancedWrapped) }
+                .getOrNull()
+                ?.takeIf(JsonElement::isJsonObject)
+                ?.asJsonObject
+            if (parsed != null && parsed.has("refined_segments") && parsed.get("refined_segments").isJsonArray) {
+                return parsed
+            }
+        }
+
+        // 3. Scan for balanced JSON objects and collect child segments if any
+        val harvestedSegments = mutableListOf<JsonObject>()
         for (candidate in balancedJsonObjects(text)) {
             val parsed = runCatching { JsonParser.parseString(candidate) }
                 .getOrNull()
                 ?.takeIf(JsonElement::isJsonObject)
                 ?.asJsonObject
                 ?: continue
-            if (parsed.has("refined_segments")) return parsed
-            if (firstObject == null) firstObject = parsed
+            if (parsed.has("refined_segments") && parsed.get("refined_segments").isJsonArray) {
+                return parsed
+            }
+            if (parsed.has("id") && (parsed.has("refined_translation") || parsed.has("text"))) {
+                harvestedSegments.add(parsed)
+            }
         }
-        return firstObject
+
+        // 4. Extract balanced array [...] after "refined_segments"
+        val arrayRegex = Regex(""""refined_segments"\s*:\s*(\[[\s\S]*\])""")
+        val match = arrayRegex.find(text)
+        if (match != null) {
+            val arrayStr = match.groupValues[1]
+            val parsedArray = runCatching { JsonParser.parseString(arrayStr) }
+                .getOrNull()
+                ?.takeIf(JsonElement::isJsonArray)
+                ?.asJsonArray
+            if (parsedArray != null && parsedArray.size() > 0) {
+                val syntheticRoot = JsonObject()
+                syntheticRoot.add("refined_segments", parsedArray)
+                return syntheticRoot
+            }
+        }
+
+        // 5. If we harvested individual segments, assemble them into synthetic root
+        if (harvestedSegments.isNotEmpty()) {
+            val syntheticRoot = JsonObject()
+            val arr = com.google.gson.JsonArray()
+            harvestedSegments.forEach { arr.add(it) }
+            syntheticRoot.add("refined_segments", arr)
+            return syntheticRoot
+        }
+
+        return null
     }
 
     private fun balancedJsonObjects(text: String): Sequence<String> = sequence {
@@ -1200,11 +1262,15 @@ object AiTranslationRefinePipeline {
         array: Iterable<JsonElement>,
     ): List<AiTranslationStoryRelationship> = array.mapNotNull { item ->
         item.takeIf(JsonElement::isJsonObject)?.asJsonObject?.let { obj ->
+            val rawRel = obj.string("relationship").orEmpty().trim()
+            val (canonical, defaultApp) = StoryRelationshipCatalog.resolveRelationAndAppellation(rawRel)
+            val app = obj.string("appellation").orEmpty().trim().ifBlank { defaultApp }
             AiTranslationStoryRelationship(
                 source = obj.string("source").orEmpty().trim(),
                 target = obj.string("target").orEmpty().trim(),
-                relationship = obj.string("relationship").orEmpty().trim(),
+                relationship = canonical,
                 description = obj.string("description").orEmpty().trim(),
+                appellation = app,
             )
         }
     }

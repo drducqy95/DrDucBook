@@ -5,10 +5,14 @@ import io.legado.app.data.repository.ai.AnthropicHandler
 import io.legado.app.data.repository.ai.AntigravityHandler
 import io.legado.app.data.repository.ai.ChatGptWebHandler
 import io.legado.app.data.repository.ai.CommandCodeHandler
+import io.legado.app.data.repository.ai.DeepSeekWebHandler
 import io.legado.app.data.repository.ai.GeminiHandler
 import io.legado.app.data.repository.ai.GeminiWebHandler
+import io.legado.app.data.repository.ai.KimiWebHandler
+import io.legado.app.data.repository.ai.MimoWebHandler
 import io.legado.app.data.repository.ai.OpenAiChatHandler
 import io.legado.app.data.repository.ai.OpenAiResponsesHandler
+import io.legado.app.data.repository.ai.QwenWebHandler
 import io.legado.app.domain.gateway.AiStreamEvent
 import io.legado.app.domain.gateway.AiTextGateway
 import io.legado.app.domain.model.AiAvailableModel
@@ -33,6 +37,10 @@ class AiTextRepositoryImpl : AiTextGateway {
             GeminiHandler(),
             GeminiWebHandler(),
             ChatGptWebHandler(),
+            QwenWebHandler(),
+            DeepSeekWebHandler(),
+            KimiWebHandler(),
+            MimoWebHandler(),
             AntigravityHandler(),
             CommandCodeHandler(),
         )

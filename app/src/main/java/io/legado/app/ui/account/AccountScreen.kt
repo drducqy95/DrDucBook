@@ -239,6 +239,9 @@ fun AccountScreen(
             item {
                 AccountStatusSection(state = state, onIntent = onIntent)
             }
+            item {
+                AccountAuthSection(state = state, onIntent = onIntent)
+            }
             if (state.session != null) {
                 item { AccountEntitlementSection(state = state) }
             }
@@ -330,12 +333,20 @@ private fun AccountProfileCard(state: AccountUiState) {
             Column(modifier = Modifier.weight(1f)) {
                 AppText(
                     text = session?.email?.ifBlank { session.userId }
-                        ?: stringResource(R.string.account_anonymous_free),
+                        ?: if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+                            "Khách (Đặc quyền Premium)"
+                        } else {
+                            stringResource(R.string.account_anonymous_free)
+                        },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 AppText(
                     text = if (session == null) {
-                        stringResource(R.string.account_sign_in_or_create)
+                        if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+                            "Đã mở khóa toàn bộ tính năng cao cấp"
+                        } else {
+                            stringResource(R.string.account_sign_in_or_create)
+                        }
                     } else if (session.emailVerified) {
                         stringResource(R.string.account_email_verified)
                     } else {
@@ -353,7 +364,11 @@ private fun AccountEntitlementSection(state: AccountUiState) {
     val access = state.access ?: return
     SplicedColumnGroup(title = stringResource(R.string.account_entitlement_title)) {
         SettingItem(
-            title = roleLabel(access.role),
+            title = if (access.userId == io.legado.app.domain.model.AccountAccess.ANONYMOUS_USER_ID && io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+                "Khách (Đặc quyền Premium - Mở khóa toàn bộ)"
+            } else {
+                roleLabel(access.role)
+            },
             description = when (access.role) {
                 AccountRole.FREE -> stringResource(R.string.account_role_free_summary)
                 AccountRole.PREMIUM -> access.roleExpiresAtEpochMillis?.let { expiresAt ->
@@ -843,77 +858,93 @@ fun AccountAuthSection(
     var showPassword by remember { mutableStateOf(false) }
     val signedIn = state.session != null
 
-    SplicedColumnGroup(title = stringResource(R.string.account_email)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AppTextField(
-                value = email,
-                onValueChange = { email = it },
-                enabled = state.configured && !state.busy,
-                label = stringResource(R.string.account_email),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            AppTextField(
-                value = password,
-                onValueChange = { password = it },
-                enabled = state.configured && !state.busy,
-                label = stringResource(R.string.account_password),
-                visualTransformation = if (showPassword) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true,
-                trailingIcon = {
-                    TextButton(onClick = { showPassword = !showPassword }) {
-                        AppText(if (showPassword) stringResource(R.string.hide) else stringResource(R.string.show))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+    if (!signedIn) {
+        SplicedColumnGroup(title = stringResource(R.string.account_sign_in_or_create)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AppTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    enabled = state.configured && !state.busy,
+                    label = stringResource(R.string.account_email),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    enabled = state.configured && !state.busy,
+                    label = stringResource(R.string.account_password),
+                    visualTransformation = if (showPassword) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true,
+                    trailingIcon = {
+                        TextButton(onClick = { showPassword = !showPassword }) {
+                            AppText(if (showPassword) stringResource(R.string.hide) else stringResource(R.string.show))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            AccountActionRow {
-                Button(
-                    enabled = state.configured && !state.busy,
-                    onClick = { onIntent(AccountIntent.SignInEmail(email, password)) },
-                ) {
-                    AppText(stringResource(R.string.account_sign_in))
+                AccountActionRow {
+                    Button(
+                        enabled = state.configured && !state.busy && email.isNotBlank() && password.isNotBlank(),
+                        onClick = { onIntent(AccountIntent.SignInEmail(email, password)) },
+                    ) {
+                        AppText(stringResource(R.string.account_sign_in))
+                    }
+                    OutlinedButton(
+                        enabled = state.configured && !state.busy && email.isNotBlank() && password.length >= 8,
+                        onClick = { onIntent(AccountIntent.SignUpEmail(email, password)) },
+                    ) {
+                        AppText(stringResource(R.string.account_sign_up))
+                    }
+                    TextButton(
+                        enabled = state.configured && !state.busy && email.isNotBlank(),
+                        onClick = { onIntent(AccountIntent.SendPasswordReset(email)) },
+                    ) {
+                        AppText(stringResource(R.string.account_reset_password))
+                    }
                 }
-                OutlinedButton(
-                    enabled = state.configured && !state.busy,
-                    onClick = { onIntent(AccountIntent.SignUpEmail(email, password)) },
-                ) {
-                    AppText(stringResource(R.string.account_sign_up))
-                }
-                TextButton(
-                    enabled = state.configured && !state.busy,
-                    onClick = { onIntent(AccountIntent.SendPasswordReset(email)) },
-                ) {
-                    AppText(stringResource(R.string.account_reset_password))
+
+                if (state.googleSignInAvailable) {
+                    OutlinedButton(
+                        enabled = state.configured && !state.busy,
+                        onClick = { onIntent(AccountIntent.RequestGoogleSignIn) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AppText(stringResource(R.string.account_sign_in_google))
+                    }
+                } else {
+                    AppText(stringResource(R.string.account_google_unavailable))
                 }
             }
-
-            if (state.googleSignInAvailable) {
-                OutlinedButton(
-                    enabled = state.configured && !state.busy,
-                    onClick = { onIntent(AccountIntent.RequestGoogleSignIn) },
+        }
+    } else {
+        if (state.googleSignInAvailable && state.session.providers.contains("google", ignoreCase = true) != true) {
+            SplicedColumnGroup(title = "Liên kết tài khoản") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    AppText(
-                        stringResource(
-                            if (signedIn) R.string.account_link_google
-                            else R.string.account_sign_in_google
-                        )
-                    )
+                    OutlinedButton(
+                        enabled = !state.busy,
+                        onClick = { onIntent(AccountIntent.RequestGoogleSignIn) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AppText(stringResource(R.string.account_link_google))
+                    }
                 }
-            } else {
-                AppText(stringResource(R.string.account_google_unavailable))
             }
         }
     }

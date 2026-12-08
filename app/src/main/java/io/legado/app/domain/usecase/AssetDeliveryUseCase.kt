@@ -28,9 +28,7 @@ class AssetDeliveryUseCase(
         artifact: AssetDeliveryArtifact,
         onProgress: (AssetDownloadProgress) -> Unit,
     ): AssetDeliveryDownloadedFile {
-        val accessToken = accountAuthUseCase.currentAccessToken()
-            ?.takeIf { it.isNotBlank() }
-            ?: throw AssetDeliveryAuthRequiredException()
+        val accessToken = accountAuthUseCase.currentAccessToken().orEmpty()
         return assetDeliveryGateway.downloadArtifact(
             artifact = artifact,
             accessToken = accessToken,

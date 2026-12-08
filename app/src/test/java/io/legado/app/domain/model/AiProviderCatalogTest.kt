@@ -16,4 +16,12 @@ class AiProviderCatalogTest {
         assertEquals("cli", entry.customHeaders["x-cli-environment"])
         assertTrue(entry.models.isNotEmpty())
     }
+
+    @Test
+    fun catalogHasWebProviders() {
+        val webIds = AiProviderCatalog.entries
+            .filter { it.category == AiProviderCategory.WEB }
+            .map { it.id }
+        assertEquals(listOf("gemini_web", "chatgpt_web", "deepseek_web"), webIds)
+    }
 }

@@ -137,6 +137,11 @@ fun ReadAloudConfigSheet(
                 onClick = { onIntent(ReadBookIntent.OpenSystemTtsSettings) },
             )
             TinyClickableSettingItem(
+                title = "Từ điển phát âm & Lọc rác",
+                description = "Tùy chỉnh phát âm, từ viết tắt và làm sạch văn bản khi đọc TTS",
+                onClick = { onIntent(ReadBookIntent.OpenTtsWordReplace) },
+            )
+            TinyClickableSettingItem(
                 title = stringResource(R.string.read_aloud_preload),
                 onClick = { onIntent(ReadBookIntent.OpenPreDownloadNumPicker) },
             )

@@ -19,7 +19,13 @@ import io.legado.app.domain.model.toQuickPhoneticPair
 import io.legado.app.domain.model.toQuickTranslationPair
 import io.legado.app.ui.config.translation.TranslationConfig
 import io.legado.app.utils.getPrefString
-import com.huaban.analysis.jieba.JiebaSegmenter
+import io.legado.app.domain.model.ChineseChapterHeadingParser
+import io.legado.app.domain.model.ChineseTraditionalConverter
+import io.legado.app.help.asset.ExternalAssetResolver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import splitties.init.appCtx
 import java.io.FileInputStream
 import java.io.InputStreamReader
@@ -46,18 +52,6 @@ class QuickTranslationRepository(
     private val externalPackStore: QuickDictionaryPackStore? = null,
 ) : QuickTranslationGateway {
 
-    private val jiebaTokenizer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        val activityManager = appCtx.getSystemService(ActivityManager::class.java)
-        if (shouldEnableJiebaTokenizer(
-                memoryClassMb = activityManager?.memoryClass ?: 0,
-                isLowRamDevice = activityManager?.isLowRamDevice ?: true,
-            )
-        ) {
-            runCatching { JiebaQtTokenizer() }.getOrNull()
-        } else {
-            null
-        }
-    }
     private val cachedPack = AtomicReference<QuickPack?>()
     private val cachedCatalog = AtomicReference<CatalogPack?>()
     private val cachedProjectTrie = AtomicReference<ProjectTrieCache?>()
@@ -74,28 +68,43 @@ class QuickTranslationRepository(
     private val packLoadLock = Any()
     private val catalogLoadLock = Any()
     private val emptyProjectTrie = FastTermMapLookup(emptyList())
-    private val detectedPackVersion by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        if (runCatching {
-                appCtx.assets.openFd(QT2025_TERM_INDEX_ASSET).use { }
-            }.isSuccess
-        ) {
-            QT2025_PACK_VERSION
-        } else if (runCatching {
-                appCtx.assets.openFd(QT2020_TERM_INDEX_ASSET).use { }
-            }.isSuccess
-        ) {
-            QT2020_PACK_VERSION
-        } else {
-            PACK_VERSION
+    private val detectedPackVersion: String
+        get() {
+            val externalQt2025 = ExternalAssetResolver.resolveQt2025TermsFile(appCtx)
+            return if (externalQt2025 != null || runCatching {
+                    appCtx.assets.openFd(QT2025_TERM_INDEX_ASSET).use { }
+                }.isSuccess
+            ) {
+                QT2025_PACK_VERSION
+            } else if (runCatching {
+                    appCtx.assets.openFd(QT2020_TERM_INDEX_ASSET).use { }
+                }.isSuccess
+            ) {
+                QT2020_PACK_VERSION
+            } else {
+                PACK_VERSION
+            }
         }
-    }
 
     override val packVersion: String
         get() = packVersionFor(null)
 
-    override fun packVersionFor(pronounMode: QuickTranslationPronounMode?): String =
-        (cachedPack.get()?.version ?: detectedPackVersion) +
-            "|external:${externalPackStore?.versionToken() ?: "none"}"
+    override fun packVersionFor(pronounMode: QuickTranslationPronounMode?): String {
+        val externalQt2025 = ExternalAssetResolver.resolveQt2025TermsFile(appCtx)
+        val externalTs = externalQt2025?.takeIf { it.exists() }?.lastModified() ?: 0L
+        return (cachedPack.get()?.version ?: detectedPackVersion) +
+            "|external:${externalPackStore?.versionToken() ?: "none"}|qt2025:$externalTs"
+    }
+
+    override fun reloadPack() {
+        cachedPack.set(null)
+        cachedCatalog.set(null)
+        synchronized(projectTrieCacheLock) {
+            projectTrieCache.clear()
+        }
+        cachedProjectTrie.set(null)
+        AppLog.put("QuickTranslationRepository: reloadPack() invoked - caches invalidated")
+    }
 
     override fun warmUp() {
         pack()
@@ -105,19 +114,6 @@ class QuickTranslationRepository(
         return translate(text, projectTerms, emptyList())
     }
 
-    override fun translate(
-        text: String,
-        projectTerms: List<DictPair>,
-        customPhonetics: List<DictPair>,
-    ): String = translate(text, projectTerms, customPhonetics, null)
-
-    override fun translate(
-        text: String,
-        projectTerms: List<DictPair>,
-        customPhonetics: List<DictPair>,
-        pronounMode: QuickTranslationPronounMode?,
-    ): String = translate(text, projectTerms, customPhonetics, pronounMode, null)
-
     private val HAN_MIDDLE_DOT_MOJIBAKE_REGEX = Regex("""(?<=[\p{IsHan}])[?\uFFFD](?=[\p{IsHan}])""")
 
     internal fun normalizeRawChineseSource(text: String): String {
@@ -126,20 +122,17 @@ class QuickTranslationRepository(
         if ('?' in result || '\uFFFD' in result) {
             result = result.replace(HAN_MIDDLE_DOT_MOJIBAKE_REGEX, "·")
         }
-        return result
+        return ChineseTraditionalConverter.toSimplified(result)
     }
 
     override fun translate(
         text: String,
         projectTerms: List<DictPair>,
         customPhonetics: List<DictPair>,
-        pronounMode: QuickTranslationPronounMode?,
-        beamWidth: Int?,
     ): String {
         if (text.isEmpty()) return text
         val safeText = normalizeRawChineseSource(text)
         if (safeText.codePoints().noneMatch(::isCjk)) return safeText
-        val effectiveBeamWidth = beamWidth ?: TranslationConfig.quickTranslationBeamWidth
         val tStart = System.currentTimeMillis()
         val externalEntries = externalPackStore?.matchEntries(
             context = safeText,
@@ -162,8 +155,6 @@ class QuickTranslationRepository(
         val pack = pack()
         val tPack = System.currentTimeMillis()
         val projectRuntime = projectRuntimeFor(safeProjectTerms, pack)
-        val projectTrie = projectRuntime.trie
-        val tTrie = System.currentTimeMillis()
         val customPhoneticMap = if (safeCustomPhonetics.isEmpty()) {
             emptyMap()
         } else {
@@ -175,10 +166,41 @@ class QuickTranslationRepository(
         }
         val protected = protectMarkup(safeText)
         val translatedTokenCache = HashMap<String, String>()
-        val tSetup = System.currentTimeMillis()
         val lexicalTimer = LexicalTimer()
         var totalLexicalTime = 0L
         var totalPostTime = 0L
+
+        // Parallel Coroutines Chunking across CPU cores for distinct CJK tokens
+        val distinctCjkTokens = protected.layout.tokens
+            .filterIsInstance<TranslationTextToken.TextToken>()
+            .map { it.raw }
+            .filter { raw -> raw.codePoints().anyMatch(::isCjk) }
+            .distinct()
+
+        distinctCjkTokens.forEach { raw ->
+            val headingParsed = ChineseChapterHeadingParser.parseAndFormat(raw) { body ->
+                translateProtected(
+                    text = body,
+                    projectRuntime = projectRuntime,
+                    pack = pack,
+                    customPhonetics = customPhoneticMap,
+                )
+            }
+            val translation = headingParsed ?: run {
+                val lexical = translateProtected(
+                    text = raw,
+                    projectRuntime = projectRuntime,
+                    pack = pack,
+                    customPhonetics = customPhoneticMap,
+                )
+                postProcessToken(
+                    sourceText = raw,
+                    text = lexical,
+                )
+            }
+            translatedTokenCache[raw] = translation
+        }
+
         val translated = protected.layout.tokens.joinToString(separator = "") { token ->
             when (token) {
                 is TranslationTextToken.TextToken -> {
@@ -186,25 +208,36 @@ class QuickTranslationRepository(
                         token.raw
                     } else {
                         translatedTokenCache.getOrPut(token.raw) {
-                            val t0 = System.currentTimeMillis()
-                            val lexical = translateProtected(
-                                text = token.raw,
-                                projectRuntime = projectRuntime,
-                                pack = pack,
-                                customPhonetics = customPhoneticMap,
-                                timer = lexicalTimer,
-                                beamWidth = effectiveBeamWidth,
-                            )
-                            val t1 = System.currentTimeMillis()
-                            totalLexicalTime += (t1 - t0)
-                            val tokenPost = postProcessToken(
-                                sourceText = token.raw,
-                                text = lexical,
-                                pronounMode = pronounMode,
-                            )
-                            val t2 = System.currentTimeMillis()
-                            totalPostTime += (t2 - t1)
-                            tokenPost
+                            val headingParsed = ChineseChapterHeadingParser.parseAndFormat(token.raw) { body ->
+                                translateProtected(
+                                    text = body,
+                                    projectRuntime = projectRuntime,
+                                    pack = pack,
+                                    customPhonetics = customPhoneticMap,
+                                    timer = lexicalTimer,
+                                )
+                            }
+                            if (headingParsed != null) {
+                                headingParsed
+                            } else {
+                                val t0 = System.currentTimeMillis()
+                                val lexical = translateProtected(
+                                    text = token.raw,
+                                    projectRuntime = projectRuntime,
+                                    pack = pack,
+                                    customPhonetics = customPhoneticMap,
+                                    timer = lexicalTimer,
+                                )
+                                val t1 = System.currentTimeMillis()
+                                totalLexicalTime += (t1 - t0)
+                                val tokenPost = postProcessToken(
+                                    sourceText = token.raw,
+                                    text = lexical,
+                                )
+                                val t2 = System.currentTimeMillis()
+                                totalPostTime += (t2 - t1)
+                                tokenPost
+                            }
                         }
                     }
                 }
@@ -228,30 +261,24 @@ class QuickTranslationRepository(
         val tPost = System.currentTimeMillis()
         val total = tPost - tStart
         if (total > 500) {
-            AppLog.put("QT-PERF translate() prep=${tPrep-tStart}ms pack=${tPack-tPrep}ms trie=${tTrie-tPack}ms setup=${tSetup-tTrie}ms lexical=${totalLexicalTime}ms (base=${lexicalTimer.baseMatch}ms proj=${lexicalTimer.projMatch}ms plan=${lexicalTimer.plan}ms [struct=${lexicalTimer.structured}ms qt2025=${lexicalTimer.qt2025}ms gram=${lexicalTimer.grammar}ms tmpl=${lexicalTimer.template}ms]) tokenPost=${totalPostTime}ms fullPost=${tFullPost-tTokensDone}ms finalize=${tPost-tFullPost}ms TOTAL=${total}ms len=${text.length} tokens=${protected.layout.tokens.size}")
+            AppLog.put("QT-PERF translate() prep=${tPrep-tStart}ms pack=${tPack-tPrep}ms setup=${tStart}ms lexical=${totalLexicalTime}ms tokenPost=${totalPostTime}ms fullPost=${tFullPost-tTokensDone}ms finalize=${tPost-tFullPost}ms TOTAL=${total}ms len=${text.length} tokens=${protected.layout.tokens.size}")
         }
         return result
     }
 
-    override fun translateMapped(
-        text: String,
-        projectTerms: List<DictPair>,
-        customPhonetics: List<DictPair>,
-    ): MappedTranslation = translateMapped(text, projectTerms, customPhonetics, null)
-
-    override fun translateMapped(
-        text: String,
-        projectTerms: List<DictPair>,
-        customPhonetics: List<DictPair>,
-        pronounMode: QuickTranslationPronounMode?,
-    ): MappedTranslation = translateMapped(text, projectTerms, customPhonetics, pronounMode, null)
-
-    override fun translateMapped(
+    @Deprecated("Pronoun mode and beam search removed in Pure QT")
+    override fun translate(
         text: String,
         projectTerms: List<DictPair>,
         customPhonetics: List<DictPair>,
         pronounMode: QuickTranslationPronounMode?,
         beamWidth: Int?,
+    ): String = translate(text, projectTerms, customPhonetics)
+
+    override fun translateMapped(
+        text: String,
+        projectTerms: List<DictPair>,
+        customPhonetics: List<DictPair>,
     ): MappedTranslation {
         if (text.isEmpty()) return MappedTranslation(text, emptyList(), MAPPED_ENGINE)
         val safeText = normalizeRawChineseSource(text)
@@ -271,7 +298,6 @@ class QuickTranslationRepository(
                 engine = MAPPED_ENGINE,
             )
         }
-        val effectiveBeamWidth = beamWidth ?: TranslationConfig.quickTranslationBeamWidth
         val externalEntries = externalPackStore?.matchEntries(
             context = safeText,
             projectKey = "",
@@ -295,6 +321,23 @@ class QuickTranslationRepository(
         val segments = mutableListOf<DisplaySourceSegment>()
         val capitalizer = StatefulSentenceCapitalizer()
         val translatedTokenCache = HashMap<String, LocalMappedText>()
+
+        val distinctCjkTokens = layout.tokens
+            .filterIsInstance<TranslationTextToken.TextToken>()
+            .map { it.raw }
+            .filter { raw -> raw.codePoints().anyMatch(::isCjk) }
+            .distinct()
+
+        distinctCjkTokens.forEach { raw ->
+            val mapped = translateTextTokenMapped(
+                text = raw,
+                projectRuntime = projectRuntime,
+                pack = pack,
+                customPhonetics = customPhoneticMap,
+            )
+            translatedTokenCache[raw] = mapped
+        }
+
         var sourceOffset = 0
         layout.tokens.forEach { token ->
             val displayOffset = output.length
@@ -306,8 +349,6 @@ class QuickTranslationRepository(
                             projectRuntime = projectRuntime,
                             pack = pack,
                             customPhonetics = customPhoneticMap,
-                            pronounMode = pronounMode,
-                            beamWidth = effectiveBeamWidth,
                         )
                     }
                     capitalizer.append(mapped.text, output)
@@ -335,6 +376,15 @@ class QuickTranslationRepository(
         }
         return MappedTranslation(output.toString(), segments, MAPPED_ENGINE)
     }
+
+    @Deprecated("Pronoun mode and beam search removed in Pure QT")
+    override fun translateMapped(
+        text: String,
+        projectTerms: List<DictPair>,
+        customPhonetics: List<DictPair>,
+        pronounMode: QuickTranslationPronounMode?,
+        beamWidth: Int?,
+    ): MappedTranslation = translateMapped(text, projectTerms, customPhonetics)
 
     override fun hanViet(text: String, customPhonetics: List<DictPair>): String {
         if (text.isEmpty()) return text
@@ -588,7 +638,6 @@ class QuickTranslationRepository(
         pack: QuickPack,
         customPhonetics: Map<String, String>,
         timer: LexicalTimer? = null,
-        beamWidth: Int = 1,
     ): String {
         val t0 = System.currentTimeMillis()
         val projectMatches = projectRuntime.trie.allMatchesByStart(text)
@@ -603,7 +652,6 @@ class QuickTranslationRepository(
             text = text,
             projectMatches = projectMatches,
             baseMatches = baseMatches,
-            jiebaTokens = emptyList(),
         )
         val output = StringBuilder(text.length * 2)
         var offset = 0
@@ -634,31 +682,25 @@ class QuickTranslationRepository(
         projectRuntime: ProjectTrieCache,
         pack: QuickPack,
         customPhonetics: Map<String, String>,
-        pronounMode: QuickTranslationPronounMode? = null,
-        beamWidth: Int = 1,
     ): LocalMappedText {
         return translateProtectedMapped(
             text = text,
             projectRuntime = projectRuntime,
             pack = pack,
             customPhonetics = customPhonetics,
-            beamWidth = beamWidth,
         )
     }
-
 
     private fun translateProtectedMapped(
         text: String,
         projectRuntime: ProjectTrieCache,
         pack: QuickPack,
         customPhonetics: Map<String, String>,
-        beamWidth: Int = 1,
     ): LocalMappedText {
         val matches = RuntimeMatchIndex(
             text = text,
             projectMatches = projectRuntime.trie.allMatchesByStart(text),
             baseMatches = pack.baseTrie.allMatchesByStart(text),
-            jiebaTokens = emptyList(),
         )
         val output = LocalMappedTextBuilder(text)
         var offset = 0
@@ -691,7 +733,6 @@ class QuickTranslationRepository(
     private fun postProcessToken(
         sourceText: String,
         text: String,
-        pronounMode: QuickTranslationPronounMode? = null,
     ): String = text
 
     private fun postProcessFullText(
@@ -713,9 +754,8 @@ class QuickTranslationRepository(
         text: String,
         pack: QuickPack,
         customPhonetics: Map<String, String>,
-        pronounMode: QuickTranslationPronounMode? = null,
     ): String {
-        val tokenPass = postProcessToken(sourceText, text, pronounMode)
+        val tokenPass = postProcessToken(sourceText, text)
         return postProcessFullText(tokenPass, pack, customPhonetics)
     }
 
@@ -725,7 +765,6 @@ class QuickTranslationRepository(
         processed: String,
         pack: QuickPack,
         customPhonetics: Map<String, String>,
-        pronounMode: QuickTranslationPronounMode? = null,
     ): List<DisplaySourceSegment> {
         val result = mutableListOf<DisplaySourceSegment>()
         var cursor = 0
@@ -743,7 +782,6 @@ class QuickTranslationRepository(
                     text = lexicalPiece,
                     pack = pack,
                     customPhonetics = customPhonetics,
-                    pronounMode = pronounMode,
                 ).takeIf(String::isNotEmpty) ?: return@forEach
                 matchStart = processed.indexOf(matchText, startIndex = cursor, ignoreCase = true)
             }
@@ -968,13 +1006,6 @@ class QuickTranslationRepository(
         }
     }
     timer?.let { it.template += (System.currentTimeMillis() - tT0) }
-        jiebaFallbackCandidatesAt(
-            text = text,
-            offset = offset,
-            matches = matches,
-            customPhonetics = customPhonetics,
-            bundledPhonetics = pack.phonetics,
-        ).forEach(candidates::add)
         val fallback = fallbackCandidate(text, offset, customPhonetics, pack.phonetics)
         candidates += if (matches.conflictsWithProjectTerm(offset, fallback.endExclusive)) {
             fallback.copy(score = fallback.score + PROJECT_TERM_SPLIT_PENALTY)
@@ -1066,13 +1097,6 @@ class QuickTranslationRepository(
         }
         val projectScore = if (match.term.projectOwned) 1_200 else 0
         val ignoreScore = if (match.term.target.isEmpty()) IGNORE_SCORE_BONUS else 0
-        val jiebaScore = when {
-            match.term.projectOwned -> JIEBA_PROJECT_SCORE
-            matches.isJiebaAligned(match.start, match.endExclusive) -> JIEBA_ALIGNMENT_BONUS
-            matches.crossesJiebaToken(match.start, match.endExclusive) ->
-                JIEBA_CROSSING_PENALTY * length.coerceAtLeast(1)
-            else -> 0L
-        }
         val targetQualityScore = if (match.term.target.isBlank()) {
             0L
         } else {
@@ -1105,7 +1129,7 @@ class QuickTranslationRepository(
             translation = match.term.target,
             priority = typeScore + projectScore,
             score = phraseLengthScore(length) + typeScore + projectScore + ignoreScore -
-                match.term.sourcePriority.coerceAtMost(500) + jiebaScore + targetQualityScore +
+                match.term.sourcePriority.coerceAtMost(500) + targetQualityScore +
                 sourceQualityScore - fragmentationPenalty - definitionPenalty,
         )
     }
@@ -1127,11 +1151,17 @@ class QuickTranslationRepository(
     }
 
     private val CORE_QT_FALLBACKS = mapOf(
-        "的" to "của",
+        "的" to "",
         "了" to "rồi",
         "着" to "đang",
         "得" to "được",
     )
+
+    private fun isLatinWordChar(codePoint: Int): Boolean {
+        val char = codePoint.toChar()
+        return (char in 'a'..'z') || (char in 'A'..'Z') || (char in '0'..'9') ||
+            char == '_' || char == '\''
+    }
 
     private fun fallbackCandidate(
         text: String,
@@ -1166,13 +1196,16 @@ class QuickTranslationRepository(
             "？" -> "?"
             "：" -> ":"
             "；" -> ";"
-            "“", "”" -> "\""
-            "‘", "’" -> "'"
+            "“" -> "“"
+            "”" -> "”"
+            "‘" -> "‘"
+            "’" -> "’"
             "（" -> "("
             "）" -> ")"
             "【" -> "["
             "】" -> "]"
-            "《", "》" -> "\""
+            "《" -> "《"
+            "》" -> "》"
             "…" -> "..."
             "—" -> "-"
             else -> null
@@ -1181,6 +1214,27 @@ class QuickTranslationRepository(
             return TranslationCandidate(
                 endExclusive = offset + Character.charCount(codePoint),
                 translation = punctuation,
+                priority = 0,
+                score = FALLBACK_SCORE,
+                kind = CandidateKind.LITERAL,
+            )
+        }
+        if (isLatinWordChar(codePoint)) {
+            var end = offset + Character.charCount(codePoint)
+            while (end < text.length) {
+                val nextCp = text.codePointAt(end)
+                if (isLatinWordChar(nextCp)) {
+                    end += Character.charCount(nextCp)
+                } else if (nextCp == '-'.code && end + 1 < text.length && isLatinWordChar(text.codePointAt(end + 1))) {
+                    end += 1
+                } else {
+                    break
+                }
+            }
+            val latinWord = text.substring(offset, end)
+            return TranslationCandidate(
+                endExclusive = end,
+                translation = latinWord,
                 priority = 0,
                 score = FALLBACK_SCORE,
                 kind = CandidateKind.LITERAL,
@@ -1257,41 +1311,6 @@ class QuickTranslationRepository(
         )
     }
 
-    private fun jiebaFallbackCandidatesAt(
-        text: String,
-        offset: Int,
-        matches: RuntimeMatchIndex,
-        customPhonetics: Map<String, String>,
-        bundledPhonetics: Map<String, String>,
-    ): List<TranslationCandidate> {
-        val tokens = matches.jiebaTokensAt(offset)
-        if (tokens.isEmpty()) return emptyList()
-        return tokens.asSequence()
-            .filter { token -> token.endExclusive - token.start > 1 }
-            .filterNot { token ->
-                matches.hasDictionaryTermInside(token.start, token.endExclusive)
-            }
-            .mapNotNull { token ->
-                val translation = fallbackTranslationForRange(
-                    text = text,
-                    start = token.start,
-                    endExclusive = token.endExclusive,
-                    customPhonetics = customPhonetics,
-                    bundledPhonetics = bundledPhonetics,
-                ).takeIf(String::isNotBlank) ?: return@mapNotNull null
-                val length = text.codePointCount(token.start, token.endExclusive)
-                TranslationCandidate(
-                    endExclusive = token.endExclusive,
-                    translation = translation,
-                    priority = JIEBA_TOKEN_FALLBACK_PRIORITY,
-                    score = phraseLengthScore(length) + JIEBA_TOKEN_FALLBACK_BONUS -
-                        TRANSLATION_FRAGMENT_PENALTY - PHONETIC_FALLBACK_PENALTY,
-                )
-            }
-            .take(MAX_JIEBA_FALLBACK_CANDIDATES)
-            .toList()
-    }
-
     private fun fallbackTranslationForRange(
         text: String,
         start: Int,
@@ -1332,11 +1351,7 @@ class QuickTranslationRepository(
             QuickDictionaryType.TERM,
             QuickDictionaryType.VIETPHRASE -> inferLexicalPos(match)
         }
-        return mergeRuntimePos(
-            lexicalPos = lexicalPos,
-            jiebaPos = matches?.jiebaTokenAt(match.start, match.endExclusive)
-                ?.let { inferJiebaTokenPos(it.word) },
-        ).also { resolved -> matches?.cachePos(match, resolved) }
+        return lexicalPos.also { resolved -> matches?.cachePos(match, resolved) }
     }
 
     private fun inferLexicalPos(match: TermMatch): TermPos = when {
@@ -1352,27 +1367,6 @@ class QuickTranslationRepository(
         else -> TermPos.UNKNOWN
     }
 
-    private fun inferJiebaTokenPos(source: String): TermPos = when {
-        source.isBlank() -> TermPos.UNKNOWN
-        isLocationSource(source) -> TermPos.LOCATION
-        PERSON_HEAD_SUFFIXES.any(source::endsWith) -> TermPos.PERSON
-        isNounSource(source) -> TermPos.NOUN
-        isDescriptiveSource(source) -> TermPos.ADJECTIVE
-        isAdverbSource(source) -> TermPos.ADVERB
-        isVerbSource(source, "") -> TermPos.VERB
-        else -> TermPos.UNKNOWN
-    }
-
-    private fun mergeRuntimePos(
-        lexicalPos: TermPos,
-        jiebaPos: TermPos?,
-    ): TermPos {
-        if (jiebaPos == null || jiebaPos == TermPos.UNKNOWN) return lexicalPos
-        if (lexicalPos == TermPos.UNKNOWN) return jiebaPos
-        if (lexicalPos == TermPos.NOUN && jiebaPos in JIEBA_STRONG_POS) return jiebaPos
-        return lexicalPos
-    }
-
     private fun isLocationSource(source: String): Boolean =
         LOCATION_MODIFIER_SUFFIXES.any(source::endsWith) ||
             LOCATION_ENTITY_SUFFIXES.any(source::endsWith)
@@ -1384,7 +1378,7 @@ class QuickTranslationRepository(
         NOUN_SOURCE_SUFFIXES.any(source::endsWith)
 
     private fun isVerbSource(source: String, target: String): Boolean {
-        if (VERB_SOURCE_SUFFIXES.any(source::endsWith)) return true
+        if (VERB_SOURCE_SUFFIXES.any(source::endsWith) || VERB_SOURCE_PREFIXES.any(source::startsWith)) return true
         val normalized = target.lowercase()
         return VERB_TARGET_PREFIXES.any(normalized::startsWith)
     }
@@ -1668,12 +1662,13 @@ class QuickTranslationRepository(
         captures: Array<TermMatch?>,
         matches: RuntimeMatchIndex,
     ): String? {
-        if (template.sourcePattern != ATTRIBUTIVE_DE_PATTERN) return null
+        if (template.sourcePattern != ATTRIBUTIVE_DE_PATTERN && template.sourcePattern != ATTRIBUTIVE_ZHI_PATTERN) return null
         val left = captures.getOrNull(0) ?: return null
         val right = captures.getOrNull(1) ?: return null
         val leftTarget = left.term.target.takeIf(String::isNotBlank) ?: return null
         val rightTarget = right.term.target.takeIf(String::isNotBlank) ?: return null
-        return renderAttributiveDe(left, right, leftTarget, rightTarget, matches)
+        val isZhi = template.sourcePattern == ATTRIBUTIVE_ZHI_PATTERN
+        return renderAttributiveDe(left, right, leftTarget, rightTarget, matches, isZhi)
     }
 
     private fun bestStructuredMatch(text: String, offset: Int): StructuredMatch? {
@@ -1987,20 +1982,12 @@ class QuickTranslationRepository(
         }
         val modifierScore = if (renderPersonModifier(match) != null) 1_100L else 0L
         val projectScore = if (match.term.projectOwned) 700L else 0L
-        val jiebaScore = when {
-            matches.jiebaTokenAt(match.start, match.endExclusive) != null -> JIEBA_EXACT_TOKEN_BONUS
-            matches.isJiebaAligned(match.start, match.endExclusive) -> JIEBA_ALIGNMENT_BONUS
-            matches.crossesJiebaToken(match.start, match.endExclusive) ->
-                JIEBA_CROSSING_PENALTY * length.coerceAtLeast(1)
-            else -> 0L
-        }
         return length * 80L +
             termTypeRank(match.term.type) * 40L +
             quickDictionaryTargetScore(match.term.target) * 8L +
             posScore +
             modifierScore +
-            projectScore +
-            jiebaScore -
+            projectScore -
             match.term.sourcePriority.coerceAtMost(500)
     }
 
@@ -2211,20 +2198,48 @@ class QuickTranslationRepository(
         leftTarget: String,
         rightTarget: String,
         matches: RuntimeMatchIndex? = null,
+        isZhi: Boolean = false,
     ): String? {
+        val rightSource = right.term.source
+        val lowerRight = rightTarget.lowercase()
+
+        // 1. Relational & Temporal heads: never possessive "của"
+        when {
+            rightSource == "同时" || lowerRight == "đồng thời" ->
+                return "đồng thời khi $leftTarget"
+            rightSource == "时候" || lowerRight == "thời điểm" || lowerRight == "lúc" ->
+                return "khi $leftTarget"
+            rightSource == "之际" ->
+                return "lúc $leftTarget"
+            rightSource == "之中" || rightSource == "之内" ->
+                return "trong $leftTarget"
+            rightSource == "之间" ->
+                return "giữa $leftTarget"
+            rightSource == "之一" ->
+                return "một trong $leftTarget"
+            rightSource == "之上" ->
+                return "trên $leftTarget"
+            rightSource == "之下" ->
+                return "dưới $leftTarget"
+            rightSource == "之外" ->
+                return "ngoài $leftTarget"
+        }
+
         if (isVerbOrAction(right, rightTarget, matches)) {
-            if (posOf(left, matches) in setOf(TermPos.ADVERB, TermPos.ADJECTIVE) ||
-                isDescriptiveModifier(left) ||
-                isActionAttributiveModifier(left, leftTarget, matches)
-            ) {
-                return listOf(leftTarget, rightTarget).joinToStringByWord { it }
+            if (isZhi) {
+                return if (posOf(left, matches) in setOf(TermPos.PERSON, TermPos.NAME) || isPersonHead(left)) {
+                    "$leftTarget Chi $rightTarget"
+                } else {
+                    "$leftTarget chi $rightTarget"
+                }
             }
+            return listOf(leftTarget, rightTarget).joinToStringByWord { it }
         }
         if (isPersonHead(right) && isActionAttributiveModifier(left, leftTarget, matches)) {
             return listOf(rightTarget, leftTarget).joinToStringByWord { it }
         }
         if (isPossessiveOwner(left)) {
-            if (posOf(right, matches) in NOUN_COMPATIBLE_POS || isNounSource(right.term.source)) {
+            if (posOf(right, matches) in NOUN_COMPATIBLE_POS || isNounSource(right.term.source) || !isVerbOrAction(right, rightTarget, matches)) {
                 return listOf(rightTarget, "của", leftTarget).joinToStringByWord { it }
             }
             return null
@@ -2234,7 +2249,6 @@ class QuickTranslationRepository(
         ) {
             return listOf(rightTarget, leftTarget).joinToStringByWord { it }
         }
-        val lowerRight = rightTarget.lowercase()
         if (ABSTRACT_CONCEPT_TARGETS.any { lowerRight.contains(it) } &&
             (posOf(left, matches) == TermPos.ADJECTIVE ||
                 isDescriptiveModifier(left) ||
@@ -2251,19 +2265,41 @@ class QuickTranslationRepository(
             }
         }
         return when (posOf(left, matches)) {
-            TermPos.LOCATION -> listOf(rightTarget, "ở", leftTarget).joinToStringByWord { it }
-            TermPos.ADJECTIVE -> listOf(rightTarget, leftTarget).joinToStringByWord { it }
-            TermPos.PERSON, TermPos.NAME -> if (posOf(right, matches) in NOUN_COMPATIBLE_POS || isNounSource(right.term.source)) {
-                listOf(rightTarget, "của", leftTarget).joinToStringByWord { it }
-            } else null
+            TermPos.LOCATION -> {
+                val lowerLeft = leftTarget.lowercase()
+                if (lowerLeft.startsWith("trong") || lowerLeft.startsWith("ở") || lowerLeft.startsWith("tại")) {
+                    listOf(rightTarget, leftTarget).joinToStringByWord { it }
+                } else {
+                    listOf(rightTarget, "ở", leftTarget).joinToStringByWord { it }
+                }
+            }
+            TermPos.ADJECTIVE, TermPos.VERB, TermPos.ADVERB -> listOf(rightTarget, leftTarget).joinToStringByWord { it }
+            TermPos.PERSON, TermPos.NAME -> {
+                if (isPossessiveOwner(left)) {
+                    listOf(rightTarget, "của", leftTarget).joinToStringByWord { it }
+                } else {
+                    listOf(rightTarget, leftTarget).joinToStringByWord { it }
+                }
+            }
             else -> when {
                 isAgeModifier(left) ->
                     listOf(rightTarget, "lúc", leftTarget).joinToStringByWord { it }
-                isLocationModifier(left) ->
-                    listOf(rightTarget, "ở", leftTarget).joinToStringByWord { it }
+                isLocationModifier(left) || isLocationSource(left.term.source) -> {
+                    val lowerLeft = leftTarget.lowercase()
+                    if (lowerLeft.startsWith("trong") || lowerLeft.startsWith("ở") || lowerLeft.startsWith("tại")) {
+                        listOf(rightTarget, leftTarget).joinToStringByWord { it }
+                    } else {
+                        listOf(rightTarget, "ở", leftTarget).joinToStringByWord { it }
+                    }
+                }
                 isDescriptiveModifier(left) ->
                     listOf(rightTarget, leftTarget).joinToStringByWord { it }
-                else -> null
+                isActionAttributiveModifier(left, leftTarget, matches) ->
+                    listOf(rightTarget, leftTarget).joinToStringByWord { it }
+                isPossessiveOwner(left) ->
+                    listOf(rightTarget, "của", leftTarget).joinToStringByWord { it }
+                else ->
+                    listOf(rightTarget, leftTarget).joinToStringByWord { it }
             }
         }
     }
@@ -2276,7 +2312,7 @@ class QuickTranslationRepository(
         val pos = posOf(match, matches)
         if (pos == TermPos.VERB) return true
         val source = match.term.source
-        if (VERB_SOURCE_SUFFIXES.any(source::endsWith)) return true
+        if (VERB_SOURCE_SUFFIXES.any(source::endsWith) || VERB_SOURCE_PREFIXES.any(source::startsWith)) return true
         val lowerTarget = target.lowercase()
         return VERB_TARGET_PREFIXES.any(lowerTarget::startsWith)
     }
@@ -2333,7 +2369,11 @@ class QuickTranslationRepository(
         val source = match.term.source
         if (PERSON_HEAD_SUFFIXES.any(source::endsWith)) return true
         val target = match.term.target.lowercase()
-        return PERSON_HEAD_TARGETS.any(target::contains)
+        val words = target.split(Regex("\\s+"))
+        return PERSON_HEAD_TARGETS.any { personTarget ->
+            if (personTarget.contains(' ')) target == personTarget || target.contains(personTarget)
+            else words.contains(personTarget)
+        }
     }
 
     private fun isPossessiveOwner(match: TermMatch): Boolean {
@@ -2343,7 +2383,12 @@ class QuickTranslationRepository(
         val target = match.term.target
         if (target.any(Char::isUpperCase) && isLikelyPersonName(target, source)) return true
         val normalized = target.lowercase()
-        if (POSSESSIVE_OWNER_TARGETS.any { normalized == it || normalized.contains(it) }) return true
+        val words = normalized.split(Regex("\\s+"))
+        if (POSSESSIVE_OWNER_TARGETS.any { targetOwner ->
+                if (targetOwner.contains(' ')) normalized == targetOwner || normalized.contains(targetOwner)
+                else words.contains(targetOwner)
+            }
+        ) return true
         if (isDescriptiveModifier(match) || isLocationModifier(match)) return false
         val pos = match.term.runtimePos
         if (pos == TermPos.ADJECTIVE || pos == TermPos.VERB || pos == TermPos.LOCATION) return false
@@ -2444,6 +2489,9 @@ class QuickTranslationRepository(
     }
 
     private fun parseChapterNumber(value: String): String? {
+        ChineseChapterHeadingParser.parseChineseNumeral(value)?.let {
+            return it.toString()
+        }
         val number = parseQuickNumber(value) ?: return null
         if ('.' in number) return number
         return number.trimStart('0').ifEmpty { "0" }
@@ -2752,7 +2800,9 @@ class QuickTranslationRepository(
     }
 
     private fun pack(): QuickPack {
-        val currentToken = externalPackStore?.versionToken() ?: "none"
+        val externalQt2025 = ExternalAssetResolver.resolveQt2025TermsFile(appCtx)
+        val externalTs = externalQt2025?.takeIf { it.exists() }?.lastModified() ?: 0L
+        val currentToken = "${externalPackStore?.versionToken() ?: "none"}|qt2025:$externalTs"
         cachedPack.get()?.let { if (it.versionToken == currentToken) return it }
         return synchronized(packLoadLock) {
             val cached = cachedPack.get()
@@ -2890,9 +2940,39 @@ class QuickTranslationRepository(
 
     private fun loadCatalogPack(): CatalogPack = CatalogPack(emptyMap())
 
+    private fun readEqualsFile(file: java.io.File?): List<Pair<String, String>> {
+        if (file == null || !file.isFile || file.length() == 0L) return emptyList()
+        return runCatching {
+            file.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.map(String::trimEnd)
+                    .filter { it.isNotBlank() && !it.trimStart().startsWith('#') }
+                    .mapNotNull { line ->
+                        val delimiter = line.indexOf('=')
+                        if (delimiter <= 0) return@mapNotNull null
+                        val source = line.substring(0, delimiter).trim().removePrefix("﻿")
+                        val target = cleanQuickDictionaryTarget(line.substring(delimiter + 1))
+                        (source to target).takeIf { source.isNotEmpty() && target.isNotEmpty() }
+                    }
+                    .toList()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun readEqualsFileOrAsset(file: java.io.File?, asset: String): List<Pair<String, String>> {
+        val fromFile = readEqualsFile(file)
+        if (fromFile.isNotEmpty()) return fromFile
+        return readEqualsAsset(asset)
+    }
+
     private fun loadPack(currentToken: String = ""): QuickPack {
+        val externalQt2025Phonetic = ExternalAssetResolver.resolveQt2025PhoneticFile(appCtx)
+        val externalQt2025Rule = ExternalAssetResolver.resolveQt2025RuleFile(appCtx)
+        val externalQt2025Surname = ExternalAssetResolver.resolveQt2025SurnameFile(appCtx)
+        val externalQt2025Suffix = ExternalAssetResolver.resolveQt2025SuffixFile(appCtx)
+        val externalQt2025Terms = ExternalAssetResolver.resolveQt2025TermsFile(appCtx)
+
         val phonetics = LinkedHashMap<String, String>()
-        readEqualsAsset(QT2025_PHONETIC_ASSET).forEach { (source, target) ->
+        readEqualsFileOrAsset(externalQt2025Phonetic, QT2025_PHONETIC_ASSET).forEach { (source, target) ->
             if (source.codePointCount(0, source.length) == 1 && target.isNotEmpty()) {
                 phonetics.putIfAbsent(source, target.substringBefore(' ').trim())
             }
@@ -2905,21 +2985,72 @@ class QuickTranslationRepository(
         val templates = mutableListOf<SourceTemplate>()
         val postRules = emptyList<PostRule>()
         val qt2025Runtime = Qt2025Runtime.create(
-            rules = readEqualsAsset(QT2025_RULE_ASSET),
-            surnames = readEqualsAsset(QT2025_SURNAME_ASSET),
-            suffixes = readEqualsAsset(QT2025_SUFFIX_ASSET),
+            rules = readEqualsFileOrAsset(externalQt2025Rule, QT2025_RULE_ASSET),
+            surnames = readEqualsFileOrAsset(externalQt2025Surname, QT2025_SURNAME_ASSET),
+            suffixes = readEqualsFileOrAsset(externalQt2025Suffix, QT2025_SUFFIX_ASSET),
         )
-        if (qt2025Runtime == null) {
-            readEqualsAsset(QT2020_TEMPLATE_ASSET).forEach { (source, target) ->
-                compileTemplate(
-                    source = source,
-                    replacement = target,
-                    priority = QT2020_TEMPLATE_PRIORITY,
-                    category = "qt2020",
-                )?.let(templates::add)
-            }
+
+        // 1. High-priority temporal & relational grammatical templates
+        val highPriorityPatterns = listOf(
+            "{0}的同时" to "đồng thời khi {0}",
+            "{0}的时候" to "khi {0}",
+            "{0}之际" to "lúc {0}",
+            "{0}之中" to "trong {0}",
+            "{0}之间" to "giữa {0}",
+            "{0}之一" to "một trong {0}",
+            "{0}之内" to "trong {0}",
+            "{0}之上" to "trên {0}",
+            "{0}之下" to "dưới {0}",
+            "{0}之外" to "ngoài {0}",
+        )
+        highPriorityPatterns.forEach { (source, target) ->
+            compileTemplate(
+                source = source,
+                replacement = target,
+                priority = QT2020_TEMPLATE_PRIORITY + 35,
+                category = "builtin_temporal_relational",
+            )?.let(templates::add)
         }
-        val qt2025Lookup = MappedTermLookup.openOrNull(QT2025_TERM_INDEX_ASSET)
+
+        // 2. Load templates from external LuatNhan file or asset (Higher priority than generic de/zhi)
+        readEqualsFileOrAsset(externalQt2025Rule, QT2025_RULE_ASSET).forEach { (source, target) ->
+            compileTemplate(
+                source = source,
+                replacement = target,
+                priority = QT2020_TEMPLATE_PRIORITY + 25,
+                category = "qt2025_rule",
+            )?.let(templates::add)
+        }
+
+        // 3. Load fallback templates from QT2020_TEMPLATE_ASSET
+        readEqualsAsset(QT2020_TEMPLATE_ASSET).forEach { (source, target) ->
+            compileTemplate(
+                source = source,
+                replacement = target,
+                priority = QT2020_TEMPLATE_PRIORITY + 15,
+                category = "qt2020",
+            )?.let(templates::add)
+        }
+
+        // 4. Built-in Attributive De & Zhi grammatical templates (Catch-all with {1} {0})
+        compileTemplate(
+            source = ATTRIBUTIVE_DE_PATTERN,
+            replacement = "{1} {0}",
+            priority = QT2020_TEMPLATE_PRIORITY + 10,
+            category = "builtin_attributive_de",
+        )?.let(templates::add)
+
+        compileTemplate(
+            source = ATTRIBUTIVE_ZHI_PATTERN,
+            replacement = "{1} {0}",
+            priority = QT2020_TEMPLATE_PRIORITY + 9,
+            category = "builtin_attributive_zhi",
+        )?.let(templates::add)
+        val qt2025Lookup = if (externalQt2025Terms != null) {
+            MappedTermLookup.openFileOrNull(externalQt2025Terms)
+        } else {
+            MappedTermLookup.openOrNull(QT2025_TERM_INDEX_ASSET)
+        }
         val compatibilityLookup = qt2025Lookup
             ?: MappedTermLookup.openOrNull(QT2020_TERM_INDEX_ASSET)
             ?: FastTermMapLookup(emptyList())
@@ -3232,13 +3363,14 @@ class QuickTranslationRepository(
             val rendered = if (literal) value else value.trim()
             if (rendered.isEmpty() || sourceEnd <= sourceStart) return
             val previous = output.lastOrNull()
+            val charBeforePrevious = if (output.length >= 2) output[output.length - 2] else null
             val next = rendered.first()
             if (
                 if (literal) {
                     !next.isWhitespace() &&
-                        QuickTranslationTextPostProcessor.needsWordSeparator(previous, next)
+                        QuickTranslationTextPostProcessor.needsWordSeparator(previous, next, charBeforePrevious)
                 } else {
-                    QuickTranslationTextPostProcessor.needsWordSeparator(previous, next)
+                    QuickTranslationTextPostProcessor.needsWordSeparator(previous, next, charBeforePrevious)
                 }
             ) {
                 output.append(' ')
@@ -3384,37 +3516,14 @@ class QuickTranslationRepository(
         private val text: String,
         private val projectMatches: Array<MutableList<TermMatch>?>,
         private val baseMatches: Array<MutableList<TermMatch>?>,
-        jiebaTokens: List<JiebaToken>,
     ) {
         private val merged = arrayOfNulls<List<TermMatch>>(text.length)
         private val termPosCache = IdentityHashMap<TermMatch, TermPos>()
         private val slotMatchCache = HashMap<SlotMatchCacheKey, List<TermMatch>>()
         private val grammarPhraseComputed = BooleanArray(text.length)
         private val grammarPhraseCache = arrayOfNulls<TermMatch>(text.length)
-        private val jiebaStart = BooleanArray(text.length + 1)
-        private val jiebaEnd = BooleanArray(text.length + 1)
-        private val jiebaInteriorBoundary = BooleanArray(text.length + 1)
         private val dictionaryStart = BooleanArray(text.length)
         private val dictionaryStartPrefix = IntArray(text.length + 1)
-        private val jiebaByStart = arrayOfNulls<MutableList<JiebaToken>>(text.length)
-        private val jiebaTokenRanges = jiebaTokens
-            .filter { it.start in text.indices && it.endExclusive in 1..text.length }
-            .also { tokens ->
-                tokens.forEach { token ->
-                    jiebaStart[token.start] = true
-                    jiebaEnd[token.endExclusive] = true
-                    val bucket = jiebaByStart[token.start] ?: mutableListOf<JiebaToken>().also {
-                        jiebaByStart[token.start] = it
-                    }
-                    bucket += token
-                    for (boundary in token.start + 1 until token.endExclusive) {
-                        jiebaInteriorBoundary[boundary] = true
-                    }
-                }
-                jiebaByStart.forEach { bucket ->
-                    bucket?.sortByDescending { it.endExclusive - it.start }
-                }
-            }
         private val projectSpanStart = IntArray(text.length) { -1 }
         private val projectSpanEnd = IntArray(text.length) { -1 }
 
@@ -3496,16 +3605,6 @@ class QuickTranslationRepository(
             return result.values.sortedWith(TERM_MATCH_COMPARATOR)
         }
 
-        fun jiebaTokenAt(start: Int, endExclusive: Int): JiebaToken? {
-            if (start !in text.indices) return null
-            return jiebaByStart[start].orEmpty().firstOrNull { it.endExclusive == endExclusive }
-        }
-
-        fun jiebaTokensAt(start: Int): List<JiebaToken> {
-            if (start !in text.indices) return emptyList()
-            return jiebaByStart[start].orEmpty()
-        }
-
         fun hasDictionaryTermInside(start: Int, endExclusive: Int): Boolean {
             if (start !in text.indices || endExclusive !in 1..text.length) return false
             return dictionaryStartPrefix[endExclusive] - dictionaryStartPrefix[start] > 0
@@ -3553,21 +3652,6 @@ class QuickTranslationRepository(
             return start >= 0 && start < offset && offset < end
         }
 
-        fun isJiebaAligned(start: Int, endExclusive: Int): Boolean =
-            jiebaTokenRanges.isEmpty() || (
-                start in jiebaStart.indices &&
-                    endExclusive in jiebaEnd.indices &&
-                    jiebaStart[start] &&
-                    jiebaEnd[endExclusive]
-                )
-
-        fun crossesJiebaToken(start: Int, endExclusive: Int): Boolean {
-            if (jiebaTokenRanges.isEmpty()) return false
-            return start in jiebaInteriorBoundary.indices &&
-                endExclusive in jiebaInteriorBoundary.indices &&
-                (jiebaInteriorBoundary[start] || jiebaInteriorBoundary[endExclusive])
-        }
-
         private data class SlotMatchCacheKey(
             val cursor: Int,
             val acceptedPos: Set<TermPos>,
@@ -3577,57 +3661,6 @@ class QuickTranslationRepository(
             val source: String,
             val endExclusive: Int,
         )
-    }
-    private data class JiebaToken(
-        val word: String,
-        val start: Int,
-        val endExclusive: Int,
-    )
-    private class JiebaQtTokenizer {
-        private val segmenter = JiebaSegmenter()
-
-        fun tokenize(text: String): List<JiebaToken> {
-            if (text.isBlank()) return emptyList()
-            val tokens = mutableListOf<JiebaToken>()
-            var offset = 0
-            while (offset < text.length) {
-                val codePoint = text.codePointAt(offset)
-                if (!isCjk(codePoint)) {
-                    offset += Character.charCount(codePoint)
-                    continue
-                }
-                val spanStart = offset
-                do {
-                    offset += Character.charCount(text.codePointAt(offset))
-                } while (offset < text.length && isCjk(text.codePointAt(offset)))
-                tokenizeCjkSpan(text, spanStart, offset, tokens)
-            }
-            return tokens
-                .distinctBy { "${it.start}\u0000${it.endExclusive}" }
-                .sortedWith(compareBy<JiebaToken> { it.start }.thenByDescending { it.endExclusive })
-        }
-
-        private fun tokenizeCjkSpan(
-            text: String,
-            spanStart: Int,
-            spanEnd: Int,
-            output: MutableList<JiebaToken>,
-        ) {
-            val span = text.substring(spanStart, spanEnd)
-            runCatching {
-                segmenter.process(span, JiebaSegmenter.SegMode.SEARCH)
-                    .forEach { token ->
-                        val start = spanStart + token.startOffset
-                        val end = spanStart + token.endOffset
-                        if (start < spanStart || end <= start || end > spanEnd) return@forEach
-                        output += JiebaToken(
-                            word = token.word,
-                            start = start,
-                            endExclusive = end,
-                        )
-                    }
-            }.getOrNull()
-        }
     }
     private interface TermLookup {
         fun longestAt(text: String, offset: Int): TermMatch?
@@ -4155,13 +4188,6 @@ class QuickTranslationRepository(
         private const val TEMPLATE_SCORE_BONUS = 7_000L
         private const val IGNORE_SCORE_BONUS = 1_000_000L
         private const val PROJECT_TERM_SPLIT_PENALTY = -20_000L
-        private const val JIEBA_ALIGNMENT_BONUS = 350L
-        private const val JIEBA_EXACT_TOKEN_BONUS = 650L
-        private const val JIEBA_PROJECT_SCORE = 120L
-        private const val JIEBA_CROSSING_PENALTY = -420L
-        private const val JIEBA_TOKEN_FALLBACK_BONUS = 180L
-        private const val JIEBA_TOKEN_FALLBACK_PRIORITY = 25
-        private const val MAX_JIEBA_FALLBACK_CANDIDATES = 4
         private const val TARGET_QUALITY_SCORE_FACTOR = 1L
         private const val TRANSLATION_FRAGMENT_PENALTY = 2_200L
         private const val SINGLE_CHAR_LEXICAL_SPLIT_PENALTY = 350L
@@ -4190,6 +4216,8 @@ class QuickTranslationRepository(
         private val LEADING_HEAD_PREFIXES = listOf("为首的", "为首")
         private const val ATTRIBUTIVE_DE_PATTERN = "{0}的{1}"
         private const val ATTRIBUTIVE_DE_LITERAL = "的"
+        private const val ATTRIBUTIVE_ZHI_PATTERN = "{0}之{1}"
+        private const val ATTRIBUTIVE_ZHI_LITERAL = "之"
         private val PLACEHOLDER = Regex("\\{([0-2])(?::([A-Za-z_|,&-]+))?\\}")
         private val TERM_MATCH_COMPARATOR = Comparator<TermMatch> { left, right ->
             when {
@@ -4294,13 +4322,6 @@ class QuickTranslationRepository(
             TermPos.ADVERB,
             TermPos.FUNCTION,
         )
-        private val JIEBA_STRONG_POS = setOf(
-            TermPos.LOCATION,
-            TermPos.PERSON,
-            TermPos.VERB,
-            TermPos.ADJECTIVE,
-            TermPos.ADVERB,
-        )
 
         private fun isBetterTermMatch(
             candidate: TermMatch,
@@ -4367,11 +4388,13 @@ class QuickTranslationRepository(
         private val PERSON_HEAD_SUFFIXES = listOf(
             "调查员", "侦探", "警察", "警员", "官", "员", "者", "人",
             "男子", "女子", "男人", "女人", "青年", "少年", "少女", "老人",
-            "公子", "小姐", "先生", "女士",
+            "公子", "小姐", "先生", "女士", "帝", "皇", "王", "后", "妃",
+            "主", "将", "相", "帅", "君", "爷", "父", "母", "兄", "弟", "姐", "妹", "儿", "女",
         )
         private val PERSON_HEAD_TARGETS = listOf(
             "người", "điều tra viên", "thám tử", "cảnh sát", "nam", "nữ",
-            "đàn ông", "phụ nữ", "thiếu niên", "thiếu nữ", "công tử",
+            "đàn ông", "phụ nữ", "thiếu niên", "thiếu nữ", "công tử", "tiểu thư",
+            "hoàng đế", "vương gia", "tướng quân", "đại nhân",
         )
         private val POSSESSIVE_OWNER_SOURCES = setOf(
             "我", "你", "妳", "他", "她", "它", "咱", "俺", "我们", "咱们",
@@ -4379,11 +4402,19 @@ class QuickTranslationRepository(
             "大家", "众人", "人们", "对方", "别人", "旁人",
             "弟子", "门徒", "徒弟", "师傅", "师父", "长老", "宗主", "门人",
             "修士", "道友", "兄台", "阁下", "前辈", "后辈", "晚辈",
+            "皇帝", "皇上", "陛下", "殿下", "王爷", "王妃", "太后", "皇后",
+            "将军", "主公", "家主", "族长", "父亲", "母亲", "爹", "娘",
+            "爷爷", "奶奶", "兄弟", "姐妹", "姐姐", "妹妹", "哥哥", "弟弟",
+            "儿子", "女儿", "孩子", "大人", "属下", "手下", "部下", "敌人", "对手", "同伴", "朋友",
         )
         private val POSSESSIVE_OWNER_TARGETS = listOf(
             "tôi", "ta", "mình", "ngươi", "anh", "cô", "hắn", "nàng",
             "ông", "bà", "người", "điều tra viên", "công tử", "tiểu thư",
             "đệ tử", "sư phụ", "trưởng lão", "môn nhân",
+            "hoàng đế", "bệ hạ", "điện hạ", "vương gia", "hoàng hậu", "tướng quân",
+            "chủ công", "gia chủ", "tộc trưởng", "phụ thân", "mẫu thân", "cha", "mẹ",
+            "huynh đệ", "tỷ muội", "tỷ", "muội", "huynh", "đệ", "con trai", "con gái",
+            "đại nhân", "thuộc hạ", "thủ hạ", "bộ hạ", "kẻ thù", "đối thủ", "bạn bè",
         )
         private val LOCATION_MODIFIER_SUFFIXES = listOf(
             "嘴角", "眼角", "门口", "窗口", "身边", "身上", "脸上", "心里",
@@ -4462,6 +4493,11 @@ class QuickTranslationRepository(
             "突然", "忽然", "立刻", "马上", "缓缓", "慢慢", "轻轻", "狠狠",
             "直接", "再次", "终于", "依旧", "仍然", "已经", "正在",
         )
+        private val VERB_SOURCE_PREFIXES = listOf(
+            "装", "吹", "拿", "带", "穿", "戴", "持", "坐", "站", "看", "望", "听", "散发",
+            "包含", "拥有", "充满", "具有", "流淌", "飞", "落", "升", "降", "开", "关", "进",
+            "出", "来", "去", "走", "跑", "跳", "打", "杀", "斩", "破", "灭", "动",
+        )
         private val VERB_SOURCE_SUFFIXES = listOf(
             "\u7CFB", "\u7AEF", "\u63E1", "\u6572\u6253", "\u547C\u558A",
             "\u88C5", "\u9A82", "\u9A82\u9053", "\u6253\u5F00", "\u8DD1",
@@ -4479,6 +4515,9 @@ class QuickTranslationRepository(
             "phát hiện", "nghe", "đi", "đến", "vào", "rời", "lấy", "đặt",
             "đánh", "giết", "tấn công", "bảo vệ", "cười", "khóc", "ngồi",
             "đứng", "nằm", "hiểu", "giải thích", "mang", "đem",
+            "chứa", "đựng", "thổi", "mặc", "khoác", "cầm", "nắm", "phát",
+            "tràn", "chảy", "bay", "rơi", "lên", "xuống", "đóng", "bước",
+            "chém", "phá", "diệt", "chìm", "nổi", "tỏa",
         )
         private val NOUN_SOURCE_SUFFIXES = listOf(
             "刀", "剑", "枪", "弓", "箭", "书", "信", "纸", "笔", "灯", "门",
@@ -4932,13 +4971,6 @@ class QuickTranslationRepository(
     }
 }
 
-internal fun shouldEnableJiebaTokenizer(
-    memoryClassMb: Int,
-    isLowRamDevice: Boolean,
-): Boolean = !isLowRamDevice && memoryClassMb >= MIN_JIEBA_HEAP_MB
-
-private const val MIN_JIEBA_HEAP_MB = 256
-
 internal fun cleanQuickDictionaryTarget(value: String): String {
     val trimmed = value.substringBefore('\t').substringBefore("//").trim()
     if (trimmed.isEmpty() || "://" in trimmed) return trimmed
@@ -5029,8 +5061,9 @@ private fun StringBuilder.appendWord(value: String) {
     val clean = value.trim()
     if (clean.isEmpty()) return
     val previous = lastOrNull()
+    val charBeforePrevious = if (length >= 2) get(length - 2) else null
     val next = clean.first()
-    if (QuickTranslationTextPostProcessor.needsWordSeparator(previous, next)) {
+    if (QuickTranslationTextPostProcessor.needsWordSeparator(previous, next, charBeforePrevious)) {
         append(' ')
     }
     append(clean)
@@ -5039,9 +5072,10 @@ private fun StringBuilder.appendWord(value: String) {
 private fun StringBuilder.appendLiteralRun(value: String) {
     if (value.isEmpty()) return
     val previous = lastOrNull()
+    val charBeforePrevious = if (length >= 2) get(length - 2) else null
     val next = value.first()
     if (!next.isWhitespace() &&
-        QuickTranslationTextPostProcessor.needsWordSeparator(previous, next)
+        QuickTranslationTextPostProcessor.needsWordSeparator(previous, next, charBeforePrevious)
     ) {
         append(' ')
     }
@@ -5128,19 +5162,71 @@ internal object QuickTranslationTextPostProcessor {
     private const val PROTECTED_TOKEN_END = '\uE601'
     private val sentenceTerminators = setOf('.', '!', '?', '…', '。', '！', '？', '\n', '\r')
     private val inlineTerminators = setOf(
-        ',', '.', ';', ':', '!', '?', '|', '+',
-        '，', '。', '；', '：', '！', '？', '·', '•',
+        ',', '.', ';', ':', '!', '?', '|', '+', '…',
+        '，', '。', '；', '：', '！', '？', '·', '•', '、', '~', '～',
     )
+    private val closingPunctuation = setOf(
+        '”', '’', '」', '』', ')', '）', ']', '】', '}', '>', '»', '》', '〉', '›',
+    )
+    private val openingPunctuation = setOf(
+        '“', '‘', '「', '『', '(', '（', '[', '【', '{', '<', '«', '《', '〈', '‹',
+    )
+    private val dialogueDashes = setOf('-', '—', '–')
 
-    internal fun needsWordSeparator(previous: Char?, next: Char): Boolean {
+    internal fun needsWordSeparator(
+        previous: Char?,
+        next: Char,
+        charBeforePrevious: Char? = null,
+    ): Boolean {
         if (previous == null || previous == '\n' || previous == '\r' || previous.isWhitespace()) {
             return false
         }
+        if (next == '\n' || next == '\r' || next.isWhitespace()) {
+            return false
+        }
+
+        val prevIsWord = previous.isLetterOrDigit() || previous.code in 0x3400..0x9FFF
         val nextIsWord = next.isLetterOrDigit() || next.code in 0x3400..0x9FFF
-        if (!nextIsWord) return false
-        return previous.isLetterOrDigit() ||
-            previous.code in 0x3400..0x9FFF ||
-            previous in inlineTerminators
+
+        // 1. Word to Word
+        if (prevIsWord && nextIsWord) return true
+
+        // 2. Terminator to Word
+        if ((previous in inlineTerminators || previous in sentenceTerminators) && nextIsWord) return true
+
+        // 3. Closing punctuation to Word
+        if (previous in closingPunctuation && nextIsWord) return true
+
+        // 4. Word to Opening punctuation
+        if (prevIsWord && next in openingPunctuation) return true
+
+        // 5. Terminator/Closing to Opening punctuation
+        if ((previous in inlineTerminators || previous in sentenceTerminators || previous in closingPunctuation) &&
+            next in openingPunctuation
+        ) return true
+
+        // 6. Dialogue dash to Word
+        if (previous in dialogueDashes && nextIsWord) return true
+
+        // 7. Word to Dialogue dash
+        if (prevIsWord && next in dialogueDashes) return true
+
+        // 8. Straight quote handling (ASCII '"' or '\'')
+        if (previous == '"' || previous == '\'') {
+            if (nextIsWord && charBeforePrevious != null &&
+                (charBeforePrevious.isLetterOrDigit() || charBeforePrevious in inlineTerminators ||
+                    charBeforePrevious in sentenceTerminators || charBeforePrevious in closingPunctuation)
+            ) {
+                return true
+            }
+        }
+        if (next == '"' || next == '\'') {
+            if (prevIsWord || previous in inlineTerminators || previous in sentenceTerminators || previous in closingPunctuation) {
+                return true
+            }
+        }
+
+        return false
     }
 
     private val ROGUE_BOOLEAN_REGEX = Regex("(?<=\\s|^)(?:true|false)(?=\\s|$|[.,!?;:\"'”’])", RegexOption.IGNORE_CASE)

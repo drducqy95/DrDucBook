@@ -21,7 +21,7 @@ object FeatureFlags {
         get() = enabled(PreferKey.featureChatBubble, true)
 
     val mangaTranslation: Boolean
-        get() = enabled(PreferKey.featureMangaTranslation, false)
+        get() = enabled(PreferKey.featureMangaTranslation, true)
 
     val browserPageTranslation: Boolean
         get() = enabled(PreferKey.featureBrowserPageTranslation, true)

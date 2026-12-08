@@ -8,6 +8,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.help.book.BookHelp
 import io.legado.app.utils.FileUtils
+import io.legado.app.utils.GSON
 import io.legado.app.utils.encodeURI
 import io.legado.app.utils.isXml
 import io.legado.app.utils.printOnDebug
@@ -21,12 +22,14 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import org.jsoup.select.Elements
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.Charset
+import java.util.zip.ZipInputStream
 
 class EpubFile(var book: Book) {
 
@@ -80,16 +83,17 @@ class EpubFile(var book: Book) {
      *持有引用，避免被回收
      */
     private var fileDescriptor: ParcelFileDescriptor? = null
+    private var zipFile: java.util.zip.ZipFile? = null
     private var epubBook: EpubBook? = null
         get() {
-            if (field == null || fileDescriptor == null) {
+            if (field == null || (fileDescriptor == null && zipFile == null)) {
                 field = readEpub()
             }
             return field
         }
     private var epubBookContents: List<Resource>? = null
         get() {
-            if (field == null || fileDescriptor == null) {
+            if (field == null || (fileDescriptor == null && zipFile == null)) {
                 field = epubBook?.contents
             }
             return field
@@ -104,25 +108,25 @@ class EpubFile(var book: Book) {
      */
     private fun readEpub(): EpubBook? {
         return kotlin.runCatching {
-            //ContentScheme拷贝到私有文件夹采用懒加载防止OOM
-            //val zipFile = BookHelp.getEpubFile(book)
+            runCatching { BookHelp.getEpubFile(book) }.getOrNull()?.let { zf ->
+                this.zipFile = zf
+                return@runCatching EpubReader().readEpubLazy(zf, "utf-8")
+            }
             BookHelp.getBookPFD(book)?.let {
                 fileDescriptor = it
                 val zipFile = AndroidZipFile(it, book.originName)
                 EpubReader().readEpubLazy(zipFile, "utf-8")
             }
-
-
         }.onFailure {
             AppLog.put("读取Epub文件失败\n${it.localizedMessage}", it)
             it.printOnDebug()
-        }.getOrThrow()
+        }.getOrNull()
     }
 
     private fun getContent(chapter: BookChapter): String? {
         /*获取当前章节文本*/
         val contents = epubBookContents ?: return null
-        val nextChapterFirstResourceHref = chapter.getVariable("nextUrl").substringBeforeLast("#")
+        val nextChapterFirstResourceHref = chapter.getVariable("nextUrl")?.substringBeforeLast("#").orEmpty()
         val currentChapterFirstResourceHref = chapter.url.substringBeforeLast("#")
         val isLastChapter = nextChapterFirstResourceHref.isBlank()
         val startFragmentId = chapter.startFragmentId
@@ -158,7 +162,10 @@ class EpubFile(var book: Book) {
         }
         //title标签中的内容不需要显示在正文中，去除
         elements.select("title").remove()
-        if (chapter.getVariable("epubTitleDerivedFromBody") == "true") {
+        if (chapter.getVariable("epubTitleDerivedFromBody") == "true" &&
+            !chapter.title.contains("mục lục", ignoreCase = true) &&
+            !chapter.url.contains("toc", ignoreCase = true)
+        ) {
             elements.select("h1, h2, h3, h4, h5, h6")
                 .firstOrNull { it.text().trim().equals(chapter.title.trim(), ignoreCase = true) }
                 ?.remove()
@@ -176,6 +183,45 @@ class EpubFile(var book: Book) {
         if (book.getDelTag(tag)) {
             elements.select("rp, rt").remove()
         }
+
+        // Bóc tách chú thích chân trang (EPUB 3 in-page footnotes)
+        runCatching {
+            val footnoteMap = linkedMapOf<String, String>()
+            val noterefLinks = elements.select("a[epub\\:type=noteref], a.noteref")
+            noterefLinks.forEach { a ->
+                val href = a.attr("href").trim()
+                val noteId = a.text().trim()
+                if (href.contains("#")) {
+                    val targetFile = href.substringBefore("#")
+                    val fragmentId = href.substringAfter("#")
+                    val noteRes = if (targetFile.isNotEmpty()) {
+                        val resolved = runCatching {
+                            val base = chapter.url.encodeURI()
+                            URLDecoder.decode(URI(base).resolve(targetFile.encodeURI()).toString(), "UTF-8")
+                        }.getOrNull() ?: targetFile
+                        epubBook?.resources?.getByHref(resolved)
+                            ?: epubBook?.resources?.getByHref(targetFile)
+                            ?: epubBook?.resources?.getAll()?.firstOrNull { it.href.endsWith(targetFile) }
+                    } else {
+                        null
+                    }
+                    if (noteRes != null) {
+                        val noteDoc = Jsoup.parse(String(noteRes.data, mCharset))
+                        val noteEl = noteDoc.getElementById(fragmentId)
+                        val noteText = noteEl?.text()?.trim()
+                        if (!noteText.isNullOrEmpty()) {
+                            footnoteMap[noteId] = noteText
+                        }
+                    }
+                }
+                a.tagName("sup")
+                a.addClass("noteref")
+            }
+            if (footnoteMap.isNotEmpty()) {
+                chapter.putVariable("epub_footnotes", GSON.toJson(footnoteMap))
+            }
+        }
+
         return EpubReaderContentFormatter.format(elements)
     }
 
@@ -185,14 +231,16 @@ class EpubFile(var book: Book) {
          * ...titlepage.xhtml
          * 大多数epub文件的封面页都会带有cover，可以一定程度上解决封面读取问题
          */
-        if (res.href.contains("titlepage.xhtml") ||
-            res.href.contains("cover")
+        val rawHtml = String(res.data, mCharset)
+        if ((res.href.contains("titlepage.xhtml") || res.href.contains("cover")) &&
+            !rawHtml.contains("<img", ignoreCase = true) &&
+            !rawHtml.contains("<image", ignoreCase = true)
         ) {
             return Jsoup.parseBodyFragment("<img src=\"cover.jpeg\" />")
         }
 
         // Jsoup可能会修复不规范的xhtml文件 解析处理后再获取
-        val document = Jsoup.parse(String(res.data, mCharset))
+        val document = Jsoup.parse(rawHtml)
         var bodyElement = document.body()
         val styleSheets = collectStyleSheets(document, res)
         bodyElement.select("script").remove()
@@ -282,9 +330,139 @@ class EpubFile(var book: Book) {
     }
 
     private fun getImage(href: String): InputStream? {
-        if (href == "cover.jpeg") return epubBook?.coverImage?.inputStream
-        val abHref = URLDecoder.decode(href, "UTF-8")
-        return epubBook?.resources?.getByHref(abHref)?.inputStream
+        val decoded = runCatching { URLDecoder.decode(href, "UTF-8") }.getOrNull() ?: href
+        val abHref = decoded.substringBefore('?').substringBefore('#').trim()
+        val strippedHref = abHref.removePrefix("/").removePrefix("OEBPS/").removePrefix("OPS/").removePrefix("../")
+        val fileName = abHref.substringAfterLast('/')
+        AppLog.putDebug("EpubFile.getImage href=$href abHref=$abHref stripped=$strippedHref fn=$fileName")
+
+        // 1. If explicit cover.jpeg
+        if (abHref == "cover.jpeg") {
+            val coverData = runCatching { epubBook?.coverImage?.data }.getOrNull()
+            if (coverData != null && coverData.isNotEmpty()) {
+                return ByteArrayInputStream(coverData)
+            }
+        }
+
+        // 2. Search resources in epubBook
+        val resources = epubBook?.resources
+        if (resources != null) {
+            val candidateHrefs = listOf(
+                abHref,
+                strippedHref,
+                "OEBPS/$strippedHref",
+                "OPS/$strippedHref"
+            )
+            for (cand in candidateHrefs) {
+                val res = resources.getByHref(cand)
+                val streamBytes = runCatching { res?.inputStream?.use { it.readBytes() } }.getOrNull()
+                if (streamBytes != null && streamBytes.isNotEmpty()) {
+                    return ByteArrayInputStream(streamBytes)
+                }
+                val data = runCatching { res?.data }.getOrNull()
+                if (data != null && data.isNotEmpty()) {
+                    return ByteArrayInputStream(data)
+                }
+            }
+
+            val matchedRes = resources.getAll().firstOrNull {
+                it.href.substringAfterLast('/').equals(fileName, ignoreCase = true)
+            } ?: if (fileName.contains("cover", ignoreCase = true)) {
+                epubBook?.coverImage ?: resources.getAll().firstOrNull {
+                    it.mediaType?.name?.startsWith("image/") == true &&
+                        (it.href.contains("cover", ignoreCase = true) || it.id.contains("cover", ignoreCase = true))
+                }
+            } else if (fileName.contains("endpaper", ignoreCase = true)) {
+                resources.getAll().firstOrNull {
+                    it.mediaType?.name?.startsWith("image/") == true &&
+                        (it.href.contains("endpaper", ignoreCase = true) || it.id.contains("endpaper", ignoreCase = true))
+                }
+            } else null
+
+            if (matchedRes != null) {
+                val streamBytes = runCatching { matchedRes.inputStream?.use { it.readBytes() } }.getOrNull()
+                if (streamBytes != null && streamBytes.isNotEmpty()) {
+                    return ByteArrayInputStream(streamBytes)
+                }
+                val matchedData = runCatching { matchedRes.data }.getOrNull()
+                if (matchedData != null && matchedData.isNotEmpty()) {
+                    return ByteArrayInputStream(matchedData)
+                }
+            }
+        }
+
+        // 3. Direct ZipFile access via BookHelp.getEpubFile
+        runCatching {
+            val zf = runCatching { BookHelp.getEpubFile(book) }.getOrNull()
+            if (zf != null) {
+                val candidateNames = listOf(
+                    abHref,
+                    strippedHref,
+                    "OEBPS/$strippedHref",
+                    "OPS/$strippedHref"
+                )
+                for (cand in candidateNames) {
+                    val entry = zf.getEntry(cand)
+                    if (entry != null) {
+                        val bytes = zf.getInputStream(entry).use { it.readBytes() }
+                        if (bytes.isNotEmpty()) {
+                            return ByteArrayInputStream(bytes)
+                        }
+                    }
+                }
+                val matchedEntry = zf.entries().asSequence().firstOrNull { e ->
+                    val n = e.name
+                    !e.isDirectory && (
+                        n.substringAfterLast('/').equals(fileName, ignoreCase = true) ||
+                        n.endsWith("/$strippedHref", ignoreCase = true) ||
+                        (fileName.contains("cover", ignoreCase = true) && n.contains("cover", ignoreCase = true) && !n.endsWith(".xhtml", ignoreCase = true) && !n.endsWith(".html", ignoreCase = true)) ||
+                        (fileName.contains("endpaper", ignoreCase = true) && n.contains("endpaper", ignoreCase = true) && !n.endsWith(".xhtml", ignoreCase = true) && !n.endsWith(".html", ignoreCase = true))
+                    )
+                }
+                if (matchedEntry != null) {
+                    val bytes = zf.getInputStream(matchedEntry).use { it.readBytes() }
+                    if (bytes.isNotEmpty()) {
+                        return ByteArrayInputStream(bytes)
+                    }
+                }
+            }
+        }
+
+        // 4. Fallback: Stream-based Zip extraction from book file
+        runCatching {
+            val pfd = BookHelp.getBookPFD(book)
+            val stream = if (pfd != null) ParcelFileDescriptor.AutoCloseInputStream(pfd)
+                         else runCatching { LocalBook.getBookInputStream(book) }.getOrNull()
+            stream?.use { inputStream ->
+                ZipInputStream(inputStream).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory) {
+                            val name = entry.name
+                            val isMatch = name.equals(abHref, ignoreCase = true) ||
+                                name.equals(strippedHref, ignoreCase = true) ||
+                                name.endsWith("/$strippedHref", ignoreCase = true) ||
+                                name.substringAfterLast('/').equals(fileName, ignoreCase = true) ||
+                                (fileName.contains("cover", ignoreCase = true) && name.contains("cover", ignoreCase = true) && !name.endsWith(".xhtml", ignoreCase = true) && !name.endsWith(".html", ignoreCase = true)) ||
+                                (fileName.contains("endpaper", ignoreCase = true) && name.contains("endpaper", ignoreCase = true) && !name.endsWith(".xhtml", ignoreCase = true) && !name.endsWith(".html", ignoreCase = true))
+                            if (isMatch) {
+                                val bytes = zis.readBytes()
+                                if (bytes.isNotEmpty()) {
+                                    android.util.Log.e("LegadoImg", "Fallback extracted image $name (${bytes.size} bytes)")
+                                    return ByteArrayInputStream(bytes)
+                                }
+                            }
+                        }
+                        entry = zis.nextEntry
+                    }
+                }
+            }
+        }.onFailure {
+            android.util.Log.e("LegadoImg", "Direct zip fallback failed for $href", it)
+            it.printOnDebug()
+        }
+
+        return null
     }
 
     private fun upBookCover(fastCheck: Boolean = false) {
@@ -297,12 +475,23 @@ class EpubFile(var book: Book) {
                     return
                 }
                 /*部分书籍DRM处理后，封面获取异常，待优化*/
-                it.coverImage?.inputStream?.use { input ->
+                var coverStream = it.coverImage?.inputStream
+                if (coverStream == null) {
+                    val coverRes = it.resources?.getAll()?.firstOrNull { res ->
+                        res.properties?.contains("cover-image", ignoreCase = true) == true ||
+                            (res.mediaType?.name?.startsWith("image/") == true &&
+                                (res.id.contains("cover", ignoreCase = true) || res.href.contains("cover", ignoreCase = true)))
+                    }
+                    coverStream = coverRes?.inputStream
+                }
+                coverStream?.use { input ->
                     val cover = BitmapFactory.decodeStream(input)
-                    val out = FileOutputStream(FileUtils.createFileIfNotExist(book.coverUrl!!))
-                    cover.compress(Bitmap.CompressFormat.JPEG, 90, out)
-                    out.flush()
-                    out.close()
+                    if (cover != null) {
+                        val out = FileOutputStream(FileUtils.createFileIfNotExist(book.coverUrl!!))
+                        cover.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        out.flush()
+                        out.close()
+                    }
                 } ?: AppLog.putDebug("Epub: 封面获取为空. path: ${book.bookUrl}")
             }
         } catch (e: Exception) {
@@ -454,7 +643,8 @@ class EpubFile(var book: Book) {
 
 
     protected fun finalize() {
-        fileDescriptor?.close()
+        runCatching { fileDescriptor?.close() }
+        runCatching { zipFile?.close() }
     }
 
 }

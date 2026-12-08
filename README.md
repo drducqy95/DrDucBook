@@ -1,3 +1,13 @@
+---
+title: Legado Bilingual Story Dataset Studio
+emoji: 📚
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # DrDucBook – Hướng dẫn sử dụng
 
 ## 1. Giới thiệu

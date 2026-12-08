@@ -13,6 +13,7 @@ data class AssetDeliveryDownloadedFile(
     val sizeBytes: Long,
     val sha256: String,
     val mimeType: String,
+    val postImportPath: String? = null,
 )
 
 interface AssetDeliveryImportGateway {

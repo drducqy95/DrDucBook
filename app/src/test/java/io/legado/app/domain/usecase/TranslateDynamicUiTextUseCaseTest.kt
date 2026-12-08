@@ -19,6 +19,14 @@ class TranslateDynamicUiTextUseCaseTest {
     }
 
     @Test
+    fun metadataLineNormalizationPreservesParagraphBreaks() {
+        org.junit.Assert.assertEquals(
+            "第一段\n\n第二段",
+            normalizeDynamicUiTextLine("第一段\r\n\r\n第二段"),
+        )
+    }
+
+    @Test
     fun restructuresChapterNumberPatterns() {
         org.junit.Assert.assertEquals(
             "Chương 695 Thái Tưởng Tiến Bộ Liễu",

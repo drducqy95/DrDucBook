@@ -1,16 +1,37 @@
 [
   {
+    "name": "VDict Tiếng Việt",
+    "urlRule": "https://vdict.com/{{key}},1,0,0.html",
+    "showRule": "@js:var jsoup = org.jsoup.Jsoup.parse(result)\njsoup.select(\"script, style, nav, .word-entry-breadcrumb, .feedback-btn, .ads, .adsbygoogle, .word-entry-action-btns\").remove()\njsoup.select(\".word-results\").html()",
+    "enabled": true,
+    "sortNumber": 0
+  },
+  {
+    "name": "Hán Việt Thiều Chửu",
+    "urlRule": "<js>key.match(/^[\\u4e00-\\u9fa5]+$/) ? 'https://hvdic.thivien.net/whv/' + encodeURIComponent(key) : 'https://hvdic.thivien.net/?Value=' + encodeURIComponent(key) + '&Mode=1&Type=3'</js>",
+    "showRule": "@js:var jsoup = org.jsoup.Jsoup.parse(result);\njsoup.select(\"script, style, form, #LookupForm, .vbtn-group, .main-form-row, .ads-col, ins, header, footer, .adsense-unit, #dark-mode-selector\").remove();\nvar elements = jsoup.select(\".info, .hvres, .multi-words-list\");\nif (elements.size() > 0) {\n    elements.outerHtml();\n} else {\n    jsoup.select(\".content-col, .hvres-details\").html();\n}",
+    "enabled": true,
+    "sortNumber": 1
+  },
+  {
+    "name": "VDict Anh - Việt",
+    "urlRule": "https://vdict.com/{{key}},1,0,0.html",
+    "showRule": "@js:var jsoup = org.jsoup.Jsoup.parse(result)\njsoup.select(\"script, style, nav, .word-entry-breadcrumb, .feedback-btn, .ads, .adsbygoogle, .word-entry-action-btns\").remove()\njsoup.select(\".word-results\").html()",
+    "enabled": true,
+    "sortNumber": 2
+  },
+  {
     "name": "百度汉语",
     "urlRule": "https://dict.baidu.com/s?wd={{key}}",
     "showRule": "@js:var jsoup = org.jsoup.Jsoup.parse(result)\njsoup.select(\"script,#word-header,#term-header,.more-button,.disactive,#download-wrapper,#upload-dialog,#right-panel,#success-dialog,.toast-wrap,div[style^=color],.baike-feedback,#cishumean-wrapper,#syn_ant_wrapper,#baike-wrapper\").remove()\njsoup.select(\"#content-panel\").html()",
     "enabled": true,
-    "sortNumber": 0
+    "sortNumber": 3
   },
   {
     "name": "海词英文",
     "urlRule": "https://apii.dict.cn/mini.php?q={{key}}",
     "showRule": "tag.body@all",
     "enabled": true,
-    "sortNumber": 1
+    "sortNumber": 4
   }
 ]

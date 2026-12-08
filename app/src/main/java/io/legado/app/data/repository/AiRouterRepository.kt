@@ -628,7 +628,11 @@ class AiRouterRepository(
         } else {
             null
         }
-        val isWebProtocol = model.provider.protocol == AiProtocol.GEMINI_WEB || model.provider.protocol == AiProtocol.CHATGPT_WEB
+        val isWebProtocol = model.provider.protocol in setOf(
+            AiProtocol.GEMINI_WEB,
+            AiProtocol.CHATGPT_WEB,
+            AiProtocol.DEEPSEEK_WEB,
+        ) || model.provider.protocol.endsWith("_web")
         if (model.provider.authType == AiProviderAuthType.NONE && !isWebProtocol) {
             return listOfNotNull(directCandidate)
         }

@@ -24,7 +24,154 @@ object DatabaseMigrations {
             migration_102_103, migration_103_104, migration_104_105,
             migration_105_106, migration_106_107, migration_107_108,
             migration_108_109, migration_109_110, migration_110_111, migration_111_112,
+            migration_112_113, migration_113_114,
         )
+    }
+
+    private val migration_113_114 = object : Migration(113, 114) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `world_meta` (
+                    `universeId` TEXT NOT NULL,
+                    `currentYear` INTEGER NOT NULL,
+                    `currentMonth` INTEGER NOT NULL,
+                    `reincarnationCount` INTEGER NOT NULL,
+                    `karmaPoints` INTEGER NOT NULL,
+                    `daoFruits` INTEGER NOT NULL,
+                    `worldSeed` INTEGER NOT NULL,
+                    `currentEpoch` TEXT NOT NULL,
+                    `epochRemainingYears` INTEGER NOT NULL,
+                    `isAscended` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`universeId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_world_meta_universeId` ON `world_meta` (`universeId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_world_meta_reincarnationCount` ON `world_meta` (`reincarnationCount`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `map_nodes` (
+                    `id` TEXT NOT NULL,
+                    `universeId` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `x` REAL NOT NULL,
+                    `y` REAL NOT NULL,
+                    `elevation` REAL NOT NULL,
+                    `moisture` REAL NOT NULL,
+                    `biome` TEXT NOT NULL,
+                    `dangerLevel` INTEGER NOT NULL,
+                    `neighborIdsJson` TEXT NOT NULL,
+                    `state` TEXT NOT NULL,
+                    `ownerFactionId` TEXT,
+                    `spiritualDensity` REAL NOT NULL,
+                    `facilityType` TEXT,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_map_nodes_universeId` ON `map_nodes` (`universeId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_map_nodes_dangerLevel` ON `map_nodes` (`dangerLevel`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_map_nodes_state` ON `map_nodes` (`state`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `game_entities` (
+                    `entityId` TEXT NOT NULL,
+                    `universeId` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `isPlayer` INTEGER NOT NULL,
+                    `powerTier` INTEGER NOT NULL,
+                    `subLevel` INTEGER NOT NULL,
+                    `lifespanMax` INTEGER NOT NULL,
+                    `currentAge` INTEGER NOT NULL,
+                    `stamina` REAL NOT NULL,
+                    `maxStamina` REAL NOT NULL,
+                    `combatPower` INTEGER NOT NULL,
+                    `currentNodeId` TEXT NOT NULL,
+                    `targetNodeId` TEXT,
+                    `aiArchetype` TEXT NOT NULL,
+                    `statsJson` TEXT NOT NULL,
+                    `isAlive` INTEGER NOT NULL,
+                    PRIMARY KEY(`entityId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_entities_universeId` ON `game_entities` (`universeId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_entities_isPlayer` ON `game_entities` (`isPlayer`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_entities_powerTier` ON `game_entities` (`powerTier`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_entities_currentNodeId` ON `game_entities` (`currentNodeId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_entities_isAlive` ON `game_entities` (`isAlive`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `game_relationships` (
+                    `relationId` TEXT NOT NULL,
+                    `universeId` TEXT NOT NULL,
+                    `fromEntityId` TEXT NOT NULL,
+                    `toEntityId` TEXT NOT NULL,
+                    `relationType` TEXT NOT NULL,
+                    `favorability` INTEGER NOT NULL,
+                    `grudgeLevel` INTEGER NOT NULL,
+                    PRIMARY KEY(`relationId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_relationships_universeId` ON `game_relationships` (`universeId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_relationships_fromEntityId` ON `game_relationships` (`fromEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_relationships_toEntityId` ON `game_relationships` (`toEntityId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_relationships_relationType` ON `game_relationships` (`relationType`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_relationships_grudgeLevel` ON `game_relationships` (`grudgeLevel`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `world_events` (
+                    `eventId` TEXT NOT NULL,
+                    `universeId` TEXT NOT NULL,
+                    `tier` INTEGER NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `triggerYear` INTEGER NOT NULL,
+                    `triggerMonth` INTEGER NOT NULL,
+                    `relatedSeedId` TEXT,
+                    `isResolved` INTEGER NOT NULL,
+                    `affectedNodeId` TEXT,
+                    `affectedEntityId` TEXT,
+                    PRIMARY KEY(`eventId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_world_events_universeId` ON `world_events` (`universeId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_world_events_tier` ON `world_events` (`tier`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_world_events_category` ON `world_events` (`category`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_world_events_triggerYear_triggerMonth` ON `world_events` (`triggerYear`, `triggerMonth`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_world_events_isResolved` ON `world_events` (`isResolved`)")
+        }
+    }
+
+    private val migration_112_113 = object : Migration(112, 113) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `tts_word_replaces` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `ruleName` TEXT NOT NULL DEFAULT '',
+                    `group` TEXT,
+                    `pattern` TEXT NOT NULL DEFAULT '',
+                    `replacement` TEXT NOT NULL DEFAULT '',
+                    `scope` TEXT,
+                    `isEnabled` INTEGER NOT NULL DEFAULT 1,
+                    `isRegex` INTEGER NOT NULL DEFAULT 0,
+                    `order` INTEGER NOT NULL DEFAULT 0
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_tts_word_replaces_order` ON `tts_word_replaces` (`order`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_tts_word_replaces_isEnabled` ON `tts_word_replaces` (`isEnabled`)")
+        }
     }
 
     private val migration_110_111 = object : Migration(110, 111) {

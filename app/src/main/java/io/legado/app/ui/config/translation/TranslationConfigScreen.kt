@@ -13,7 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,11 +60,19 @@ import io.legado.app.domain.model.AiPromptCatalog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
+import io.legado.app.data.repository.GoogleTranslateWebClient
+import io.legado.app.data.repository.ai.AiAccountPoolManager
+import io.legado.app.domain.model.AccountStatus
+import io.legado.app.ui.ai.router.AccountMatrixSheet
 import io.legado.app.model.translation.HachimiOnnxImportPhase
 import io.legado.app.model.translation.HachimiOnnxImportProgress
 import io.legado.app.model.translation.HachimiOnnxModelImporter
@@ -77,6 +89,7 @@ import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.SplicedColumnGroup
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
+import io.legado.app.ui.widget.components.settingItem.SettingItem
 import io.legado.app.ui.widget.components.settingItem.ClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.DropdownListSettingItem
 import io.legado.app.ui.widget.components.settingItem.InputSettingItem
@@ -107,7 +120,8 @@ fun TranslationConfigScreen(
     onNavigateToAiPromptEditor: () -> Unit,
     onNavigateToPrompts: () -> Unit,
     onNavigateToQuickDictionary: (requestImportFile: Boolean) -> Unit,
-    onNavigateToMlKitModels: () -> Unit,
+    onNavigateToMlKitModels: () -> Unit = {},
+    onNavigateToAssetDelivery: (String) -> Unit = {},
 ) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val context = LocalContext.current
@@ -130,6 +144,8 @@ fun TranslationConfigScreen(
     var testLocalAiResult by remember { mutableStateOf("") }
     var localAiModelPath by remember { mutableStateOf(TranslationConfig.localAiModelPath) }
     var localAiMetadata by remember { mutableStateOf<io.legado.app.domain.gateway.LocalAiModelMetadata?>(null) }
+    var installedLocalAiModels by remember { mutableStateOf<List<io.legado.app.domain.gateway.LocalAiModelMetadata>>(emptyList()) }
+    var showLocalAiModelSelectorDialog by remember { mutableStateOf(false) }
     var isImportingLocalAi by remember { mutableStateOf(false) }
     var localAiMaxCharsPerChunk by remember { mutableIntStateOf(TranslationConfig.localAiMaxCharsPerChunk) }
     var localAiTemperature by remember { mutableFloatStateOf(TranslationConfig.localAiTemperature) }
@@ -138,6 +154,12 @@ fun TranslationConfigScreen(
     var localAiRepetitionPenalty by remember { mutableFloatStateOf(TranslationConfig.localAiRepetitionPenalty) }
 
     LaunchedEffect(localAiModelPath) {
+        withContext(Dispatchers.IO) {
+            val models = localAiEngineGateway.listInstalledModels()
+            withContext(Dispatchers.Main.immediate) {
+                installedLocalAiModels = models
+            }
+        }
         val candidatePath = if (localAiModelPath.isNotBlank() && java.io.File(localAiModelPath).exists()) {
             localAiModelPath
         } else {
@@ -195,10 +217,48 @@ fun TranslationConfigScreen(
     val selectedPresetModelId = selectedTranslationPreset?.modelProfileId.orEmpty()
     val nmtModelRegistry = remember(context) { HachimiOnnxModelRegistry(context) }
     var installedNmtModels by remember { mutableStateOf(nmtModelRegistry.listInstalledModels()) }
-    var activeNmtModelId by remember { mutableStateOf(TranslationConfig.nmtActiveModelId) }
+    var activeNmtModelId by remember {
+        val initialInstalled = nmtModelRegistry.listInstalledModels()
+        val configured = TranslationConfig.nmtActiveModelId
+        val chosen = if (initialInstalled.isNotEmpty() && initialInstalled.none { it.id == configured }) {
+            initialInstalled.first().id.also {
+                TranslationConfig.nmtActiveModelId = it
+                HachimiOnnxRuntimeCoordinator.setActiveModelId(it)
+            }
+        } else configured
+        mutableStateOf(chosen)
+    }
     var showNmtModelSelectorDialog by remember { mutableStateOf(false) }
     var isNmtModelInstalled by remember(installedNmtModels, activeNmtModelId) {
         mutableStateOf(nmtModelRegistry.isInstalled(activeNmtModelId) || installedNmtModels.isNotEmpty())
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val currentInstalled = nmtModelRegistry.listInstalledModels()
+                installedNmtModels = currentInstalled
+                var curId = TranslationConfig.nmtActiveModelId
+                if (currentInstalled.isNotEmpty() && currentInstalled.none { it.id == curId }) {
+                    curId = currentInstalled.first().id
+                    TranslationConfig.nmtActiveModelId = curId
+                    HachimiOnnxRuntimeCoordinator.setActiveModelId(curId)
+                }
+                activeNmtModelId = curId
+                isNmtModelInstalled = currentInstalled.isNotEmpty()
+                coroutineScope.launch {
+                    val models = withContext(Dispatchers.IO) {
+                        localAiEngineGateway.listInstalledModels()
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        installedLocalAiModels = models
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var isImportingNmtModel by remember { mutableStateOf(false) }
     var nmtImportProgress by remember { mutableStateOf<HachimiOnnxImportProgress?>(null) }
@@ -210,6 +270,9 @@ fun TranslationConfigScreen(
     var autoRewriteEnabled by remember { mutableStateOf(TranslationConfig.autoRewriteEnabled) }
     var autoRewriteNextChapters by remember { mutableStateOf(TranslationConfig.autoRewriteNextChapters) }
     val rewritePresets = remember { AiPromptCatalog.getRewritePresets() }
+    var showGooglePoolSheet by remember { mutableStateOf(false) }
+    var googleTestStatus by remember { mutableStateOf<String?>(null) }
+    var isTestingGoogle by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (TranslationConfig.llmProvider.shouldWarmQuickTranslation()) {
             withContext(Dispatchers.IO) {
@@ -281,6 +344,10 @@ fun TranslationConfigScreen(
                     TranslationConfig.localAiModelPath = meta.path
                     localAiModelPath = meta.path
                     localAiMetadata = meta
+                    val models = withContext(Dispatchers.IO) {
+                        localAiEngineGateway.listInstalledModels()
+                    }
+                    installedLocalAiModels = models
                     context.toastOnUi("Đã nhập model: ${meta.name}")
                 },
                 onFailure = { err ->
@@ -329,6 +396,11 @@ fun TranslationConfigScreen(
                                     runCatching(quickTranslationGateway::warmUp)
                                 }
                             }
+                            if (it == TranslationConstants.PROVIDER_NMT && installedNmtModels.isEmpty()) {
+                                context.toastOnUi("Chưa có mô hình NMT ngoại tuyến. Bạn có thể tải tại Gói dữ liệu ngoại tuyến.")
+                            } else if (it == TranslationConfig.PROVIDER_LOCAL_AI && installedLocalAiModels.isEmpty() && localAiModelPath.isBlank()) {
+                                context.toastOnUi("Chưa có mô hình GGUF ngoại tuyến. Bạn có thể tải tại Gói dữ liệu ngoại tuyến.")
+                            }
                         }
                     )
                 }
@@ -366,6 +438,11 @@ fun TranslationConfigScreen(
                             description = stringResource(R.string.mlkit_decoding_fixed_notice_summary),
                             onClick = {},
                         )
+                        ClickableSettingItem(
+                            title = "Quản lý gói ngôn ngữ Google ML Kit ngoại tuyến ➜",
+                            description = "Tải về hoặc gỡ cài đặt các gói mô hình dịch Google ML Kit ngoại tuyến.",
+                            onClick = { onNavigateToMlKitModels() },
+                        )
                     }
 
 
@@ -399,25 +476,15 @@ fun TranslationConfigScreen(
                         description = stringResource(R.string.quick_dictionary_manager_summary),
                         onClick = { onNavigateToQuickDictionary(false) },
                     )
-                    ClickableSettingItem(
-                        title = stringResource(R.string.quick_dictionary_import_file),
-                        description = stringResource(R.string.quick_dictionary_import_summary),
-                        onClick = { onNavigateToQuickDictionary(true) },
-                    )
-                    ClickableSettingItem(
-                        title = stringResource(R.string.quick_dictionary_download_catalog),
-                        description = stringResource(R.string.quick_dictionary_download_catalog_summary),
-                        onClick = { context.openUrl(ExternalAssetCatalog.quickTranslationCleanZipUrl) },
-                    )
                 }
             }
 
             item {
                 SplicedColumnGroup(title = stringResource(R.string.offline_translation_models)) {
                     ClickableSettingItem(
-                        title = stringResource(R.string.mlkit_language_models),
-                        description = stringResource(R.string.mlkit_language_models_summary),
-                        onClick = onNavigateToMlKitModels,
+                        title = "Kho Dữ Liệu Ngoại Tuyến (Từ Điển, NMT, NLP) ➜",
+                        description = "Mở Gói dữ liệu ngoại tuyến để tải bộ từ điển QT2025, model dịch Hachimi ONNX, EnViT5 và DrDuc MiniRBT NER (11.9 MB) chỉ với 1-chạm.",
+                        onClick = { onNavigateToAssetDelivery("TRANSLATION") },
                     )
                     if (installedNmtModels.isNotEmpty()) {
                         val currentNmtModelName = installedNmtModels.firstOrNull { it.id == activeNmtModelId }?.name
@@ -428,16 +495,6 @@ fun TranslationConfigScreen(
                             onClick = { showNmtModelSelectorDialog = true },
                         )
                     }
-                    ClickableSettingItem(
-                        title = stringResource(R.string.nmt_download_model),
-                        description = stringResource(R.string.nmt_download_model_summary),
-                        onClick = { context.openUrl(ExternalAssetCatalog.hachimiOnnxZipUrl) },
-                    )
-                    ClickableSettingItem(
-                        title = stringResource(R.string.nmt_download_qt_model),
-                        description = stringResource(R.string.nmt_download_qt_model_summary),
-                        onClick = { context.openUrl(ExternalAssetCatalog.hachimiQtOnnxZipUrl) },
-                    )
                     ClickableSettingItem(
                         title = stringResource(
                             if (isImportingNmtModel) {
@@ -479,6 +536,85 @@ fun TranslationConfigScreen(
                             }
                         },
                     )
+                }
+            }
+
+            if (TranslationConfig.llmProvider == TranslationConstants.PROVIDER_GOOGLE) {
+                item {
+                    SplicedColumnGroup(title = "Google Translate (Web Pool 20 Keys & Singleflight)") {
+                        val pool = remember(showGooglePoolSheet) {
+                            AiAccountPoolManager.getPool("google_translate_web")
+                        }
+                        val activeCount = pool.accounts.count { it.status == AccountStatus.ACTIVE }
+                        val cooldownCount = pool.accounts.count { it.status == AccountStatus.COOLING_DOWN }
+                        val poolSummary = if (pool.accounts.isNotEmpty()) {
+                            "Pool: ${pool.accounts.size} tài khoản (🟢 $activeCount active | 🟡 $cooldownCount cooldown)"
+                        } else {
+                            "Pool: 20 Web Client Keys mặc định (<300ms, Singleflight Coalescing)"
+                        }
+
+                        SettingItem(
+                            title = "Dịch máy NMT chất lượng cao",
+                            description = "• Tốc độ phản hồi <300ms với cơ chế gom tải singleflight.\n" +
+                                          "• Xưng hô trung tính chuẩn QT (Quick Translator) cho truyện dịch.\n" +
+                                          "• $poolSummary",
+                        )
+
+                        if (googleTestStatus != null) {
+                            SettingItem(
+                                title = "Kết quả kiểm tra kết nối",
+                                description = googleTestStatus.orEmpty(),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = { showGooglePoolSheet = true },
+                            ) {
+                                Text("🔑 Quản lý Pool Key")
+                            }
+                            Button(
+                                modifier = Modifier.weight(1f),
+                                enabled = !isTestingGoogle,
+                                onClick = {
+                                    isTestingGoogle = true
+                                    googleTestStatus = "Đang kiểm tra kết nối Google Translate..."
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        val start = System.currentTimeMillis()
+                                        val res = GoogleTranslateWebClient.translate("你好，世界！", "vi")
+                                        val latency = System.currentTimeMillis() - start
+                                        withContext(Dispatchers.Main) {
+                                            isTestingGoogle = false
+                                            googleTestStatus = res.fold(
+                                                onSuccess = { translated ->
+                                                    "✅ Thành công (${latency}ms): \"$translated\""
+                                                },
+                                                onFailure = { err ->
+                                                    "❌ Lỗi (${latency}ms): ${err.message}"
+                                                }
+                                            )
+                                        }
+                                    }
+                                },
+                            ) {
+                                if (isTestingGoogle) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                } else {
+                                    Text("⚡ Test kết nối")
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -844,18 +980,57 @@ fun TranslationConfigScreen(
 
             if (TranslationConfig.llmProvider == TranslationConfig.PROVIDER_LOCAL_AI) {
                 item {
-                    SplicedColumnGroup(title = "Cấu hình Local AI (Model GGUF)") {
+                    SplicedColumnGroup(title = "Cấu hình Local AI (Model GGUF / ONNX)") {
+                        val am = remember { context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager }
+                        val memInfo = remember {
+                            val mi = android.app.ActivityManager.MemoryInfo()
+                            am?.getMemoryInfo(mi)
+                            mi
+                        }
+                        val totalRamGb = remember(memInfo) {
+                            val mb = (memInfo?.totalMem ?: 0L) / (1024 * 1024)
+                            (mb / 1024.0)
+                        }
+                        val isLowRam = totalRamGb < 6.0
                         ClickableSettingItem(
-                            title = "Tải model GGUF khuyến nghị",
-                            description = "Mở thư mục chứa các model Hy-MT2 GGUF tối ưu cho dịch thuật.",
-                            onClick = { context.openUrl(ExternalAssetCatalog.ggufFolderUrl) },
+                            title = "Hardware Memory Advisor (~%.1f GB RAM)".format(totalRamGb),
+                            description = if (isLowRam) {
+                                "💡 RWKV-7 G1d Translate 0.4B dùng gói Q8_0 GGUF khoảng 478 MiB, chạy CPU trên thiết bị Android arm64; khuyến nghị thiết bị có từ 4 GB RAM."
+                            } else {
+                                "💡 Thiết bị >=6GB RAM: Khuyến nghị dùng Qwen2.5 0.5B ONNX (Transformer song song, suy luận sâu Timeline, World Building và phân tích quan hệ)."
+                            },
+                            onClick = {},
                         )
                         ClickableSettingItem(
-                            title = "Chọn tệp model GGUF",
-                            description = if (localAiModelPath.isNotBlank()) {
-                                java.io.File(localAiModelPath).name
+                            title = "Tải mô hình Local AI GGUF (Hy-MT2, Qwen 2.5) ➜",
+                            description = "Mở Gói dữ liệu ngoại tuyến để tải các mô hình Local AI GGUF tối ưu cho dịch thuật và phân tích.",
+                            onClick = { onNavigateToAssetDelivery("LOCAL_AI") },
+                        )
+                        val currentLocalAiModelName = installedLocalAiModels.firstOrNull { it.path == localAiModelPath }?.name
+                            ?: if (localAiModelPath.isNotBlank()) java.io.File(localAiModelPath).name else "Chưa chọn tệp model .gguf"
+                        ClickableSettingItem(
+                            title = "Model Local AI đang dùng",
+                            description = currentLocalAiModelName,
+                            onClick = {
+                                coroutineScope.launch {
+                                    val models = withContext(Dispatchers.IO) {
+                                        localAiEngineGateway.listInstalledModels()
+                                    }
+                                    installedLocalAiModels = models
+                                    if (models.isEmpty()) {
+                                        context.toastOnUi("Chưa có model GGUF nào trong danh sách. Vui lòng nhập tệp model.")
+                                    } else {
+                                        showLocalAiModelSelectorDialog = true
+                                    }
+                                }
+                            },
+                        )
+                        ClickableSettingItem(
+                            title = "Nhập thêm tệp model GGUF...",
+                            description = if (isImportingLocalAi) {
+                                "Đang nhập model..."
                             } else {
-                                "Chưa chọn tệp model .gguf"
+                                "Chọn tệp .gguf từ thiết bị để thêm vào danh sách model"
                             },
                             onClick = {
                                 localGgufModelPicker.launch(
@@ -1110,6 +1285,50 @@ fun TranslationConfigScreen(
         }
     }
 
+    if (showLocalAiModelSelectorDialog) {
+        AppAlertDialog(
+            show = showLocalAiModelSelectorDialog,
+            onDismissRequest = { showLocalAiModelSelectorDialog = false },
+            title = "Chọn Model Local AI (GGUF)",
+            content = {
+                Column {
+                    installedLocalAiModels.forEach { model ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    localAiModelPath = model.path
+                                    TranslationConfig.localAiModelPath = model.path
+                                    localAiMetadata = model
+                                    showLocalAiModelSelectorDialog = false
+                                }
+                                .padding(vertical = 12.dp, horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = (model.path == localAiModelPath),
+                                onClick = null,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(model.name, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    "${model.sizeBytes / (1024 * 1024)} MB · Context ${model.contextWindow} tokens · GGUF v${model.ggufVersion}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = { showLocalAiModelSelectorDialog = false },
+            dismissText = stringResource(android.R.string.cancel),
+            onDismiss = { showLocalAiModelSelectorDialog = false },
+        )
+    }
+
     if (showNmtModelSelectorDialog) {
         AppAlertDialog(
             show = showNmtModelSelectorDialog,
@@ -1197,6 +1416,15 @@ fun TranslationConfigScreen(
             }
         },
     )
+
+    if (showGooglePoolSheet) {
+        AccountMatrixSheet(
+            show = true,
+            providerId = "google_translate_web",
+            providerName = "Google Translate Web Pool (20 Keys)",
+            onDismissRequest = { showGooglePoolSheet = false },
+        )
+    }
 }
 
 private fun String.shouldWarmQuickTranslation(): Boolean =

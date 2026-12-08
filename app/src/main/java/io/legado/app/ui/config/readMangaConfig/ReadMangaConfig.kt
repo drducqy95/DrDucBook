@@ -2,8 +2,13 @@ package io.legado.app.ui.config.readMangaConfig
 
 import com.drducbook.app.R
 import io.legado.app.constant.PreferKey
+import io.legado.app.domain.manga.MangaBookTranslationConfig
+import io.legado.app.domain.manga.toMangaOcrScript
+import io.legado.app.domain.model.TranslationConstants
 import io.legado.app.ui.book.manga.config.MangaScrollMode
 import io.legado.app.ui.config.prefDelegate
+import io.legado.app.utils.GSON
+import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
 
@@ -118,6 +123,38 @@ object ReadMangaConfig {
         PreferKey.mangaTranslationVerticalReading,
         false,
     )
+
+    var mangaTranslationProvider by prefDelegate(
+        PreferKey.mangaTranslationProvider,
+        TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
+    )
+
+    fun getBookTranslationConfig(bookUrl: String): MangaBookTranslationConfig {
+        val sp = appCtx.getSharedPreferences("manga_book_translation", android.content.Context.MODE_PRIVATE)
+        val json = sp.getString(bookUrl, null)
+        if (!json.isNullOrBlank()) {
+            val parsed = runCatching { GSON.fromJson(json, MangaBookTranslationConfig::class.java) }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return MangaBookTranslationConfig(
+            enabled = mangaTranslationEnabled,
+            provider = mangaTranslationProvider,
+            sourceLanguage = when (mangaTranslationScript) {
+                "JAPANESE" -> "ja"
+                "KOREAN" -> "ko"
+                "LATIN" -> "en"
+                else -> "zh"
+            },
+            ocrScript = mangaTranslationScript.toMangaOcrScript(),
+            targetLanguage = TranslationConstants.TARGET_VIETNAMESE,
+            verticalReading = mangaTranslationVerticalReading,
+        )
+    }
+
+    fun saveBookTranslationConfig(bookUrl: String, config: MangaBookTranslationConfig) {
+        val sp = appCtx.getSharedPreferences("manga_book_translation", android.content.Context.MODE_PRIVATE)
+        sp.edit().putString(bookUrl, GSON.toJson(config)).apply()
+    }
 
     // -1无操作 1下一页 2上一页 0显示菜单 3下一章 4上一章
     var mangaClickActionTL by prefDelegate(PreferKey.mangaClickActionTL, -1)

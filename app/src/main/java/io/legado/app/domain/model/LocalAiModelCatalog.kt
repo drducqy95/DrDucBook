@@ -62,6 +62,45 @@ object LocalAiModelCatalog {
         defaultParams = hyMt2DefaultParams,
     )
 
+
+    val spark17bStoryMnnV1 = LocalAiCatalogModel(
+        id = "spark-1.7b-story-mnn-v1",
+        repository = "Hugging Face/drducqy/spark-1.7b-story-mnn",
+        revision = "2026-11-09",
+        fileName = "spark-1.7b-story-mnn-int4.zip",
+        downloadUrl = AssetDeliveryCatalog.downloadUri(ExternalAssetCatalog.llmSpark17bStoryMnnAssetId),
+        sizeBytes = 900_891_772L,
+        sha256 = "5a8bf449ec301147e6626c7d11e6efaa52e336cfa3636c52cdb8c25f9c17cfa4",
+        contextWindow = 8_192,
+        defaultParams = AiGenerationParams(
+            temperature = 0.25f,
+            maxOutputTokens = 2_048,
+            topP = 0.85f,
+            topK = 40,
+            repetitionPenalty = 1.15f,
+            reasoningLevel = AiReasoningLevel.OFF,
+        ),
+    )
+
+    val qwen25StoryMnnV1 = LocalAiCatalogModel(
+        id = "qwen2.5-0.5b-story-mnn-v1",
+        repository = "Hugging Face/drducqy/qwen2.5-0.5b-story-mnn",
+        revision = "2026-11-07",
+        fileName = "qwen2.5-0.5b-story-mnn-v1.zip",
+        downloadUrl = AssetDeliveryCatalog.downloadUri(ExternalAssetCatalog.llmQwen2505bStoryMnnAssetId),
+        sizeBytes = 261_359_999L,
+        sha256 = "c43525def45993a06240cb53905d023a8587f474958ebac5dc0a8a2403bea502",
+        contextWindow = 4_096,
+        defaultParams = AiGenerationParams(
+            temperature = 0.6f,
+            maxOutputTokens = 2_048,
+            topP = 0.8f,
+            topK = 30,
+            repetitionPenalty = 1.05f,
+            reasoningLevel = AiReasoningLevel.OFF,
+        ),
+    )
+
     val recommended: LocalAiCatalogModel = hyMt2V1
-    val all: List<LocalAiCatalogModel> = listOf(hyMt2V1, hyMt2V2, hyMt2V2Stq42)
+    val all: List<LocalAiCatalogModel> = listOf(hyMt2V1, hyMt2V2, hyMt2V2Stq42, spark17bStoryMnnV1, qwen25StoryMnnV1)
 }

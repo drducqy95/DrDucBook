@@ -78,7 +78,7 @@ val MainDestination.customIconPath: String
         MainDestination.Home -> ThemeConfig.navIconHome
         MainDestination.Bookshelf -> ThemeConfig.navIconBookshelf
         MainDestination.Explore -> ThemeConfig.navIconExplore
-        MainDestination.Downloads -> ""
+        MainDestination.Downloads -> ThemeConfig.navIconDownloads
         MainDestination.Workspace -> ThemeConfig.navIconWorkspace
         MainDestination.My -> ThemeConfig.navIconMy
     }

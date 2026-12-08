@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -280,6 +281,11 @@
             android:enableOnBackInvokedCallback="true"
             android:excludeFromRecents="true"
             android:launchMode="singleTask" />
+        <activity
+            android:name="io.legado.app.ui.assetdelivery.hf.HuggingFaceAssetManagerActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
         <!-- 书源管理 -->
         <activity
             android:name="io.legado.app.ui.book.source.manage.BookSourceActivity"
@@ -570,6 +576,8 @@
                 <action android:name="localTtsProgress" />
                 <action android:name="localTtsNext" />
                 <action android:name="localTtsPrev" />
+                <action android:name="localTtsDuck" />
+                <action android:name="localTtsUnduck" />
             </intent-filter>
         </receiver>
         <service
@@ -596,6 +604,14 @@
             android:foregroundServiceType="dataSync" />
         <service
             android:name="io.legado.app.service.DriveOpdsService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name="io.legado.app.service.BatchTranslationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name="io.legado.app.service.AudiobookExportService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service

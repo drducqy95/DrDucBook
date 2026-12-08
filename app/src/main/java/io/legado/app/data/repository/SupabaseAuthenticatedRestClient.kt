@@ -249,8 +249,8 @@ internal class SupabaseAuthenticatedRestClient(
 
     private suspend fun authenticated(builder: Request.Builder): Request.Builder {
         config.requireValid()
-        val accessToken = accountAuthGateway.currentAccessToken()
-            ?.takeIf { it.isNotBlank() }
+        val accessToken = accountAuthGateway.currentAccessToken()?.takeIf { it.isNotBlank() }
+            ?: config.publishableKey.takeIf { io.legado.app.help.config.AppConfig.temporaryAuthBypass && it.isNotBlank() }
             ?: throw IOException("Cần đăng nhập để tiếp tục")
         return builder
             .header("apikey", config.publishableKey)

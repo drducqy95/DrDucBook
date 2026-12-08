@@ -1,5 +1,29 @@
 [
   {
+    "id": -50,
+    "enable": true,
+    "name": "Tiếng Việt: Chương/Hồi/Quyển/Phần/Tiết/Tập",
+    "rule": "^[ 　\\t]{0,4}(?:[Cc]hương|[Hh]ồi|[Qq]uyển|[Pp]hần|[Tt]iết|[Tt]ập|[Mm]ục)\\s{0,4}(?:[\\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟IVXLCDMivxlcdm]+|[Mm]ột|[Hh]ai|[Bb]a|[Bb]ốn|[Tt]ư|[Nn]ăm|[Ss]áu|[Bb]ảy|[Tt]ám|[Cc]hín|[Mm]ười)(?:[.:\\-— ]{1,3}.{0,50})?$",
+    "example": "Chương 1: Mở đầu\nChương một: Biến cố\nHồi 12 - Đại chiến\nQuyển 3: Tân thế giới",
+    "serialNumber": -3
+  },
+  {
+    "id": -51,
+    "enable": true,
+    "name": "Tiếng Việt: Mở đầu/Lời tựa/Ngoại truyện/Hậu ký",
+    "rule": "^[ 　\\t]{0,4}(?:[Mm]ở đầu|[Ll]ời mở đầu|[Ll]ời nói đầu|[Ll]ời tựa|[Dd]ẫn nhập|[Tt]iết tử|[Vv]ĩ thanh|[Hh]ậu ký|[Kk]ết thúc|[Nn]goại truyện|[Pp]hiên ngoại|[Đđ]ặc biệt)(?:[.:\\-— ]{1,3}.{0,50})?$",
+    "example": "Lời mở đầu\nNgoại truyện 1: Ký ức\nVĩ thanh",
+    "serialNumber": -2
+  },
+  {
+    "id": -52,
+    "enable": true,
+    "name": "Tiếng Việt: Số. Tiêu đề",
+    "rule": "^[ 　\\t]{0,4}\\d{1,5}[.:：,\\-— ][ 　\\t]{0,4}\\S.{0,40}$",
+    "example": "1. Bắt đầu cuộc hành trình\n02 - Bí mật gia tộc",
+    "serialNumber": -1
+  },
+  {
     "id": -1,
     "enable": true,
     "name": "目录(去空白)",

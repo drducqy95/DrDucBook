@@ -5,6 +5,10 @@
     <string name="app_name_a">DrDucBook·A</string>
     <string name="receiving_shared_label">DrDucBook·tìm kiếm</string>
     <string name="tip_perm_request_storage">DrDucBook cần quyền truy cập bộ nhớ để tìm và đọc sách. Vui lòng vào "Cài đặt ứng dụng" để cấp "Quyền lưu trữ".</string>
+    <string name="storage_permission_banner_title">Khuyến nghị cấp quyền Quản lý tệp</string>
+    <string name="storage_permission_banner_desc">Để quét và mở nhanh sách cục bộ (EPUB, TXT) từ bộ nhớ thiết bị mà không bị Scoped Storage giới hạn, bạn nên cấp quyền Quản lý tệp.</string>
+    <string name="storage_permission_banner_btn">Cấp quyền ngay</string>
+    <string name="storage_permission_banner_dismiss">Để sau</string>
 
     <!-- Launcher Icon Styles -->
     <string name="launcher_icon_default">Trang Giấy Ấm</string>
@@ -443,6 +447,8 @@
     <string name="default_expand_first">Mặc định mở rộng Discovery đầu tiên.</string>
     <string name="threads_num">Chủ đề hiện tại %s</string>
     <string name="read_aloud_speed">Tốc độ nói</string>
+    <string name="read_aloud_pitch">Độ cao giọng</string>
+    <string name="tts_pitch_title">Độ cao giọng</string>
     <string name="auto_next_page">Tự động cuộn</string>
     <string name="auto_next_page_stop">Dừng cuộn tự động</string>
     <string name="auto_next_page_speed">Tốc độ cuộn tự động</string>
@@ -778,7 +784,7 @@
     <string name="next_page_key">Nút xuống trang</string>
     <string name="no_group">Đã tách nhóm</string>
     <string name="prev_sentence">Câu trước</string>
-    <string name="next_sentence">Câu tiếp theo</string>
+    <string name="next_sentence">Câu sau</string>
     <string name="other_folder">Thư mục khác</string>
     <string name="text_too_long_qr_error">Có quá nhiều từ để tạo mã QR</string>
     <string name="share_rss_source">RSS nguồn chia sẻ</string>
@@ -2045,6 +2051,16 @@
     <string name="translation_progress">Đang dịch %1$d%%</string>
     <string name="translation_started">Quá trình dịch bắt đầu, vui lòng chờ…</string>
     <string name="translation_sheet_title">Dịch chương</string>
+    <string name="bilingual_mode">Đọc song ngữ</string>
+    <string name="bilingual_mode_interlinear">Đọc song ngữ liên dòng (câu gốc trên câu dịch)</string>
+    <string name="bilingual_mode_enabled">Đã bật chế độ đọc song ngữ</string>
+    <string name="bilingual_mode_disabled">Đã tắt chế độ đọc song ngữ</string>
+    <string name="bilingual_style_title">Kiểu hiển thị song ngữ</string>
+    <string name="bilingual_style_ruby_flow">🌸 Ruby Cụm</string>
+    <string name="bilingual_style_ruby_line">📏 Ruby Dòng</string>
+    <string name="bilingual_style_parallel">📑 2 Khối</string>
+    <string name="bilingual_style_card">🗂️ Khối Đoạn</string>
+    <string name="bilingual_style_target_only">📖 Thuần Dịch</string>
     <string name="translation_display_result">Hiển thị nội dung đã dịch</string>
     <string name="translation_auto_mode">Tự động dịch các chương tiếp theo</string>
     <string name="translation_auto_wifi_only">Chỉ dịch qua dịch vụ đám mây khi dùng Wi-Fi</string>
@@ -3588,6 +3604,10 @@
     <string name="ai_prompt_editor_combo_empty">Combo AI Router đang chọn chưa có target hoạt động.</string>
     <string name="ai_prompt_editor_combo_entry">Combo · %1$s</string>
     <string name="ai_prompt_editor_model_entry">Model · %1$s</string>
+    <string name="per_book_ai_combo">Combo AI (cho truyện này)</string>
+    <string name="per_book_ai_model">Model AI (cho truyện này)</string>
+    <string name="per_book_ai_default">Mặc định hệ thống</string>
+    <string name="per_book_ai_no_combo">Không dùng combo (theo model)</string>
     <string name="ai_prompt_editor_model_budget">%1$s · Ngữ cảnh %2$s · Đầu ra %3$s token</string>
     <string name="ai_prompt_editor_fallback_combo">Combo fallback</string>
     <string name="ai_prompt_editor_fallback_combo_default">Mặc định của AI Router</string>
@@ -3694,8 +3714,17 @@
     <string name="entity_analyzer_confirm_title">Thêm các thực thể đã chọn vào từ điển?</string>
     <string name="entity_analyzer_confirm_text">%1$d mục đã chọn sẽ được thêm vào từ điển Dự án của sách này. Ứng dụng chỉ ghi dữ liệu sau khi bạn xác nhận.</string>
     <string name="entity_analyzer_confirm">Thêm vào từ điển</string>
-    <string name="entity_analyzer_imported">Đã thêm %1$d mục vào từ điển Dự án.</string>
+    <string name="entity_analyzer_imported">Đã thêm %1$d mục vào Từ điển QT và Bộ nhớ dịch.</string>
     <string name="entity_analyzer_import_failed">Không thể thêm các mục đã chọn vào từ điển.</string>
+    <string name="entity_analyzer_range_10">10 chương</string>
+    <string name="entity_analyzer_range_20">20 chương</string>
+    <string name="entity_analyzer_range_50">50 chương (Mặc định)</string>
+    <string name="entity_analyzer_range_100">100 chương</string>
+    <string name="entity_analyzer_range_all">Tất cả</string>
+    <string name="entity_analyzer_category_all">Tất cả</string>
+    <string name="entity_analyzer_remove_candidate">Xóa</string>
+    <string name="entity_analyzer_batch_import_btn">Nạp hàng loạt (%1$d) vào QT &amp; Bộ nhớ</string>
+    <string name="entity_analyzer_select_all">Chọn tất cả</string>
     <string name="media_player_title">Trình phát media</string>
     <string name="media_picture_in_picture">Hình trong hình</string>
     <string name="media_download_notification_title">Đang tải media</string>
@@ -3705,7 +3734,25 @@
     <string name="import_book">Nhập sách</string>
     <string name="download_center_summary">%1$d đang tải · %2$d cần xử lý · %3$d hoàn tất</string>
     <string name="download_center_item_count">%1$d nhóm</string>
+    <string name="download_center_book_progress">%1$d/%2$d chương · %3$d đang chờ/tải · %4$d tạm dừng · %5$d lỗi</string>
+    <string name="download_center_external_hint">Tệp tải từ liên kết được theo dõi trong thông báo Android riêng.</string>
     <string name="download_center_empty">Không có mục tải xuống phù hợp.</string>
+    <string name="explore_no_source_hint">Thêm nguồn sách rồi chọn danh mục để bắt đầu khám phá.</string>
+    <string name="explore_select_source_hint">Chọn một nguồn sách để bắt đầu khám phá.</string>
+    <string name="my_account_sync_group">Tài khoản và đồng bộ</string>
+    <string name="my_reading_history_group">Lịch sử đọc và dấu trang</string>
+    <string name="my_downloads_data_group">Tải xuống và dữ liệu</string>
+    <string name="my_download_center">Trung tâm tải xuống</string>
+    <string name="my_download_center_summary">Xem và quản lý lượt tải sách, media.</string>
+    <string name="chapter_cache_management">Quản lý cache chương</string>
+    <string name="my_sources_rules_group">Nguồn và quy tắc</string>
+    <string name="my_settings_help_group">Cài đặt và trợ giúp</string>
+    <string name="liquid_glass_preset">Kiểu Liquid Glass</string>
+    <string name="liquid_glass_preset_summary">Áp dụng hiệu ứng kính đồng bộ cho thanh điều hướng, thanh trên và thẻ.</string>
+    <string name="liquid_glass_preset_soft">Nhẹ</string>
+    <string name="liquid_glass_preset_balanced">Cân bằng</string>
+    <string name="liquid_glass_preset_vivid">Nổi bật</string>
+    <string name="liquid_glass_preset_custom">Tùy chỉnh</string>
     <string name="media_download_current">Tải tập này</string>
     <string name="media_downloads_empty">Chưa có media tải xuống.</string>
     <string name="media_download_start_queue">Chạy hàng đợi tải</string>
@@ -3871,13 +3918,15 @@
     <string name="mlkit_pair_zh_ko">Trung - Hàn</string>
     <string name="mlkit_pair_zh_vi">Trung - Việt</string>
     <string name="mlkit_suggestion_title">Đề xuất ML Kit</string>
+    <string name="translation_tab_nmt_models">Model NMT &amp; Từ điển</string>
+    <string name="translation_tab_mlkit_models">Gói ngôn ngữ ML Kit</string>
     <string name="ai_agent_nav">Agent</string>
     <string name="ai_agent_pending_summary">%1$d thao tác đang chờ phê duyệt</string>
     <string name="ebook_editor_nav">Ebook</string>
-    <string name="vbook_ebook_unlock_code">Mã mở khóa ebook VBook</string>
-    <string name="vbook_ebook_access_locked">Xuất ebook và Ebook Editor đang bị khóa với sách tải từ nguồn VBook bên ngoài.</string>
-    <string name="vbook_ebook_access_policy_summary">Sách tải từ VBook bên ngoài luôn bị khóa. Nguồn Legado và nguồn tự viết luôn được phép.</string>
-    <string name="vbook_ebook_access_unlocked">Đã mở khóa xuất và biên tập ebook cho sách VBook bên ngoài.</string>
+    <string name="vbook_ebook_unlock_code">Mã mở khóa xuất ebook mở rộng</string>
+    <string name="vbook_ebook_access_locked">Xuất ebook và Ebook Editor đang bị khóa với sách tải từ nguồn mở rộng bên ngoài.</string>
+    <string name="vbook_ebook_access_policy_summary">Sách tải từ nguồn bên ngoài luôn bị khóa. Nguồn tự viết luôn được phép.</string>
+    <string name="vbook_ebook_access_unlocked">Đã mở khóa xuất và biên tập ebook cho sách nguồn bên ngoài.</string>
     <string name="translation_revision_title">Phiên bản bản dịch</string>
     <string name="translation_revision_raw">Nội dung nguồn</string>
     <string name="translation_revision_text">Bản dịch có thể sửa</string>
@@ -3913,6 +3962,12 @@
     <string name="manga_translation_export">Xuất các trang đã dịch (CBZ)</string>
     <string name="manga_translation_export_complete">Đã xuất các trang truyện tranh đã dịch</string>
     <string name="manga_translation_export_failed">Không thể xuất các trang truyện tranh đã dịch</string>
+
+    <string name="manga_translation_delete_bubble">Xóa ô thoại</string>
+
+    <string name="manga_translation_move_bubble">Vị trí ô thoại</string>
+
+    <string name="manga_translation_delete_success">Đã xóa ô thoại</string>
     <string name="translation_revision_stale_warning">Nội dung chương nguồn đã đổi sau bản dịch được bảo vệ. Ứng dụng vẫn hiển thị bản đã lưu; hãy kiểm tra trước khi mở khóa.</string>
     <string name="translation_revision_protected_notice">Bản dịch này được bảo vệ khỏi tác vụ tự động. Hãy mở khóa trong lịch sử phiên bản trước khi dịch lại.</string>
     <string name="workspace_title">Không gian</string>
@@ -4315,4 +4370,74 @@
     <string name="edit_chapter_title_hint">Tiêu đề chương (lưu vĩnh viễn)</string>
     <string name="gemini_web_multiturn_title">Duy trì hội thoại cùng truyện (Gemini Web)</string>
     <string name="gemini_web_multiturn_summary">Tự động gửi các chương dịch của cùng một truyện vào chung đoạn chat Gemini Web để ghi nhớ nhân vật và thuật ngữ. Tắt nếu muốn mỗi chương dịch độc lập hoàn toàn.</string>
+    <string name="tts_setting">Cài đặt TTS</string>
+    <string name="tts_setting_summary">Cấu hình tham số giọng đọc AI, mô hình offline &amp; Extension</string>
+    <string name="vbook_tts_extensions">TTS Extension (Nguồn trực tuyến)</string>
+    <string name="vbook_tts_extensions_summary">Giọng đọc trực tuyến và tiện ích mở rộng</string>
+    <string name="vbook_tts_no_extensions">Chưa có extension TTS nào được thêm từ mạng.</string>
+    <string name="vbook_tts_add_source">Thêm nguồn TTS</string>
+    <string name="local_tts_models_section">Mô hình TTS cục bộ (Piper, ZeroTTS, Valtec, VieNeu)</string>
+    <string name="tts_playback_config">Cấu hình phát &amp; Tốc độ đọc</string>
+    <string name="audiobook_mode">Giao diện sách nói</string>
+    <string name="audiobook_lyrics_mode">Văn bản / Lời</string>
+    <string name="audiobook_cover_mode">Bìa &amp; Đĩa quay</string>
+    <string name="audiobook_reading_now">Đang đọc</string>
+    <string name="rewind_15s">Tua lại 15 giây</string>
+    <string name="forward_15s">Tua tới 15 giây</string>
+    <string name="tts_background_music">Nhạc nền</string>
+    <string name="tts_background_music_volume">Âm lượng nhạc nền</string>
+    <string name="tts_background_music_manager">Quản lý nhạc nền</string>
+    <string name="tts_background_music_add">Thêm nhạc nền</string>
+    <string name="tts_background_music_empty">Chưa có bài hát nào được thêm</string>
+    <string name="audio_and_speech_settings">Cài đặt âm thanh &amp; giọng đọc</string>
+
+    <!-- Online Source Hub VBook & Health -->
+    <string name="source_hub_tab_vbook">Kho VBook</string>
+    <string name="source_hub_health_checking">Đang kiểm tra sức khỏe nguồn...</string>
+    <string name="source_hub_health_report">Đã cài đặt %1$s. Sức khỏe: %2$s (%3$dms)</string>
+
+    <!-- Batch Translation -->
+    <string name="batch_translation_title">Dịch hàng loạt</string>
+    <string name="batch_translation_desc">Dịch ngầm toàn bộ truyện hoặc dải chương và xuất ebook</string>
+    <string name="batch_translation_book_label">Chọn truyện cần dịch</string>
+    <string name="batch_translation_provider_label">Nhà cung cấp dịch thuật</string>
+    <string name="batch_translation_all_chapters">Dịch toàn bộ truyện</string>
+    <string name="batch_translation_range_start">Từ chương</string>
+    <string name="batch_translation_range_end">Đến chương</string>
+    <string name="batch_translation_start_btn">Bắt đầu dịch hàng loạt</string>
+    <string name="batch_translation_pause_btn">Tạm dừng</string>
+    <string name="batch_translation_resume_btn">Tiếp tục</string>
+    <string name="batch_translation_cancel_btn">Hủy tác vụ</string>
+    <string name="batch_translation_export_ebook">Xuất Ebook</string>
+    <string name="batch_translation_status_idle">Chưa bắt đầu</string>
+    <string name="batch_translation_status_running">Đang dịch ngầm...</string>
+    <string name="batch_translation_status_paused">Đã tạm dừng</string>
+    <string name="batch_translation_status_completed">Đã hoàn thành dịch</string>
+    <string name="batch_translation_status_cancelled">Đã hủy</string>
+    <string name="batch_translation_notification_channel">Dịch vụ dịch hàng loạt</string>
+    <string name="batch_translation_progress_fmt">Đang dịch %1$s: Chương %2$d/%3$d (%4$d%%)</string>
+
+    <!-- Game Hub -->
+    <string name="game_hub_title">Game</string>
+    <string name="game_hub_desc">Mô Phỏng Tu Tiên &amp; Luân Hồi Đa Vũ Trụ</string>
+    <string name="game_hub_in_development">Đang phát triển</string>
+    <string name="game_hub_coming_soon">Sắp ra mắt</string>
+    <string name="game_multiverse_title">Bản Đồ Đa Vũ Trụ Khởi Nguyên</string>
+    <string name="game_multiverse_subtitle">Vạn Giới Luân Hồi Chi Bàn</string>
+    <string name="game_enter_world">Nhập Thế</string>
+    <string name="game_locked_hint">Khí vận chưa đủ, thiên địa chưa khai mở. Hãy luân hồi qua nhiều kiếp để phá giải bức màn sương trắng!</string>
+    <string name="game_double_tap_enter">Nhấp đúp hoặc chạm để nhập thế</string>
+    <string name="game_back_to_mandala">Vạn Giới Tinh Đồ</string>
+    <string name="game_breakthrough">Đột Phá Cảnh Giới</string>
+    <string name="game_town_interaction">Tương Tác Cứ Điểm</string>
+    <string name="game_combat_duel">Đấu Pháp</string>
+    <string name="game_lifespan">Thọ Nguyên</string>
+    <string name="game_vitality">Khí Lực</string>
+    <string name="game_combat_power">Chiến Lực</string>
+    <string name="game_spirit_stones">Linh Thạch</string>
+    <string name="game_fog_mystery">Sương Mù Trắng Chưa Khả Tri</string>
+    <string name="game_dest_reached">Đã đến đích</string>
+    <string name="game_move_aborted">Hành trình bị gián đoạn</string>
+    <string name="menu_tts_pronounce">Phát âm TTS</string>
+    <string name="menu_clean_spam">Lọc rác</string>
 </resources>

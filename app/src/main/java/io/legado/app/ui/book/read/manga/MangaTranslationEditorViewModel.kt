@@ -33,6 +33,13 @@ class MangaTranslationEditorViewModel : ViewModel() {
             is MangaTranslationEditorIntent.ChangeOrder -> _uiState.update {
                 it.copy(order = (it.order + intent.delta).coerceAtLeast(0))
             }
+            is MangaTranslationEditorIntent.NudgePosition -> _uiState.update {
+                it.copy(
+                    offsetX = it.offsetX + intent.deltaX,
+                    offsetY = it.offsetY + intent.deltaY,
+                )
+            }
+            MangaTranslationEditorIntent.Delete -> delete()
             MangaTranslationEditorIntent.Save -> save()
             MangaTranslationEditorIntent.Dismiss -> _uiState.update { it.copy(visible = false) }
         }
@@ -48,13 +55,34 @@ class MangaTranslationEditorViewModel : ViewModel() {
             textColor = result.style.textColor,
             backgroundColor = result.style.backgroundColor,
             order = result.region.userAdjustedOrder ?: result.region.readingOrder,
+            offsetX = 0,
+            offsetY = 0,
         )
+    }
+
+    private fun delete() {
+        val source = original ?: return
+        val regionId = source.region.id
+        original = null
+        _uiState.update { it.copy(visible = false) }
+        _effects.tryEmit(MangaTranslationEditorEffect.Deleted(regionId))
     }
 
     private fun save() {
         val source = original ?: return
         val state = _uiState.value
         if (state.translatedText.isBlank()) return
+        val baseBox = source.region.boundingBox
+        val newBox = if (state.offsetX != 0 || state.offsetY != 0) {
+            baseBox.copy(
+                left = baseBox.left + state.offsetX,
+                top = baseBox.top + state.offsetY,
+                right = baseBox.right + state.offsetX,
+                bottom = baseBox.bottom + state.offsetY,
+            )
+        } else {
+            baseBox
+        }
         val result = source.copy(
             translatedText = state.translatedText.trim(),
             style = source.style.copy(
@@ -62,7 +90,10 @@ class MangaTranslationEditorViewModel : ViewModel() {
                 backgroundColor = state.backgroundColor,
                 textSizeSp = state.fontSizeSp,
             ),
-            region = source.region.copy(userAdjustedOrder = state.order),
+            region = source.region.copy(
+                boundingBox = newBox,
+                userAdjustedOrder = state.order,
+            ),
             userEdited = true,
         )
         original = result

@@ -41,6 +41,7 @@ import io.legado.app.data.entities.rule.ContentRule
 import io.legado.app.data.entities.rule.ExploreRule
 import io.legado.app.data.entities.rule.SearchRule
 import io.legado.app.data.repository.SettingsRepository
+import io.legado.app.data.repository.TtsWordReplaceRepository
 import io.legado.app.domain.gateway.AiSkillGateway
 import io.legado.app.domain.gateway.QuickTranslationGateway
 import io.legado.app.domain.gateway.SourceCookieGateway
@@ -129,6 +130,11 @@ open class App : Application(), ImageLoaderFactory {
     }
 
     override fun onCreate() {
+        runCatching {
+            val cache = cacheDir
+            if (!cache.exists()) cache.mkdirs()
+            android.system.Os.setenv("TMPDIR", cache.absolutePath, true)
+        }
         // App Startup does not initialize splitties-appctx in non-default processes such as
         // :tts_onnx. Inject the Application context explicitly before any shared config, Koin,
         // or service code touches appCtx.
@@ -139,17 +145,23 @@ open class App : Application(), ImageLoaderFactory {
         }
         if (isTtsOnnxProcess) {
             super.onCreate()
+            if (org.koin.core.context.GlobalContext.getOrNull() == null) {
+                startKoin {
+                    androidContext(this@App)
+                    modules(appDatabaseModule, appModule)
+                }
+            }
+            ReadBookConfig.ensureSnapshotStateInitialized()
+            io.legado.app.help.text.TtsWordProcessor.ensureInitialized()
+            return
+        }
+        if (org.koin.core.context.GlobalContext.getOrNull() == null) {
             startKoin {
                 androidContext(this@App)
                 modules(appDatabaseModule, appModule)
             }
-            ReadBookConfig.ensureSnapshotStateInitialized()
-            return
         }
-        startKoin {
-            androidContext(this@App)
-            modules(appDatabaseModule, appModule)
-        }
+        io.legado.app.help.text.TtsWordProcessor.ensureInitialized()
         // Pref delegates own Compose snapshot state. Build the reader config on the main thread
         // before an Activity can start a composition while background startup is still running.
         ReadBookConfig.ensureSnapshotStateInitialized()
@@ -246,6 +258,11 @@ open class App : Application(), ImageLoaderFactory {
                 get<AiSkillGateway>().ensureDefaultSkills()
             }.onFailure { error ->
                 LogUtils.e("App", "Ensure default skills failed: ${error.message}")
+            }
+            kotlin.runCatching {
+                get<TtsWordReplaceRepository>().initDefaultRulesIfEmpty()
+            }.onFailure { error ->
+                LogUtils.e("App", "Ensure default TTS rules failed: ${error.message}")
             }
             kotlin.runCatching {
                 val migratedCookies = get<SourceCookieGateway>().migrateLegacyCookies()

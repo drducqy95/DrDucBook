@@ -1,6 +1,7 @@
 package io.legado.app.ui.download.center
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,10 +67,31 @@ fun DownloadCenterScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppText(
+                        text = stringResource(R.string.download),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    AppText(
+                        text = stringResource(
+                            R.string.download_center_item_count,
+                            state.items.size,
+                        ),
+                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                        color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 AppText(
                     text = stringResource(
                         R.string.download_center_summary,
@@ -75,18 +99,23 @@ fun DownloadCenterScreen(
                         state.recoverableCount,
                         state.completedCount,
                     ),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = LegadoTheme.colorScheme.onSurfaceVariant,
                 )
                 AppText(
-                    text = stringResource(
-                        R.string.download_center_item_count,
-                        state.items.size,
-                    ),
+                    text = stringResource(R.string.download_center_external_hint),
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                    color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clipToBounds()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -200,6 +229,20 @@ private fun DownloadCenterItemCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val itemSubtitle = if (
+                        item.kind == DownloadItemKind.BOOK && item.totalCount > 0
+                    ) {
+                        stringResource(
+                            R.string.download_center_book_progress,
+                            item.completedCount,
+                            item.totalCount,
+                            item.activeCount,
+                            item.pausedCount,
+                            item.failedCount,
+                        )
+                    } else {
+                        item.subtitle.orEmpty()
+                    }
                     AppText(
                         text = buildString {
                             append(item.state.label())
@@ -211,7 +254,7 @@ private fun DownloadCenterItemCard(
                                     append(formatDownloadBytes(it))
                                 }
                             }
-                            item.subtitle?.takeIf(String::isNotBlank)?.let { append(" • $it") }
+                            itemSubtitle.takeIf(String::isNotBlank)?.let { append(" • $it") }
                         },
                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                         color = LegadoTheme.colorScheme.onSurfaceVariant,
@@ -259,6 +302,52 @@ private fun DownloadCenterItemCard(
                         ) {
                             IconButton(
                                 onClick = { onAction(DownloadCenterAction.CancelMedia(item.id.removePrefix("media:"))) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cancel), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                } else {
+                    val bookUrl = item.id.removePrefix("book:")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        when (item.state) {
+                            DownloadDisplayState.RUNNING -> if (item.canPause) IconButton(
+                                onClick = { onAction(DownloadCenterAction.PauseBook(bookUrl)) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Default.Pause, contentDescription = stringResource(R.string.pause), modifier = Modifier.size(18.dp))
+                            }
+                            DownloadDisplayState.PAUSED -> IconButton(
+                                onClick = { onAction(DownloadCenterAction.ResumeBook(bookUrl)) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.resume), modifier = Modifier.size(18.dp))
+                            }
+                            DownloadDisplayState.WAITING -> if (item.canPause) IconButton(
+                                onClick = { onAction(DownloadCenterAction.PauseBook(bookUrl)) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Default.Pause, contentDescription = stringResource(R.string.pause), modifier = Modifier.size(18.dp))
+                            }
+                            DownloadDisplayState.FAILED,
+                            DownloadDisplayState.COMPLETED,
+                            DownloadDisplayState.CANCELED -> IconButton(
+                                onClick = { onAction(DownloadCenterAction.ClearBook(bookUrl)) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        if (item.state == DownloadDisplayState.WAITING ||
+                            item.state == DownloadDisplayState.RUNNING ||
+                            item.state == DownloadDisplayState.PAUSED
+                        ) {
+                            IconButton(
+                                onClick = { onAction(DownloadCenterAction.CancelBook(bookUrl)) },
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cancel), modifier = Modifier.size(18.dp))

@@ -44,6 +44,7 @@ data class StoryMemoryEditorDraft(
     val selectedProvider: String = TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
     val suggestions: ImmutableList<TranslationSuggestionUi> = persistentListOf(),
     val isSuggesting: Boolean = false,
+    val appellation: String = "",
 )
 
 @Stable

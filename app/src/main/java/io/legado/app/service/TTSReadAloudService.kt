@@ -15,13 +15,19 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
+import io.legado.app.help.text.SpeechTextMapping
+import io.legado.app.help.text.compactSpeechTextWithOffsets
+import androidx.lifecycle.lifecycleScope
+import io.legado.app.help.coroutine.ReadAloudWatchdog
 import io.legado.app.utils.GSON
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.servicePendingIntent
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 /**
  * 本地朗读
@@ -34,9 +40,20 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
     private var speakJob: Coroutine<*>? = null
     private var utteranceStartPos = 0
     private var utteranceStartReadAloudNumber = 0
-    private var utteranceTextMapping = SpeechTextMapping("", IntArray(0))
+    private var utteranceTextMapping = SpeechTextMapping.EMPTY
     private var needParagraphInterval = false // 是否需要进行段落间隔延迟
     private val TAG = "TTSReadAloudService"
+
+    private val watchdog by lazy {
+        ReadAloudWatchdog(lifecycleScope) {
+            AppLog.putDebug("TTS Watchdog triggered: Timeout chờ onDone, tự động chuyển đoạn tiếp theo")
+            lifecycleScope.launch(Dispatchers.Main) {
+                if (!pause) {
+                    ttsUtteranceListener.onDone(AppConst.APP_TAG + nowSpeak)
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -59,6 +76,7 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
             TextToSpeech(this, this, engine)
         }
         upSpeechRate()
+        upPitch()
     }
 
     @Synchronized
@@ -75,6 +93,11 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
         if (status == TextToSpeech.SUCCESS) {
             textToSpeech?.let {
                 it.setOnUtteranceProgressListener(ttsUtteranceListener)
+                if (!ReadConfig.ttsFollowSys) {
+                    val speechRate = (ReadConfig.ttsSpeechRate + 5) / 10f
+                    it.setSpeechRate(speechRate)
+                    it.setPitch(ReadConfig.pitchPlay)
+                }
                 ttsInitFinish = true
                 play()
             }
@@ -133,16 +156,14 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
             val mapping = compactSpeechTextWithOffsets(sourceText, sourceStartPos)
             val text = mapping.text
             if (!isSpeakableText(text)) {
-                AppLog.putDebug("TTS段落全标点跳过: nowSpeak=$nowSpeak")
-                if (skipNonSpeechParagraphs()) {
-                    ttsUtteranceListener.onDone(AppConst.APP_TAG + nowSpeak)
-                } else {
-                    nextChapter()
-                }
+                AppLog.putDebug("TTS paragraph contains no speakable text, advancing: nowSpeak=$nowSpeak")
+                nextP()
                 return@execute
             }
             utteranceTextMapping = mapping
             AppLog.putDebug("TTS bắt đầu đọc: $text")
+            val rate = if (ReadConfig.ttsFollowSys) 1f else (ReadConfig.ttsSpeechRate + 5) / 10f
+            watchdog.arm(text.length, rate)
             val result = tts.runCatching {
                 speak(text, TextToSpeech.QUEUE_FLUSH, null, AppConst.APP_TAG + nowSpeak)
             }.getOrElse {
@@ -150,6 +171,7 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
                 TextToSpeech.ERROR
             }
             if (result == TextToSpeech.ERROR) {
+                watchdog.disarm()
                 AppLog.put("Lỗi TTS, đang thử khởi tạo lại")
                 clearTTS()
                 initTts()
@@ -157,11 +179,14 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
             }
             LogUtils.d(TAG, "Đã thêm nội dung đọc xong")
         }.onError {
+            watchdog.disarm()
             AppLog.putDebug("Ngoại lệ coroutine TTS: ${it.localizedMessage}")
         }
     }
 
     override fun playStop() {
+        watchdog.disarm()
+        io.legado.app.model.audio.TtsBgmPlayer.unduck()
         textToSpeech?.runCatching {
             stop()
         }
@@ -187,13 +212,9 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
      */
     private fun skipNonSpeechParagraphs(): Boolean {
         while (nowSpeak in contentList.indices && !isSpeakableText(contentList[nowSpeak])) {
-            readAloudNumber = nextParagraphPosition(
-                currentPosition = readAloudNumber,
-                paragraphLength = contentList[nowSpeak].length,
-                paragraphStartPosition = paragraphStartPos,
-            )
-            paragraphStartPos = 0
             nowSpeak++
+            paragraphStartPos = 0
+            readAloudNumber = chapterOffsetForParagraph(nowSpeak)
         }
         return nowSpeak in contentList.indices
     }
@@ -216,11 +237,21 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
         }
     }
 
+    override fun upPitch(reset: Boolean) {
+        if (!ReadConfig.ttsFollowSys) {
+            textToSpeech?.setPitch(ReadConfig.pitchPlay)
+            if (reset && !pause) {
+                play()
+            }
+        }
+    }
+
     /**
      * 暂停朗读
      */
     override fun pauseReadAloud(abandonFocus: Boolean) {
         super.pauseReadAloud(abandonFocus)
+        watchdog.disarm()
         speakJob?.cancel()
         textToSpeech?.runCatching {
             stop()
@@ -243,7 +274,10 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
         private val TAG = "TTSUtteranceListener"
 
         override fun onStart(s: String) {
+            io.legado.app.model.audio.TtsBgmPlayer.duck()
             LogUtils.d(TAG, "onStart nowSpeak:$nowSpeak pageIndex:$pageIndex utteranceId:$s")
+            val rate = if (ReadConfig.ttsFollowSys) 1f else (ReadConfig.ttsSpeechRate + 5) / 10f
+            watchdog.arm(utteranceTextMapping.length, rate)
             utteranceStartPos = paragraphStartPos
             utteranceStartReadAloudNumber = readAloudNumber
             textChapter?.let {
@@ -259,6 +293,8 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
         }
 
         override fun onDone(s: String) {
+            watchdog.disarm()
+            io.legado.app.model.audio.TtsBgmPlayer.unduck()
             LogUtils.d(TAG, "onDone utteranceId:$s")
             val hasNext = nextParagraph()
             if (hasNext && !pause) {
@@ -269,25 +305,30 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
 
         override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
             super.onRangeStart(utteranceId, start, end, frame)
+            val remaining = (utteranceTextMapping.length - start).coerceAtLeast(0)
+            val rate = if (ReadConfig.ttsFollowSys) 1f else (ReadConfig.ttsSpeechRate + 5) / 10f
+            watchdog.arm(remaining, rate, extraGraceMs = 3500L)
+
             val originalStart = utteranceTextMapping.originalOffsetFor(
                 normalizedOffset = start,
                 fallback = utteranceStartPos + start,
             )
             paragraphStartPos = originalStart
-            readAloudNumber = currentRangePosition(
-                utteranceStartReadAloudNumber,
-                originalStart - utteranceStartPos,
-            )
+            val paragraphBase = paragraphOffsets.getOrElse(nowSpeak) {
+                chapterOffsetForParagraph(nowSpeak)
+            }
+            readAloudNumber = paragraphBase + originalStart
             updateReadAloudProgressSnapshot(readAloudNumber + 1)
             val msg =
                 "onRangeStart nowSpeak:$nowSpeak pageIndex:$pageIndex utteranceId:$utteranceId start:$start end:$end frame:$frame"
             LogUtils.d(TAG, msg)
-            if (moveToReadAloudPage(readAloudNumber)) {
-                upTtsProgress(readAloudNumber + 1)
-            }
+            moveToReadAloudPage(readAloudNumber)
+            upTtsProgress(readAloudNumber + 1)
         }
 
         override fun onError(utteranceId: String?, errorCode: Int) {
+            watchdog.disarm()
+            io.legado.app.model.audio.TtsBgmPlayer.unduck()
             LogUtils.d(
                 TAG,
                 "onError nowSpeak:$nowSpeak pageIndex:$pageIndex utteranceId:$utteranceId errorCode:$errorCode"
@@ -302,13 +343,9 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
         private fun nextParagraph(): Boolean {
             if (nowSpeak !in contentList.indices) return false
             do {
-                readAloudNumber = nextParagraphPosition(
-                    currentPosition = readAloudNumber,
-                    paragraphLength = contentList[nowSpeak].length,
-                    paragraphStartPosition = paragraphStartPos,
-                )
-                paragraphStartPos = 0
                 nowSpeak++
+                paragraphStartPos = 0
+                readAloudNumber = chapterOffsetForParagraph(nowSpeak)
             } while (nowSpeak < contentList.size && !isSpeakableText(contentList[nowSpeak]))
             if (nowSpeak >= contentList.size) {
                 nextChapter()
@@ -319,6 +356,7 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
 
         @Deprecated("Deprecated in Java")
         override fun onError(s: String) {
+            watchdog.disarm()
             LogUtils.d(TAG, "onError nowSpeak:$nowSpeak pageIndex:$pageIndex s:$s")
             val hasNext = nextParagraph()
             if (hasNext && !pause) {

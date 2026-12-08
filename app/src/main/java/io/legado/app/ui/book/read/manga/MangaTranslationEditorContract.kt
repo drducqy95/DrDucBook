@@ -12,6 +12,8 @@ data class MangaTranslationEditorUiState(
     val textColor: Long = 0xFF111111,
     val backgroundColor: Long = 0xEFFFFFFF,
     val order: Int = 0,
+    val offsetX: Int = 0,
+    val offsetY: Int = 0,
 )
 
 sealed interface MangaTranslationEditorIntent {
@@ -21,10 +23,13 @@ sealed interface MangaTranslationEditorIntent {
     data object CycleTextColor : MangaTranslationEditorIntent
     data object CycleBackgroundColor : MangaTranslationEditorIntent
     data class ChangeOrder(val delta: Int) : MangaTranslationEditorIntent
+    data class NudgePosition(val deltaX: Int, val deltaY: Int) : MangaTranslationEditorIntent
+    data object Delete : MangaTranslationEditorIntent
     data object Save : MangaTranslationEditorIntent
     data object Dismiss : MangaTranslationEditorIntent
 }
 
 sealed interface MangaTranslationEditorEffect {
     data class Saved(val result: MangaTranslationResult) : MangaTranslationEditorEffect
+    data class Deleted(val regionId: String) : MangaTranslationEditorEffect
 }

@@ -1,5 +1,7 @@
 package io.legado.app.ui.main
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
@@ -37,6 +39,8 @@ import io.legado.app.ui.about.AboutEffect
 import io.legado.app.ui.about.AboutScreen
 import io.legado.app.ui.about.AboutViewModel
 import io.legado.app.ui.account.AccountRouteScreen
+import io.legado.app.ui.audiobook.studio.AudiobookStudioScreen
+import io.legado.app.ui.audiobook.studio.AudiobookStudioViewModel
 import io.legado.app.ui.ai.agent.AgentDashboardRouteScreen
 import io.legado.app.ui.ai.agent.tools.CustomAgentToolManagerRouteScreen
 import io.legado.app.ui.ai.chat.AiChatRouteScreen
@@ -44,6 +48,8 @@ import io.legado.app.ui.assetdelivery.AssetDeliveryRouteScreen
 import io.legado.app.ui.authoring.ebook.EbookEditorRouteScreen
 import io.legado.app.ui.authoring.ebook.EbookPreviewRouteScreen
 import io.legado.app.ui.authoring.writing.WritingRouteScreen
+import io.legado.app.ui.translation.batch.BatchTranslationRouteScreen
+import io.legado.app.ui.game.GameHubScreen
 import io.legado.app.ui.translation.memory.StoryWikiRouteScreen
 import io.legado.app.ui.book.cache.manage.BookCacheManageRouteScreen
 import io.legado.app.ui.book.entity.EntityAnalyzerRouteScreen
@@ -59,6 +65,8 @@ import io.legado.app.ui.book.read.ReadBookController
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookRouteScreen
 import io.legado.app.ui.book.read.ReadBookViewModel
+import io.legado.app.ui.book.audio.tts.TtsAudiobookScreen
+import io.legado.app.ui.book.audio.tts.TtsAudiobookViewModel
 import io.legado.app.ui.book.readRecord.ReadRecordOverviewScreen
 import io.legado.app.ui.book.readRecord.ReadRecordScreen
 import io.legado.app.ui.book.search.SearchIntent
@@ -86,6 +94,7 @@ import io.legado.app.ui.config.labConfig.LabConfigScreen
 import io.legado.app.ui.config.otherConfig.OtherConfigScreen
 import io.legado.app.ui.config.readConfig.ReadConfigScreen
 import io.legado.app.ui.config.tts.TtsModelManagerRouteScreen
+import io.legado.app.ui.config.tts.replace.TtsWordReplaceRouteScreen
 import io.legado.app.ui.config.themeConfig.ThemeConfigScreen
 import io.legado.app.ui.config.themeManage.ThemeManageScreen
 import io.legado.app.ui.personalization.PersonalizationRouteScreen
@@ -205,6 +214,15 @@ fun MainActivity.mainEntryProvider(
             onNavigateToBookSourceHub = {
                 onNavigateToRoute(MainRouteBookSourceHub)
             },
+            onNavigateToBatchTranslation = {
+                onNavigateToRoute(MainRouteBatchTranslation)
+            },
+            onNavigateToGame = {
+                onNavigateToRoute(MainRouteGameHub)
+            },
+            onNavigateToAudiobookStudio = {
+                onNavigateToRoute(MainRouteAudiobookStudio)
+            },
             onNavigateToSearch = { key ->
                 onNavigateToRoute(
                     MainRouteSearch(
@@ -290,6 +308,7 @@ fun MainActivity.mainEntryProvider(
             onBackClick = { onNavigateBack() },
             onNavigateToOther = { backStack.add(MainRouteSettingsOther) },
             onNavigateToRead = { backStack.add(MainRouteSettingsRead) },
+            onNavigateToTts = { backStack.add(MainRouteSettingsTtsModels) },
             onNavigateToCover = { backStack.add(MainRouteSettingsCover) },
             onNavigateToTheme = { backStack.add(MainRouteSettingsTheme) },
             onNavigateToBackup = { backStack.add(MainRouteSettingsBackup) },
@@ -298,6 +317,7 @@ fun MainActivity.mainEntryProvider(
             onNavigateToTranslation = { backStack.add(MainRouteSettingsTranslation) },
             onNavigateToLab = { backStack.add(MainRouteSettingsLabConfig) },
             onNavigateToMediaPlayer = { backStack.add(MainRouteSettingsMediaPlayer) },
+            onNavigateToHuggingFaceAssets = { backStack.add(MainRouteSettingsHuggingFaceAssets()) },
         )
     }
 
@@ -309,13 +329,27 @@ fun MainActivity.mainEntryProvider(
         ReadConfigScreen(
             onBackClick = { onNavigateBack() },
             onNavigateToTtsModelManager = {
-                backStack.add(MainRouteSettingsTtsModels)
+                onNavigateToRoute(MainRouteSettingsTtsModels)
+            },
+            onNavigateToTtsWordReplace = {
+                onNavigateToRoute(MainRouteSettingsTtsWordReplace)
             },
         )
     }
 
     entry<MainRouteSettingsTtsModels> {
-        TtsModelManagerRouteScreen(onBackClick = { onNavigateBack() })
+        TtsModelManagerRouteScreen(
+            onBackClick = { onNavigateBack() },
+            onNavigateToTtsWordReplace = { onNavigateToRoute(MainRouteSettingsTtsWordReplace) },
+            onNavigateToAssetDelivery = { category ->
+                val targetCategory = if (!category.isNullOrBlank() && !category.startsWith("http")) category else "TTS"
+                backStack.add(MainRouteSettingsHuggingFaceAssets(targetCategory))
+            },
+        )
+    }
+
+    entry<MainRouteSettingsTtsWordReplace> {
+        TtsWordReplaceRouteScreen(onBack = { onNavigateBack() })
     }
 
     entry<MainRouteSettingsCover> {
@@ -356,6 +390,17 @@ fun MainActivity.mainEntryProvider(
 
     entry<MainRouteSettingsMediaPlayer> {
         MediaPlayerConfigScreen(onBackClick = { onNavigateBack() })
+    }
+
+    entry<MainRouteSettingsHuggingFaceAssets> { route ->
+        val viewModel = koinViewModel<io.legado.app.ui.assetdelivery.hf.HuggingFaceAssetViewModel>()
+        io.legado.app.ui.assetdelivery.hf.HuggingFaceAssetManagerScreen(
+            state = viewModel.uiState.collectAsStateWithLifecycle().value,
+            onIntent = viewModel::onIntent,
+            effects = viewModel.effects,
+            onBack = { onNavigateBack() },
+            initialCategory = route.initialCategory,
+        )
     }
 
     entry<MainRouteAssetDelivery> { route ->
@@ -463,7 +508,17 @@ fun MainActivity.mainEntryProvider(
                     MainRouteQuickDictionaryManager(requestImportFile = requestImportFile)
                 )
             },
-            onNavigateToMlKitModels = { backStack.add(MainRouteSettingsMlKitModels) },
+            onNavigateToMlKitModels = { backStack.add(MainRouteSettingsHuggingFaceAssets("ML_KIT")) },
+            onNavigateToAssetDelivery = { categoryOrUri ->
+                val cat = when {
+                    categoryOrUri.contains("tts", ignoreCase = true) -> "TTS"
+                    categoryOrUri.contains("gguf", ignoreCase = true) || categoryOrUri.contains("llm", ignoreCase = true) || categoryOrUri == "LOCAL_AI" -> "LOCAL_AI"
+                    categoryOrUri.contains("ocr", ignoreCase = true) || categoryOrUri.contains("asr", ignoreCase = true) -> "OCR_ASR"
+                    categoryOrUri == "ML_KIT" -> "ML_KIT"
+                    else -> "TRANSLATION"
+                }
+                backStack.add(MainRouteSettingsHuggingFaceAssets(cat))
+            },
         )
     }
 
@@ -600,6 +655,14 @@ fun MainActivity.mainEntryProvider(
             }
         }
         if (!readRouteReady.value) {
+            androidx.compose.foundation.layout.Box(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                androidx.compose.material3.CircularProgressIndicator()
+            }
             return@entry
         }
 
@@ -610,6 +673,7 @@ fun MainActivity.mainEntryProvider(
             ReadBookController(this@mainEntryProvider, readBookViewModel)
         }
         val lifecycleOwner = LocalLifecycleOwner.current
+        val readAloudAutoStartPending = remember(route) { booleanArrayOf(route.readAloud) }
         val readIntent = remember(route) {
             MainActivity.createReadBookIntent(
                 context = this@mainEntryProvider,
@@ -663,6 +727,12 @@ fun MainActivity.mainEntryProvider(
                     )
                 )
             },
+            onOpenTtsAudiobook = { bookUrl ->
+                onNavigateToRoute(MainRouteTtsAudiobook(bookUrl))
+            },
+            onOpenTtsWordReplace = {
+                onNavigateToRoute(MainRouteSettingsTtsWordReplace)
+            },
         )
 
         DisposableEffect(controller, lifecycleOwner, route.readAloud) {
@@ -671,7 +741,8 @@ fun MainActivity.mainEntryProvider(
             MainActivity.hasActiveReadBookRoute = true
             controller.onClose = { onNavigateBack() }
             controller.onStartContentLoadFinish = {
-                if (route.readAloud) {
+                if (readAloudAutoStartPending[0]) {
+                    readAloudAutoStartPending[0] = false
                     io.legado.app.model.ReadBook.readAloud()
                 }
             }
@@ -703,7 +774,9 @@ fun MainActivity.mainEntryProvider(
         }
 
         LaunchedEffect(route, readBookViewModel, lifecycleOwner) {
-            effectsReady.await()
+            kotlinx.coroutines.withTimeoutOrNull(3000L) {
+                effectsReady.await()
+            }
             collectorReady[0] = true
             readBookViewModel.initReadBookConfig(readIntent)
             readBookViewModel.initData(readIntent) {
@@ -714,6 +787,18 @@ fun MainActivity.mainEntryProvider(
                 }
             }
         }
+    }
+
+    entry<MainRouteTtsAudiobook> { _ ->
+        val viewModel = koinViewModel<TtsAudiobookViewModel>()
+        TtsAudiobookScreen(
+            state = viewModel.uiState.collectAsStateWithLifecycle().value,
+            onIntent = viewModel::onIntent,
+            effects = viewModel.effects,
+            onBack = { onNavigateBack() },
+            onNavigateToTtsWordReplace = { onNavigateToRoute(MainRouteSettingsTtsWordReplace) },
+            onNavigateToTtsModelManager = { onNavigateToRoute(MainRouteSettingsTtsModels) },
+        )
     }
 
     entry<MainRouteMediaPlayer> { route ->
@@ -1115,6 +1200,37 @@ fun MainActivity.mainEntryProvider(
     entry<MainRouteBookSourceHub> {
         BookSourceHubRouteScreen(
             onBackClick = { onNavigateBack() },
+        )
+    }
+
+    entry<MainRouteBatchTranslation> {
+        BatchTranslationRouteScreen(
+            onBack = { onNavigateBack() },
+        )
+    }
+
+    entry<MainRouteGameHub> {
+        if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) {
+            GameHubScreen(
+                onBack = { onNavigateBack() },
+            )
+        } else {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                onNavigateBack()
+            }
+        }
+    }
+
+    entry<MainRouteAudiobookStudio> {
+        val viewModel = koinViewModel<AudiobookStudioViewModel>()
+        AudiobookStudioScreen(
+            state = viewModel.uiState.collectAsStateWithLifecycle().value,
+            onIntent = viewModel::onIntent,
+            effects = viewModel.effects,
+            onBack = { onNavigateBack() },
+            onPlayAudiobook = { bookUrl ->
+                onNavigateToRoute(MainRouteTtsAudiobook(bookUrl))
+            },
         )
     }
 

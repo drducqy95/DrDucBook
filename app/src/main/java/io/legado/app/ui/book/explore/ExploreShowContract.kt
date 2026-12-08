@@ -70,10 +70,12 @@ sealed interface ExploreShowIntent {
     data class OpenBookInfo(val book: SearchBook, val sharedCoverKey: String?) : ExploreShowIntent
     data class SelectBookText(val book: SearchBook, val displayBook: SearchBook) : ExploreShowIntent
     data class AddToShelf(val book: SearchBook) : ExploreShowIntent
+    data object OpenInBrowser : ExploreShowIntent
 }
 
 sealed interface ExploreShowEffect {
     data class OpenReader(val book: SearchBook) : ExploreShowEffect
+    data class OpenBrowser(val url: String) : ExploreShowEffect
 
     data class OpenBookInfo(
         val name: String,

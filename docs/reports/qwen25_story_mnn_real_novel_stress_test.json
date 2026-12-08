@@ -1,0 +1,1719 @@
+{
+  "engine": "Qwen 2.5 0.5B Story MNN INT4 Block-64",
+  "device": "AMD Ryzen 5 5500U (CPU Native ARM/AVX2 Kernel)",
+  "model_ram_mb": 334.95,
+  "total_books": 9,
+  "evaluated_at": "2026-11-07T14:47:28",
+  "books": {
+    "Chủ Thần Đại Đạo": {
+      "title": "Chủ Thần Đại Đạo",
+      "genre": "Vô hạn lưu / Đạo giáo kỳ ngộ",
+      "style": "Vô hạn lưu / Huyền huyễn tiên hiệp",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "1.第1章 天降奇缘",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 2.74,
+              "tps": 14.2,
+              "output_sample": "Triệu Kỳ cảm thán ý tay, nhưng đích thân này lại có chút difficoltà...."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.52,
+              "tps": 7.9,
+              "output_sample": "Triệu Ky..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "2.第2章 地球人的脑洞岂是那些土著能比的！",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "1/2",
+              "latency_seconds": 3.08,
+              "tps": 13.6,
+              "output_sample": "Trần Quỷ đã thựcipients mộtowie, nhưng毕竟用了很多神力。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "3.第3章 开天辟地 小千世界",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 5.07,
+              "tps": 0.4,
+              "output_sample": "“Triệu Kỳ,”赵奇手中捏着宝珠，眼中神光不定，不知在想什么。“主人您的神力现在只剩下3.611了”“是这样啊”赵奇双眼微闭，心神瞬息间便进入了宝珠内部，灰蒙蒙的雾气徊绕，赵..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "4.第4章 传奇职业也要看环境啊",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 5.2,
+              "tps": 21.7,
+              "output_sample": "Được không, vang Triệu Kỳ đã trong mắt lết ra ý tưởng của mình, mở chuyện này là do vướng ..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "5.第5章 万事具备，只待封神",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 6.38,
+              "tps": 22.1,
+              "output_sample": "Thiên vi như Dương, Triệu Kỳ..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "6.第6章 文学之神迪奈尔（De",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 5.81,
+              "tps": 22.0,
+              "output_sample": "\"Đại;\" Triệu Hưhlen..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "7.第7章 封神！封神！",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 6,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 6.14,
+              "tps": 23.3,
+              "output_sample": "Triệu Kỳ nói vậy, trong mắt bạch may xích,..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "8.第8章 喜大普奔，恭喜无限游戏正式开服！",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 10.51,
+              "tps": 1.0,
+              "output_sample": "[Lỗi giải mã token UTF-8 trong MNN inference]..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "9.第9章 考验",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 7.93,
+              "tps": 31.4,
+              "output_sample": "Đứng trên nềnças của mình, một trong ba các môn đồ của mình đã tiến vào trạng thái. Lạc Ng..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "10.第10章 骑士！ 武僧！",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 12.75,
+              "tps": 1.9,
+              "output_sample": "Tề Tiêu No More => Tề Tiêu No More..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 1,
+      "book_entity_hits": 6,
+      "book_entity_total": 10,
+      "book_tokens": 911,
+      "book_time_s": 68.12685012817383,
+      "peak_ram_mb": 421.3,
+      "layout_preservation_rate": 9.1,
+      "glossary_adherence_rate": 60.0,
+      "average_tps": 13.4,
+      "total_time_seconds": 68.13
+    },
+    "Gen Đại Thời Đại": {
+      "title": "Gen Đại Thời Đại",
+      "genre": "Khoa huyễn / Đô thị dị năng",
+      "style": "Khoa huyễn / Đô thị dị năng",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "第1章 基因统考",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 8,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 5.56,
+              "tps": 21.0,
+              "output_sample": "Vân Vận, Học(||Thức), Đan Phong(||Cung)Tặc...."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 1.92,
+              "tps": 18.3,
+              "output_sample": "No one has a complaint...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "第2章 地球之外",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 4.04,
+              "tps": 15.6,
+              "output_sample": "2137年, là mộtihanna lightages thời điểm...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "第3章 基因研究院（求收藏求推荐）",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 8,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.73,
+              "tps": 19.4,
+              "output_sample": "Trong khi..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "第4章 不是穿透视觉",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "0/3",
+              "latency_seconds": 3.02,
+              "tps": 6.6,
+              "output_sample": "\"Thạc Thuần, Trúc Uyen\" people, please.\" people, Room 4\"..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "第5章 老师，我饿",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "3/3",
+              "latency_seconds": 2.58,
+              "tps": 10.5,
+              "output_sample": "Hứa Thoái mới ra mắt, Vu Trạch Bình, Trình Mặc và người họ hai chấn động...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "第6章 神秘系基因基点",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "1/2",
+              "latency_seconds": 2.41,
+              "tps": 7.9,
+              "output_sample": "Genetic Release Drug Shot后，血样对比需要20分钟才能出结果。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "第7章 许退的神秘系能力",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 8,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.71,
+              "tps": 7.9,
+              "output_sample": "Điền kernel => Lạc Ngôn..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "第8章 许退的二血（求推荐收藏）",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 12,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 8.78,
+              "tps": 19.6,
+              "output_sample": "Hứa Thoái sau khi ra khỏi nơi để ý, sẽ không dứt khoát bằng cách đi vào căn phòng la가m...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "第9章 发动机理论",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.56,
+              "tps": 4.4,
+              "output_sample": "Sự trạng trí hiện tại => Sư đồ Tỉnh..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "第10章 三个跟踪者",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 6,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.02,
+              "tps": 4.0,
+              "output_sample": "Hận Khí => Hận Khí..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 2,
+      "book_entity_hits": 5,
+      "book_entity_total": 14,
+      "book_tokens": 579,
+      "book_time_s": 44.33766150474548,
+      "peak_ram_mb": 407.3,
+      "layout_preservation_rate": 18.2,
+      "glossary_adherence_rate": 35.7,
+      "average_tps": 13.1,
+      "total_time_seconds": 44.34
+    },
+    "Hành Trình Vu Sư": {
+      "title": "Hành Trình Vu Sư",
+      "genre": "Tây phương huyễn tưởng / Vu sư ma pháp",
+      "style": "Tây phương huyễn tưởng / Vu sư ma pháp",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "第1章 巫师世界",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 8,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.36,
+              "tps": 9.4,
+              "output_sample": "Сц团,..."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "3/3",
+              "latency_seconds": 3.88,
+              "tps": 0.5,
+              "output_sample": "Grimms要捡起前面掉落的书籍，Lão Ham却步的过来，烟袋敲了他一个慢，低唱道：“没有了，”格林疼的咧嘴，低唱道：“应该没事吧？到时候要是有人问，我们就说扫清垃圾扔了，反正是..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "第2章 一名巫师",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "2/3",
+              "latency_seconds": 3.8,
+              "tps": 22.9,
+              "output_sample": "Thôi Ham vẫn đã lạc骨头 mà vừa lòng nào cũng muốn về Lạc Hà Tông, nhưng đang trong mùa đông ..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "第3章 诡异",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "1/2",
+              "latency_seconds": 3.57,
+              "tps": 8.1,
+              "output_sample": "Sư phụ國际可能比子爵府奢华多了，Grimmv thinks...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "第4章 美人贝",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.27,
+              "tps": 17.8,
+              "output_sample": "Tần minute => Tầnminute..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "第5章 知识？",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.25,
+              "tps": 5.2,
+              "output_sample": "Grimoz => Grimoz..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "第6章 则拉托海港",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.31,
+              "tps": 6.5,
+              "output_sample": "Sắc do Tề Tự => Sắc Do Tề Tự..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "第7章 幽暗井",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.4,
+              "tps": 18.9,
+              "output_sample": "“Đạo năng hướng trong động,?”..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "第8章 船舱冲突",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 3.59,
+              "tps": 24.2,
+              "output_sample": "Trong cácobiernoúsqueda, there were also many lich bao...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "第9章 规则",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 4.32,
+              "tps": 2.3,
+              "output_sample": "[Lỗi giải mã token UTF-8 trong MNN inference]..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "第10章 魔法石",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 4.55,
+              "tps": 12.1,
+              "output_sample": "Đني trên]='\\sao một hành vang,巫师学院 Đại Đấu Thường Bận Đanromo下车。..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 3,
+      "book_entity_hits": 6,
+      "book_entity_total": 14,
+      "book_tokens": 507,
+      "book_time_s": 43.30355405807495,
+      "peak_ram_mb": 406.4,
+      "layout_preservation_rate": 27.3,
+      "glossary_adherence_rate": 42.9,
+      "average_tps": 11.7,
+      "total_time_seconds": 43.3
+    },
+    "Ta Tế Bào Ngục Giam": {
+      "title": "Ta Tế Bào Ngục Giam",
+      "genre": "Kỳ huyễn Cthulhu / Hắc ám huyền nghi",
+      "style": "Kỳ huyễn Cthulhu / Hắc ám huyền nghi",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "1.第1章 神秘的监狱",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 1.76,
+              "tps": 10.2,
+              "output_sample": "Đối thế librendon, virus xanxSo hug...."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 5.5,
+              "tps": 20.2,
+              "output_sample": "Hàn Đ活 => Hàn Đ活..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "2.第2章 韩东的发现",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 3.58,
+              "tps": 11.2,
+              "output_sample": "Hàn Đực => Hàn Đát..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "3.第3章 从头开始",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 3.91,
+              "tps": 20.5,
+              "output_sample": "Hàn Đ活 => Hàn Đệt..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "4.第4章 上吊的青年",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.76,
+              "tps": 13.0,
+              "output_sample": "Hàn Đơn không biết thế nào...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "5.第5章 便携式监狱",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 3.58,
+              "tps": 15.4,
+              "output_sample": "Hàn Đơn giải đáp：“Bại Đan崧的相关能力 đã kích hoạt.”..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "6.第6章 祭典广场",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.04,
+              "tps": 6.4,
+              "output_sample": "“Cờussen,”韩东大声喊道，“what’s the hurry around here?”..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "7.第7章 命运空间",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 16.3,
+              "tps": 0.6,
+              "output_sample": "Đoan cá nhân đông lùnodesk...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "8.第8章 六人小队",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.82,
+              "tps": 9.2,
+              "output_sample": "Sắc lang một người lao tức tâu手持交叉体使用标准汉越音不断朗诵。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "9.第9章 王婆",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 3.27,
+              "tps": 3.1,
+              "output_sample": "[Lỗi giải mã token UTF-8 trong MNN inference]..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "10.第10章 噩梦",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.97,
+              "tps": 1.7,
+              "output_sample": "在网络帮助下，..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 3,
+      "book_entity_hits": 0,
+      "book_entity_total": 8,
+      "book_tokens": 413,
+      "book_time_s": 49.48880743980408,
+      "peak_ram_mb": 412.8,
+      "layout_preservation_rate": 27.3,
+      "glossary_adherence_rate": 0.0,
+      "average_tps": 8.3,
+      "total_time_seconds": 49.49
+    },
+    "Theo Tử Thần Bắt Đầu Đánh Xuyên Qua Tổng Mạn Vô Hạn": {
+      "title": "Theo Tử Thần Bắt Đầu Đánh Xuyên Qua Tổng Mạn Vô Hạn",
+      "genre": "Đồng nhân Anime / Bleach / Vô hạn lưu",
+      "style": "Đồng nhân Manga/Anime / Vô hạn lưu",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "第1章 我有一种数值的美",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 4.46,
+              "tps": 0.7,
+              "output_sample": "Women步入房间，落座后拉动自己的腕部，便显现了一道3D投影屏幕。..."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 15.75,
+              "tps": 23.2,
+              "output_sample": "Lục Trạch nói với một mắt xìng lâm: “People with outer skeleton might be helping to boost ..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "第2章 终焉空间",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 4.18,
+              "tps": 25.4,
+              "output_sample": "Nǐ Flora nhìn thấy trước mặt các detalle này novamente và hận ku long nhưng vẫn còn coraz,..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "第3章 原来我在笑啊",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "0/2",
+              "latency_seconds": 1.86,
+              "tps": 7.0,
+              "output_sample": "Chúc Lạc Khí => Thạch Lạc Chi..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "第4章 卯之花（新书求收藏）",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.62,
+              "tps": 6.1,
+              "output_sample": "Bất quan quát:..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "第5章 我的室友是蓝染？（三更求票）",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "1/1",
+              "latency_seconds": 1.82,
+              "tps": 3.3,
+              "output_sample": "Tử Thần..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "第6章 入学测验（求收藏 求月票）",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 4.47,
+              "tps": 13.9,
+              "output_sample": "Tử Thần World, cũng hoặc là Luyện Khí Concept trong Glossary, nên mới correctly Translated..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "第7章 剑道？我没学过啊",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.79,
+              "tps": 16.4,
+              "output_sample": "Phát –..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "第8章 白打，夜一（三更求票）",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 3.31,
+              "tps": 19.1,
+              "output_sample": "Sắc Aizen已完成课程。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "第9章 把夜一按在地上摩擦",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.55,
+              "tps": 16.4,
+              "output_sample": "Sao nói, một người đứng đằng side kia không có chút nào喜欢 someone sleeping in the class, n..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "第10章 大鬼道长",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 6.79,
+              "tps": 12.2,
+              "output_sample": "Meow! Only watched in play, Laola!..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 7,
+      "book_entity_hits": 3,
+      "book_entity_total": 5,
+      "book_tokens": 843,
+      "book_time_s": 53.59343385696411,
+      "peak_ram_mb": 413.6,
+      "layout_preservation_rate": 63.6,
+      "glossary_adherence_rate": 60.0,
+      "average_tps": 15.7,
+      "total_time_seconds": 53.59
+    },
+    "Thái Nhất Đạo Quả": {
+      "title": "Thái Nhất Đạo Quả",
+      "genre": "Tiên hiệp / Đạo môn cổ phong",
+      "style": "Tiên hiệp / Huyền huyễn cổ phong",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "第1章 道果",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.35,
+              "tps": 7.8,
+              "output_sample": "Megalomania...."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "1/2",
+              "latency_seconds": 18.61,
+              "tps": 4.2,
+              "output_sample": "Khương Ly đã thiết định lại việc stowaway...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "第2章 因果集",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.57,
+              "tps": 3.9,
+              "output_sample": "[Lỗi giải mã token UTF-8 trong MNN inference]..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "第3章 鼎湖派",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.05,
+              "tps": 10.7,
+              "output_sample": "Trước khi đi,regorregor bang bang bỗng nhiên dừng paused, nhưng retorn cùng một mau vietas..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "第4章 半步无敌神功",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 6,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 6.05,
+              "tps": 2.1,
+              "output_sample": "Đỉnh Hồ Phái Đạo Sư族源自上古之主，传说轩辕氏就是在鼎湖乘龙飞升。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "第5章 道果之器",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.78,
+              "tps": 3.6,
+              "output_sample": "[Lỗi giải mã token UTF-8 trong MNN inference]..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "第6章 我还没用力，你就已经倒下了",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 1.3,
+              "tps": 1.5,
+              "output_sample": "Mục Trần...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "第7章 识时务者为俊杰",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 6.24,
+              "tps": 2.6,
+              "output_sample": "Khương Ly => Khương Lão..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "第8章 地水师",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 7,
+              "layout_perfect": false,
+              "entity_compliance": "1/2",
+              "latency_seconds": 4.33,
+              "tps": 7.4,
+              "output_sample": "Thiết Lộ Khương Ly,..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "第9章 一叶障目",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 14,
+              "layout_perfect": false,
+              "entity_compliance": "0/2",
+              "latency_seconds": 4.88,
+              "tps": 15.4,
+              "output_sample": "Thạch Lạc => Thạch Lạc..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "第10章 打遍九品无敌手",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 4.64,
+              "tps": 23.5,
+              "output_sample": "Three months' sunshine is clear and doesn't bother at all, shining with a vertical texture..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 1,
+      "book_entity_hits": 4,
+      "book_entity_total": 12,
+      "book_tokens": 394,
+      "book_time_s": 56.80223608016968,
+      "peak_ram_mb": 414.3,
+      "layout_preservation_rate": 9.1,
+      "glossary_adherence_rate": 33.3,
+      "average_tps": 6.9,
+      "total_time_seconds": 56.8
+    },
+    "Vạn Yêu Chi Tổ": {
+      "title": "Vạn Yêu Chi Tổ",
+      "genre": "Tiên hiệp / Yêu tu Hồng Hoang",
+      "style": "Tiên hiệp cổ phong / Yêu tu Hồng Hoang",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "第001章 重生为虎",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 48,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 22.24,
+              "tps": 13.8,
+              "output_sample": "“Hét!!”..."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 4.26,
+              "tps": 12.7,
+              "output_sample": "Đệ-ngươi向来有传长不传幼的规矩，quân vương gia đình có ngườiácil nhưng lại theo dõi đượcistema riêng. ..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "第002章 家破虎悲",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 6.62,
+              "tps": 1.5,
+              "output_sample": "[Lỗi giải mã token UTF-8 trong MNN inference]..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "第003章 月圆之夜",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 12.86,
+              "tps": 15.7,
+              "output_sample": "\"Bạch Hổ,没有想到这次运气这么好，一出来就能在这里碰到一只超级有灵性的白虎，这次抓回宗门，交给师门培养，很快就可以让宗内多出三只灵兽。宝主肯定会有赏赐，说不定会赐下灵丹。”..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "第004章 吞服血食",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 2.82,
+              "tps": 14.2,
+              "output_sample": "If there was no overwhelming landslide of external terrestrial gaseous mist because of him..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "第005章 日月精华",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.26,
+              "tps": 3.4,
+              "output_sample": "Độngifiers:通常/đại commonly, 专门/đại đặc biệt/Prior翊/psuedic often/asesura. Hắn/gã/nàng/cô ấ..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "第006章 钦天宝盒",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 8.21,
+              "tps": 1.2,
+              "output_sample": "[Lỗi giải mã token UTF-8 trong MNN inference]..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "第007章 拼图机关",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.6,
+              "tps": 17.0,
+              "output_sample": "Plop!! When raising his hand, the tiger pattern began to crackle with energy...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "第008章 服用灵丹",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 5.73,
+              "tps": 11.5,
+              "output_sample": "Tối hari => tín seven..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "第009章 血脉传承",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.19,
+              "tps": 5.0,
+              "output_sample": "Sự kiện dịch ngưng đọnginya..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "第010章 妖修之秘",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 9.52,
+              "tps": 15.3,
+              "output_sample": "Vương语有此言：Body, a body with a large deposit of treasure, with just the key to open it, it ..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 2,
+      "book_entity_hits": 1,
+      "book_entity_total": 3,
+      "book_tokens": 924,
+      "book_time_s": 82.29829597473145,
+      "peak_ram_mb": 419.5,
+      "layout_preservation_rate": 18.2,
+      "glossary_adherence_rate": 33.3,
+      "average_tps": 11.2,
+      "total_time_seconds": 82.3
+    },
+    "Địa Ngục Rạp Chiếu Phim": {
+      "title": "Địa Ngục Rạp Chiếu Phim",
+      "genre": "Linh dị / Kinh dị / Vô hạn lưu",
+      "style": "Linh dị kinh dị / Huyền nghi vô hạn",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "第一章 真实恐怖电影",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.28,
+              "tps": 11.7,
+              "output_sample": "Diệp Tận => Diệp Tận..."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 10.31,
+              "tps": 11.2,
+              "output_sample": "Hắn đã become actor của cảnhocomplem đó, trong lòng có already a piece of the script một p..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "第二章 赎死券",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/2",
+              "latency_seconds": 11.94,
+              "tps": 20.4,
+              "output_sample": "Đối lão, người động viên sẽ phải theo vị trí trong show diễn accordance với các đoạn văn t..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "第三章 离开巴士",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "0/2",
+              "latency_seconds": 11.3,
+              "tps": 26.9,
+              "output_sample": "Diệp Tận => Diệp Vận..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "第四章 计划和突变",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.78,
+              "tps": 3.9,
+              "output_sample": "夜光之下，都极宁静。然而，每个人都呼吸粗重，心中惆怅。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "第五章 鬼影隐现",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.6,
+              "tps": 17.7,
+              "output_sample": "Dược Lạc non là tông..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "第六章 恐怖临近",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "0/2",
+              "latency_seconds": 6.47,
+              "tps": 4.0,
+              "output_sample": "Sưğini => Sư Kiếm..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "第七章 午夜零点",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.45,
+              "tps": 7.7,
+              "output_sample": "Bất thình lình, Diệp Tận发现自己竟然睡了那么久？..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "第八章 孤注一掷",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 3.12,
+              "tps": 6.4,
+              "output_sample": "Sư Đỉnh => Sư Đỉnh..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "第九章 污物",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "0/1",
+              "latency_seconds": 4.3,
+              "tps": 18.4,
+              "output_sample": "Đệ tử Tề Tần => Đấu Tôn Tần..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "第十章 生死危局",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 4,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 2.71,
+              "tps": 8.1,
+              "output_sample": "“Không找了!”..."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 6,
+      "book_entity_hits": 0,
+      "book_entity_total": 13,
+      "book_tokens": 935,
+      "book_time_s": 62.25554394721985,
+      "peak_ram_mb": 416.2,
+      "layout_preservation_rate": 54.5,
+      "glossary_adherence_rate": 0.0,
+      "average_tps": 15.0,
+      "total_time_seconds": 62.26
+    },
+    "Địa Phủ Tái Nhập Nhân Gian": {
+      "title": "Địa Phủ Tái Nhập Nhân Gian",
+      "genre": "Huyền bí đô thị / Thần thoại phục sinh",
+      "style": "Thần thoại đô thị / Huyền bí kỳ ảo",
+      "chapters_evaluated": 10,
+      "chapters": [
+        {
+          "chapter_index": 1,
+          "title": "第001章 青面獠牙",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "1/2",
+              "latency_seconds": 5.16,
+              "tps": 10.7,
+              "output_sample": "Đại Thanh Sơn rợpourke vang, đa mộc nhiều chục里的环境，即使不算名山大川，也依然是山清水月，一般游客络绎不绝。..."
+            },
+            {
+              "slice_index": 2,
+              "input_paragraphs": 3,
+              "output_paragraphs": 11,
+              "layout_perfect": false,
+              "entity_compliance": "N/A",
+              "latency_seconds": 3.46,
+              "tps": 15.3,
+              "output_sample": "Đấu Thánh Kỵ..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 2,
+          "title": "第002章 开启鬼时代",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "1/2",
+              "latency_seconds": 3.16,
+              "tps": 20.6,
+              "output_sample": "Night falls, but the moon is high...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 3,
+          "title": "第003章 土地神",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 3,
+              "layout_perfect": true,
+              "entity_compliance": "1/2",
+              "latency_seconds": 4.52,
+              "tps": 5.7,
+              "output_sample": "Thôn Thanh Sơn's土地庙非常破旧，平时几乎没有人来祭拜，只有在过年过节的时候才有一些零星的香火，显得落拓。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 4,
+          "title": "第004章 土地神的能力",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "0/2",
+              "latency_seconds": 3.48,
+              "tps": 17.8,
+              "output_sample": "Đại Thanh Nạp return tại căn nhà, khẽ ngồi xếp bằng của mình và ánh đèn trong căn phòng, á..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 5,
+          "title": "第005章 户籍录",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 2.17,
+              "tps": 8.8,
+              "output_sample": "Vân Vang => Vân Vang..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 6,
+          "title": "第006章 村中恶霸",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 3.33,
+              "tps": 15.6,
+              "output_sample": "Hộ Tịch Lục => Hộ Tịch Lục..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 7,
+          "title": "第007章 托梦",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 2,
+              "layout_perfect": false,
+              "entity_compliance": "1/3",
+              "latency_seconds": 2.46,
+              "tps": 4.5,
+              "output_sample": "Thôn Thanh Sơn chống media, dưới sự监管。..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 8,
+          "title": "第008章 土地神显灵",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 10,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 5.33,
+              "tps": 16.7,
+              "output_sample": "Vạn Độc khi suneb trong...."
+            }
+          ]
+        },
+        {
+          "chapter_index": 9,
+          "title": "第009章 死因",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 5,
+              "layout_perfect": false,
+              "entity_compliance": "0/1",
+              "latency_seconds": 3.3,
+              "tps": 10.9,
+              "output_sample": "Vân Vận..."
+            }
+          ]
+        },
+        {
+          "chapter_index": 10,
+          "title": "第010章 好转",
+          "slices": [
+            {
+              "slice_index": 1,
+              "input_paragraphs": 3,
+              "output_paragraphs": 1,
+              "layout_perfect": false,
+              "entity_compliance": "1/1",
+              "latency_seconds": 1.83,
+              "tps": 7.1,
+              "output_sample": "Phong Thanh Nham how did that? Lạc Ngôn questionned him...."
+            }
+          ]
+        }
+      ],
+      "book_slices": 11,
+      "book_layout_matches": 3,
+      "book_entity_hits": 6,
+      "book_entity_total": 16,
+      "book_tokens": 481,
+      "book_time_s": 38.20469284057617,
+      "peak_ram_mb": 410.9,
+      "layout_preservation_rate": 27.3,
+      "glossary_adherence_rate": 37.5,
+      "average_tps": 12.6,
+      "total_time_seconds": 38.2
+    }
+  },
+  "summary": {
+    "total_slices_evaluated": 99,
+    "overall_1_to_1_layout_rate": 28.3,
+    "overall_glossary_adherence_rate": 32.6,
+    "average_generation_tps": 12.0,
+    "total_inference_time_seconds": 498.41,
+    "global_peak_ram_mb": 421.3,
+    "net_model_ram_mb": 334.9
+  }
+}

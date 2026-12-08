@@ -337,7 +337,7 @@ private fun BookInfoScreenContent(
                                 BookInfoSummary(
                                     book = book,
                                     tocLoadFailed = state.tocLoadFailed,
-                                    showBrowserRecovery = state.bookSource?.hasLogin == true,
+                                    showBrowserRecovery = state.bookSource != null,
                                     onBrowserRecoveryClick = {
                                         onIntent(BookInfoIntent.MenuAction(BookInfoMenuAction.Login))
                                     },

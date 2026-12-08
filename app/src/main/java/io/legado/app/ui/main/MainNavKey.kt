@@ -22,6 +22,9 @@ data object MainRouteSettingsRead : MainRoute
 data object MainRouteSettingsTtsModels : MainRoute
 
 @Serializable
+data object MainRouteSettingsTtsWordReplace : MainRoute
+
+@Serializable
 data object MainRouteSettingsCover : MainRoute
 
 @Serializable
@@ -86,6 +89,15 @@ data class MainRouteStoryWiki(
 data object MainRouteBookSourceHub : MainRoute
 
 @Serializable
+data object MainRouteBatchTranslation : MainRoute
+
+@Serializable
+data object MainRouteGameHub : MainRoute
+
+@Serializable
+data object MainRouteAudiobookStudio : MainRoute
+
+@Serializable
 data class MainRouteEbookPreview(val projectId: String) : MainRoute
 
 @Serializable
@@ -122,6 +134,9 @@ data object MainRouteSettingsTranslation : MainRoute
 
 @Serializable
 data object MainRouteSettingsTranslationPrompts : MainRoute
+
+@Serializable
+data class MainRouteSettingsHuggingFaceAssets(val initialCategory: String? = null) : MainRoute
 
 @Serializable
 data object MainRouteSettingsMlKitModels : MainRoute
@@ -179,6 +194,11 @@ data class MainRouteReadBook(
     val readAloud: Boolean = false,
     val inBookshelf: Boolean = true,
     val chapterChanged: Boolean = false,
+) : MainRoute
+
+@Serializable
+data class MainRouteTtsAudiobook(
+    val bookUrl: String? = null,
 ) : MainRoute
 
 @Serializable
@@ -242,10 +262,12 @@ data object MainRouteAbout : MainRoute
 
 object MainRouteConst {
     const val ROUTE_MAIN = "main"
+    const val ROUTE_DOWNLOADS = "downloads"
     const val ROUTE_SETTINGS = "settings"
     const val ROUTE_SETTINGS_OTHER = "settings/other"
     const val ROUTE_SETTINGS_READ = "settings/read"
     const val ROUTE_SETTINGS_TTS_MODELS = "settings/read/tts_models"
+    const val ROUTE_SETTINGS_TTS_WORD_REPLACE = "settings/read/tts_word_replace"
     const val ROUTE_SETTINGS_COVER = "settings/cover"
     const val ROUTE_SETTINGS_COVER_ALBUMS = "settings/cover/albums"
     const val ROUTE_SETTINGS_THEME = "settings/theme"
@@ -268,6 +290,7 @@ object MainRouteConst {
     const val ROUTE_SETTINGS_LAB_CONFIG = "settings/lab_config"
     const val ROUTE_SETTINGS_DOWNLOAD_CACHE = "settings/download_cache"
     const val ROUTE_SETTINGS_TRANSLATION = "settings/translation"
+    const val ROUTE_SETTINGS_HUGGING_FACE_ASSETS = "settings/huggingface_assets"
     const val ROUTE_SETTINGS_MLKIT_MODELS = "settings/translation/mlkit"
     const val ROUTE_VBOOK_IMPORT = "book/source/vbook/import"
     const val ROUTE_SOURCE_HEALTH = "book/source/health"
@@ -277,6 +300,7 @@ object MainRouteConst {
     const val ROUTE_CACHE = "cache"
     const val ROUTE_BOOK_CACHE_MANAGE = "book/cache/manage"
     const val ROUTE_READ_BOOK = "book/read"
+    const val ROUTE_TTS_AUDIOBOOK = "book/tts/audiobook"
     const val ROUTE_MEDIA_PLAYER = "media/player"
     const val ROUTE_MEDIA_DOWNLOADS = "media/downloads"
     const val ROUTE_AUDIOBOOK_IMPORT = "media/audiobook/import"
@@ -291,4 +315,5 @@ object MainRouteConst {
     const val ROUTE_READ_RECORD = "read_record"
     const val ROUTE_READ_RECORD_OVERVIEW = "read_record_overview"
     const val ROUTE_ABOUT = "about"
+    const val ROUTE_BOOK_SOURCE_HUB = "book_source_hub"
 }

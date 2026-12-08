@@ -214,6 +214,8 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
 
             R.id.menu_source_health -> startActivity<SourceHealthActivity>()
 
+            R.id.menu_book_source_hub -> startActivity(MainIntent.createBookSourceHubIntent(this))
+
             R.id.menu_import_onLine -> showImportDialog()
 
             R.id.menu_sort_desc -> {
@@ -563,6 +565,9 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                 startCheckMessageRefreshJob(firstItem, lastItem)
             }
             neutralButton(R.string.check_source_config)
+            neutralButton(R.string.book_source_hub_title) {
+                startActivity(MainIntent.createBookSourceHubIntent(this@BookSourceActivity))
+            }
             cancelButton()
         }
         //手动设置监听 避免点击打开校验设置后对话框关闭

@@ -21,6 +21,8 @@ interface LocalAiEngineGateway {
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
     ): Result<LocalAiModelMetadata>
 
+    suspend fun listInstalledModels(): List<LocalAiModelMetadata>
+
     suspend fun unload()
 }
 

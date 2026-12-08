@@ -83,8 +83,8 @@ class CacheBookService : BaseService() {
             .setContentTitle(getString(R.string.offline_cache))
             .setContentIntent(
                 activityPendingIntent(
-                    MainIntent.createBookCacheManageIntent(this),
-                    "cacheActivity"
+                    MainIntent.createDownloadCenterIntent(this),
+                    "downloadCenter"
                 )
             )
         builder.addAction(
@@ -94,11 +94,6 @@ class CacheBookService : BaseService() {
                 MainIntent.createDownloadCacheConfigIntent(this),
                 "downloadConfig"
             )
-        )
-        builder.addAction(
-            R.drawable.ic_stop_black_24dp,
-            getString(R.string.cancel),
-            servicePendingIntent<CacheBookService>(IntentAction.stop)
         )
         builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
     }
@@ -548,6 +543,35 @@ class CacheBookService : BaseService() {
 
         notificationBuilder.apply {
             setContentText(summary)
+            clearActions()
+            addAction(
+                R.drawable.ic_settings,
+                getString(R.string.download_cache_config),
+                activityPendingIntent(
+                    MainIntent.createDownloadCacheConfigIntent(this@CacheBookService),
+                    "downloadConfig"
+                )
+            )
+            if (CacheBook.hasPausedDownloads) {
+                addAction(
+                    R.drawable.ic_play,
+                    getString(R.string.resume),
+                    servicePendingIntent<CacheBookService>(IntentAction.resume, requestCode = 41)
+                )
+            } else if (CacheBook.hasQueuedDownloads) {
+                addAction(
+                    R.drawable.ic_pause,
+                    getString(R.string.pause),
+                    servicePendingIntent<CacheBookService>(IntentAction.pause, requestCode = 42)
+                )
+            }
+            if (CacheBook.hasQueuedDownloads || pendingBookCount > 0 || hasAdmittingRequests()) {
+                addAction(
+                    R.drawable.ic_stop_black_24dp,
+                    getString(R.string.cancel),
+                    servicePendingIntent<CacheBookService>(IntentAction.stop, requestCode = 43)
+                )
+            }
             if (total > 0) {
                 setProgress(total, progress, false)
             } else {

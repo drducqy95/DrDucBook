@@ -44,7 +44,7 @@ object TranslationConfig {
 
     var llmTargetLanguage by prefDelegate(
         PreferKey.llmTargetLanguage,
-        "zh"
+        TranslationConstants.TARGET_VIETNAMESE
     )
 
     var mlKitSourceLanguage by prefDelegate(

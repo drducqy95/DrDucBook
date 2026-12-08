@@ -52,7 +52,7 @@ class VbookImportRepositoryTest {
         assertEquals(ImportClassification.REGISTRY, preview.classification)
         assertEquals(2, preview.items.size)
         assertEquals(VbookImportAction.INSTALL, preview.items.first().action)
-        assertFalse(preview.items.last().compatible)
+        assertTrue(preview.items.last().compatible)
     }
 
     @Test

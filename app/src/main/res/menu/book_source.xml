@@ -134,6 +134,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_book_source_hub"
+        android:title="@string/book_source_hub_title"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_import_onLine"
         android:title="@string/import_on_line"
         app:showAsAction="never" />

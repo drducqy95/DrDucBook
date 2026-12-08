@@ -133,16 +133,23 @@ class NmtOnnxService : Service() {
                 .distinctBy { it.original.trim() }
                 .take(MAX_CONSTRAINTS)
                 .map { pair ->
+                    val isRequired = pair.type == QuickDictionaryType.NAME ||
+                        pair.type == QuickDictionaryType.TERM ||
+                        pair.type == QuickDictionaryType.VIETPHRASE
                     HachimiLexicalConstraint(
                         sourceKeys = listOf(pair.original.trim()),
                         target = pair.translation.trim(),
-                        required = pair.type == QuickDictionaryType.NAME ||
-                            pair.type == QuickDictionaryType.PRONOUN,
+                        required = isRequired,
                         matchEverySourceOccurrence = pair.type == QuickDictionaryType.NAME,
                         canonicalizeSourceName = false,
                     )
                 }
                 .toList()
+            android.util.Log.i(
+                "NmtOnnxService",
+                "translate: reqId=$requestId textLen=${text.length} dictCount=${dictionary.size} constraints=${constraints.size} " +
+                    constraints.joinToString(", ") { "${it.sourceKeys}->'${it.target}'(req=${it.required})" }
+            )
             val result = translator.translate(
                 text = text,
                 policy = HachimiDecodePolicy(

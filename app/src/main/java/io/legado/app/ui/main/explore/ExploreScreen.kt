@@ -10,8 +10,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,8 +59,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import io.legado.app.ui.widget.components.explore.BookSourceAvatar
+import io.legado.app.ui.widget.components.explore.BookSourceSelectSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +88,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -101,6 +116,8 @@ import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.theme.LocalHazeState
+import io.legado.app.ui.theme.regularHazeEffect
 import io.legado.app.ui.config.translation.TranslationConfig
 import io.legado.app.ui.drive.DriveLibraryRouteScreen
 import io.legado.app.ui.theme.LegadoTheme.composeEngine
@@ -167,6 +184,7 @@ private fun ExploreDiscoveryScreen(
         it.bookSourceUrl == uiState.expandedId
     }
     var showSourceMenu by remember { mutableStateOf(false) }
+    var showSourceSelectSheet by remember { mutableStateOf(false) }
     var showTranslationShortcut by remember { mutableStateOf(false) }
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
     val subTabTitles = listOf(
@@ -265,93 +283,79 @@ private fun ExploreDiscoveryScreen(
         topBarActions = {
             if (selectedSubTab == 0) {
                 TopBarActionButton(
-                    onClick = { onOpenBrowser(null, null) },
-                    imageVector = Icons.Default.Public,
-                    contentDescription = stringResource(R.string.browser),
-                )
-                TopBarActionButton(
-                    onClick = onOpenAiRouter,
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = stringResource(R.string.ai_router),
-                )
-                TopBarActionButton(
-                    onClick = { showTranslationShortcut = true },
-                    imageVector = Icons.Default.Translate,
-                    contentDescription = stringResource(R.string.translation_config),
-                )
-                Box {
-                TopBarActionButton(
-                    onClick = { showSourceMenu = true },
-                    imageVector = Icons.Default.Language,
+                    onClick = { showSourceSelectSheet = true },
+                    imageVector = Icons.Default.SwapHoriz,
                     contentDescription = stringResource(R.string.select_source),
                 )
-                RoundDropdownMenu(
-                    expanded = showSourceMenu,
-                    onDismissRequest = { showSourceMenu = false },
-                ) {
-                    PillHeaderDivider(title = stringResource(R.string.select_source))
-                    uiState.items.forEach { source ->
-                        RoundDropdownMenuItem(
-                            leadingIcon = {
-                                MenuItemIcon(
-                                    if (source.bookSourceUrl == selectedSource?.bookSourceUrl) {
-                                        Icons.Default.LibraryBooks
-                                    } else {
-                                        Icons.Default.Language
-                                    }
-                                )
-                            },
-                            text = (uiState.sourceDisplayNames[source.bookSourceUrl]
-                                ?: source.bookSourceName).let { translatedName ->
-                                source.bookSourceGroup?.takeIf(String::isNotBlank)
-                                    ?.let { "$translatedName ($it)" }
-                                    ?: translatedName
-                            },
-                            onClick = {
-                                viewModel.selectSource(source)
-                                showSourceMenu = false
-                            },
-                        )
-                    }
-                    selectedSource?.let { source ->
-                        PillHeaderDivider(
-                            title = uiState.sourceDisplayNames[source.bookSourceUrl]
-                                ?: source.bookSourceName
-                        )
-                        RoundDropdownMenuItem(
-                            leadingIcon = { MenuItemIcon(Icons.Default.Edit) },
-                            text = stringResource(R.string.edit_source),
-                            onClick = {
-                                showSourceMenu = false
-                                context.startActivity<BookSourceEditActivity> {
-                                    putExtra("sourceUrl", source.bookSourceUrl)
-                                }
-                            },
-                        )
-                        RoundDropdownMenuItem(
-                            leadingIcon = { MenuItemIcon(Icons.Default.Refresh) },
-                            text = stringResource(R.string.refresh),
-                            onClick = {
-                                showSourceMenu = false
-                                viewModel.refreshExploreKinds(source)
-                            },
-                        )
-                    }
-                    PillHeaderDivider(title = stringResource(R.string.book_source_manage))
-                    RoundDropdownMenuItem(
-                        leadingIcon = { MenuItemIcon(Icons.Default.Settings) },
-                        text = stringResource(R.string.book_source_manage),
-                        onClick = {
-                            showSourceMenu = false
-                            context.startActivity<BookSourceActivity>()
-                        },
-                    )
-                }
             }
-        }
         },
         dropDownMenuContent = if (selectedSubTab == 0) {
             { dismiss ->
+                RoundDropdownMenuItem(
+                    leadingIcon = { MenuItemIcon(Icons.Default.Language) },
+                    text = stringResource(R.string.select_source),
+                    onClick = {
+                        dismiss()
+                        showSourceSelectSheet = true
+                    },
+                )
+                RoundDropdownMenuItem(
+                    leadingIcon = { MenuItemIcon(Icons.Default.AutoAwesome) },
+                    text = stringResource(R.string.ai_router),
+                    onClick = {
+                        dismiss()
+                        onOpenAiRouter()
+                    },
+                )
+                RoundDropdownMenuItem(
+                    leadingIcon = { MenuItemIcon(Icons.Default.Public) },
+                    text = stringResource(R.string.browser),
+                    onClick = {
+                        dismiss()
+                        onOpenBrowser(null, null)
+                    },
+                )
+                RoundDropdownMenuItem(
+                    leadingIcon = { MenuItemIcon(Icons.Default.Translate) },
+                    text = stringResource(R.string.translation_config),
+                    onClick = {
+                        dismiss()
+                        showTranslationShortcut = true
+                    },
+                )
+                RoundDropdownMenuItem(
+                    leadingIcon = { MenuItemIcon(Icons.Default.Settings) },
+                    text = stringResource(R.string.book_source_manage),
+                    onClick = {
+                        dismiss()
+                        context.startActivity<BookSourceActivity>()
+                    },
+                )
+                selectedSource?.let { source ->
+                    PillHeaderDivider(
+                        title = uiState.sourceDisplayNames[source.bookSourceUrl]
+                            ?: source.bookSourceName
+                    )
+                    RoundDropdownMenuItem(
+                        leadingIcon = { MenuItemIcon(Icons.Default.Edit) },
+                        text = stringResource(R.string.edit_source),
+                        onClick = {
+                            dismiss()
+                            context.startActivity<BookSourceEditActivity> {
+                                putExtra("sourceUrl", source.bookSourceUrl)
+                            }
+                        },
+                    )
+                    RoundDropdownMenuItem(
+                        leadingIcon = { MenuItemIcon(Icons.Default.Refresh) },
+                        text = stringResource(R.string.refresh),
+                        onClick = {
+                            dismiss()
+                            viewModel.refreshExploreKinds(source)
+                        },
+                    )
+                }
+                PillHeaderDivider(title = stringResource(R.string.group))
                 RoundDropdownMenuItem(
                     leadingIcon = { MenuItemIcon(Icons.Default.Group) },
                     text = stringResource(R.string.all),
@@ -398,13 +402,56 @@ private fun ExploreDiscoveryScreen(
                 when (currentTab) {
                     0 -> {
                         when {
+                            uiState.isLoading -> {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AppContainedLoadingIndicator()
+                                }
+                            }
+
                             uiState.items.isEmpty() || selectedSource == null -> {
-                                Column(
-                                    modifier = Modifier.fillMaxSize()
+                                val hasSources = uiState.items.isNotEmpty()
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     EmptyMessage(
                                         modifier = Modifier.fillMaxWidth(),
-                                        messageResId = R.string.explore_empty,
+                                        message = stringResource(
+                                            if (hasSources) {
+                                                R.string.explore_select_source_hint
+                                            } else {
+                                                R.string.explore_no_source_hint
+                                            }
+                                        ),
+                                        buttonText = stringResource(
+                                            if (hasSources) R.string.select_source else R.string.book_source_manage
+                                        ),
+                                        buttonImageVector = if (hasSources) {
+                                            Icons.Default.Language
+                                        } else {
+                                            Icons.Default.Settings
+                                        },
+                                        onButtonClick = {
+                                            if (hasSources) {
+                                                showSourceSelectSheet = true
+                                            } else {
+                                                context.startActivity<BookSourceActivity>()
+                                            }
+                                        },
+                                        secondaryButtonText = if (hasSources) {
+                                            stringResource(R.string.book_source_manage)
+                                        } else {
+                                            null
+                                        },
+                                        secondaryButtonImageVector = Icons.Default.Settings,
+                                        onSecondaryButtonClick = if (hasSources) {
+                                            { context.startActivity<BookSourceActivity>() }
+                                        } else {
+                                            null
+                                        },
                                     )
                                 }
                             }
@@ -416,64 +463,78 @@ private fun ExploreDiscoveryScreen(
                             }
 
                             else -> {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Fixed(3),
-                                    state = previewGridState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = adaptiveContentPadding(
-                                        top = 8.dp,
-                                        bottom = 120.dp,
-                                    ),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    item(
-                                        key = "source-header:${selectedSource.bookSourceUrl}",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        ExploreSourceHeader(
-                            name = uiState.sourceDisplayNames[selectedSource.bookSourceUrl]
-                                ?: selectedSource.bookSourceName,
-                            url = selectedSource.bookSourceUrl,
-                        )
-                    }
-                    item(
-                        key = "kind-chips:${selectedSource.bookSourceUrl}",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            urlKinds.forEach { kind ->
-                                FilterChip(
-                                    selected = kind.title == selectedKind?.title,
-                                    onClick = { selectedKindTitle = kind.title },
-                                    label = {
-                                        AppText(uiState.kindDisplayNames[kind.title] ?: kind.title)
-                                    },
-                                )
-                            }
-                            selectedKind?.let { kind ->
-                                FilterChip(
-                                    selected = false,
-                                    onClick = {
-                                        onOpenExploreShow(
-                                            kind.title,
-                                            selectedSource.bookSourceUrl,
-                                            kind.url,
-                                        )
-                                    },
-                                    label = { AppText("Xem thêm") },
-                                    trailingIcon = {
-                                        Icon(Icons.Default.ChevronRight, contentDescription = null)
-                                    },
-                                )
-                            }
-                        }
-                    }
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = LegadoTheme.colorScheme.surface,
+                                        tonalElevation = 1.dp,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clipToBounds(),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    urlKinds.forEach { kind ->
+                                                        FilterChip(
+                                                            selected = kind.title == selectedKind?.title,
+                                                            onClick = { selectedKindTitle = kind.title },
+                                                            label = {
+                                                                AppText(uiState.kindDisplayNames[kind.title] ?: kind.title)
+                                                            },
+                                                        )
+                                                    }
+                                                    selectedKind?.let { kind ->
+                                                        FilterChip(
+                                                            selected = false,
+                                                            onClick = {
+                                                                onOpenExploreShow(
+                                                                    kind.title,
+                                                                    selectedSource.bookSourceUrl,
+                                                                    kind.url,
+                                                                )
+                                                            },
+                                                            label = { AppText(stringResource(R.string.more)) },
+                                                            trailingIcon = {
+                                                                Icon(Icons.Default.ChevronRight, contentDescription = null)
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            ExploreDiscoverySourceAvatarButton(
+                                                source = selectedSource,
+                                                name = uiState.sourceDisplayNames[selectedSource.bookSourceUrl]
+                                                    ?: selectedSource.bookSourceName,
+                                                onClick = { showSourceSelectSheet = true },
+                                            )
+                                        }
+                                    }
+
+                                    LazyVerticalGrid(
+                                        columns = GridCells.Adaptive(minSize = 100.dp),
+                                        state = previewGridState,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f),
+                                        contentPadding = adaptiveContentPadding(
+                                            top = 8.dp,
+                                            bottom = 120.dp,
+                                        ),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
                     if (previewState.isLoading && previewState.books.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Box(
@@ -612,7 +673,8 @@ private fun ExploreDiscoveryScreen(
                 }
             }
         }
-                    }
+    }
+}
 
                     1 -> {
                         Box(
@@ -638,6 +700,24 @@ private fun ExploreDiscoveryScreen(
             onOpenSettings = {
                 showTranslationShortcut = false
                 onOpenTranslationSettings()
+            },
+        )
+    }
+
+    if (showSourceSelectSheet) {
+        BookSourceSelectSheet(
+            show = true,
+            onDismissRequest = { showSourceSelectSheet = false },
+            sources = uiState.items,
+            sourceDisplayNames = uiState.sourceDisplayNames,
+            selectedSourceUrl = selectedSource?.bookSourceUrl,
+            onSelectSource = { source ->
+                viewModel.selectSource(source)
+                showSourceSelectSheet = false
+            },
+            onManageSources = {
+                showSourceSelectSheet = false
+                context.startActivity<BookSourceActivity>()
             },
         )
     }
@@ -702,23 +782,45 @@ internal fun shouldOfferSourceBrowser(
 }
 
 @Composable
-private fun ExploreSourceHeader(
+private fun ExploreDiscoverySourceAvatarButton(
+    source: BookSourcePart,
     name: String,
-    url: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    val isVBook = source.bookSourceUrl.startsWith("vbook://")
+    val hazeState = LocalHazeState.current
+    val hazeModifier = if (hazeState != null) {
+        Modifier.regularHazeEffect(hazeState)
+    } else {
+        Modifier
+    }
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
+        border = BorderStroke(1.dp, LegadoTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        modifier = modifier
+            .size(48.dp)
+            .background(
+                color = LegadoTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.3f),
+                shape = CircleShape,
+            )
+            .then(hazeModifier)
+            .clip(CircleShape),
     ) {
-        AppText(
-            text = name,
-            style = LegadoTheme.typography.headlineSmall,
-        )
-        AppText(
-            text = url,
-            style = LegadoTheme.typography.bodyMedium,
-            color = LegadoTheme.colorScheme.onSurfaceVariant,
-        )
+        Box(contentAlignment = Alignment.Center) {
+            BookSourceAvatar(
+                source = source,
+                displayName = name,
+                isVBook = isVBook,
+                shape = CircleShape,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape),
+            )
+        }
     }
 }
 

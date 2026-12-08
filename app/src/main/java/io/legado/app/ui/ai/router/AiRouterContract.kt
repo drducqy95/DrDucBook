@@ -38,6 +38,7 @@ data class AiRouterUiState(
 
 enum class AiRouterTab {
     OVERVIEW,
+    WEB,
     SIGN_IN,
     API_KEYS,
     COMBOS,
@@ -373,7 +374,7 @@ sealed interface AiRouterIntent {
     data class SelectProviderFilter(val filter: String) : AiRouterIntent
     data class CreateComboTemplate(val templateId: String) : AiRouterIntent
     data class OpenWebLogin(val protocol: String, val isAddingAccount: Boolean = false) : AiRouterIntent
-    data class WebLoginComplete(val cookieString: String, val isAddingAccount: Boolean = false) : AiRouterIntent
+    data class WebLoginComplete(val cookieString: String, val protocol: String = "", val isAddingAccount: Boolean = false) : AiRouterIntent
     data object DismissEditor : AiRouterIntent
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Velocity
@@ -70,6 +72,7 @@ import io.legado.app.ui.widget.components.LoadMoreFooter
 import io.legado.app.ui.widget.components.book.SearchBookGridItem
 import io.legado.app.ui.widget.components.book.SearchBookListItem
 import io.legado.app.ui.widget.components.book.SearchBookPreviewSheet
+import io.legado.app.ui.widget.components.button.series.SmallTonalButton
 import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.explore.ExploreKindSelectSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
@@ -78,6 +81,7 @@ import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
+import io.legado.app.utils.openUrl
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.compose.koinViewModel
 
@@ -109,11 +113,13 @@ fun ExploreShowScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is ExploreShowEffect.OpenReader -> onOpenReader(effect.book)
+                is ExploreShowEffect.OpenBrowser -> context.openUrl(effect.url)
                 is ExploreShowEffect.OpenBookInfo -> onBookInfo(
                     SearchBook(
                         name = effect.name,
@@ -293,6 +299,12 @@ fun ExploreShowScreen(
                         imageVector = if (!isGridMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Default.GridView,
                         contentDescription = stringResource(R.string.a11y_switch_layout)
                     )
+
+                    TopBarActionButton(
+                        onClick = { viewModel.onIntent(ExploreShowIntent.OpenInBrowser) },
+                        imageVector = Icons.Outlined.Public,
+                        contentDescription = stringResource(R.string.source_health_open_browser)
+                    )
                 },
                 scrollBehavior = scrollBehavior
             )
@@ -369,6 +381,7 @@ fun ExploreShowScreen(
                                     state = state,
                                     onRetry = { viewModel.onIntent(ExploreShowIntent.LoadMore) },
                                     onLoadMore = { viewModel.onIntent(ExploreShowIntent.ForceLoadNext) },
+                                    onOpenBrowser = { viewModel.onIntent(ExploreShowIntent.OpenInBrowser) },
                                 )
                             }
                         }
@@ -427,6 +440,7 @@ fun ExploreShowScreen(
                                     state = state,
                                     onRetry = { viewModel.onIntent(ExploreShowIntent.LoadMore) },
                                     onLoadMore = { viewModel.onIntent(ExploreShowIntent.ForceLoadNext) },
+                                    onOpenBrowser = { viewModel.onIntent(ExploreShowIntent.OpenInBrowser) },
                                 )
                             }
                         }
@@ -586,15 +600,30 @@ private fun ExploreShowLoadMoreFooter(
     state: ExploreShowUiState,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
+    onOpenBrowser: () -> Unit,
 ) {
-    LoadMoreFooter(
-        isLoading = state.isLoading,
-        errorMsg = state.errorMsg,
-        isEnd = state.isEnd,
-        onRetry = onRetry,
-        onLoadMore = onLoadMore,
-        autoLoad = false,
-    )
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        LoadMoreFooter(
+            isLoading = state.isLoading,
+            errorMsg = state.errorMsg,
+            isEnd = state.isEnd,
+            onRetry = onRetry,
+            onLoadMore = onLoadMore,
+            autoLoad = false,
+        )
+        if (state.errorMsg != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            SmallTonalButton(
+                onClick = onOpenBrowser,
+                icon = Icons.Outlined.Public,
+                text = stringResource(R.string.source_health_open_browser),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

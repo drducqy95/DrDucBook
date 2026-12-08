@@ -14,22 +14,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import io.legado.app.ui.widget.components.menuItem.RoundDropdownMenu
+import io.legado.app.ui.widget.components.menuItem.RoundDropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -240,6 +248,8 @@ fun QuickDictionaryManagerScreen(
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    var showTopMenu by remember { mutableStateOf(false) }
+    var showOriginalInfoDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         effects.collectLatest { effect ->
             if (effect is QuickDictionaryManagerEffect.ShowMessage) {
@@ -272,9 +282,9 @@ fun QuickDictionaryManagerScreen(
                 navigationIcon = { TopBarNavigationButton(onClick = onBackClick) },
                 actions = {
                     TopBarActionButton(
-                        onClick = { onIntent(QuickDictionaryManagerIntent.OpenDownloadCatalog) },
-                        imageVector = Icons.Default.Download,
-                        contentDescription = stringResource(R.string.quick_dictionary_download_catalog),
+                        onClick = { onIntent(QuickDictionaryManagerIntent.Add) },
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.quick_dictionary_add),
                     )
                     TopBarActionButton(
                         onClick = {
@@ -285,6 +295,98 @@ fun QuickDictionaryManagerScreen(
                         imageVector = Icons.Default.FileOpen,
                         contentDescription = stringResource(R.string.quick_dictionary_import_file),
                     )
+                    Box {
+                        TopBarActionButton(
+                            onClick = { showTopMenu = true },
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.more_menu),
+                        )
+                        RoundDropdownMenu(
+                            expanded = showTopMenu,
+                            onDismissRequest = { showTopMenu = false },
+                        ) { dismiss ->
+                            RoundDropdownMenuItem(
+                                text = stringResource(R.string.quick_dictionary_add),
+                                leadingIcon = {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = LegadoTheme.colorScheme.primary,
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    onIntent(QuickDictionaryManagerIntent.Add)
+                                },
+                            )
+                            RoundDropdownMenuItem(
+                                text = stringResource(R.string.quick_dictionary_import_file),
+                                leadingIcon = {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.FileOpen,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = LegadoTheme.colorScheme.primary,
+                                    )
+                                },
+                                enabled = !state.importing,
+                                onClick = {
+                                    dismiss()
+                                    onIntent(QuickDictionaryManagerIntent.RequestImportFile)
+                                },
+                            )
+                            RoundDropdownMenuItem(
+                                text = stringResource(R.string.quick_dictionary_original_replace),
+                                leadingIcon = {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = LegadoTheme.colorScheme.primary,
+                                    )
+                                },
+                                enabled = state.originalPack.status != QuickDictionaryPackStatus.DOWNLOADING &&
+                                    state.originalPack.status != QuickDictionaryPackStatus.VERIFYING,
+                                onClick = {
+                                    dismiss()
+                                    onIntent(QuickDictionaryManagerIntent.RequestReplaceOriginalFile)
+                                },
+                            )
+                            RoundDropdownMenuItem(
+                                text = stringResource(R.string.quick_dictionary_original_restore),
+                                leadingIcon = {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.Replay,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = LegadoTheme.colorScheme.primary,
+                                    )
+                                },
+                                enabled = state.originalPack.status != QuickDictionaryPackStatus.DOWNLOADING &&
+                                    state.originalPack.status != QuickDictionaryPackStatus.VERIFYING,
+                                onClick = {
+                                    dismiss()
+                                    onIntent(QuickDictionaryManagerIntent.RestoreOriginalPack)
+                                },
+                            )
+                            RoundDropdownMenuItem(
+                                text = stringResource(R.string.quick_dictionary_original_title),
+                                leadingIcon = {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = LegadoTheme.colorScheme.primary,
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    showOriginalInfoDialog = true
+                                },
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -305,56 +407,6 @@ fun QuickDictionaryManagerScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item {
-                val originalState = state.originalPack
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    tonalElevation = 2.dp,
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        AppText(
-                            text = stringResource(R.string.quick_dictionary_original_title),
-                            style = LegadoTheme.typography.titleMediumEmphasized,
-                        )
-                        AppText(
-                            text = when (originalState.status) {
-                                QuickDictionaryPackStatus.NOT_INSTALLED -> stringResource(R.string.quick_dictionary_original_not_installed)
-                                QuickDictionaryPackStatus.DOWNLOADING -> stringResource(R.string.quick_dictionary_original_downloading)
-                                QuickDictionaryPackStatus.VERIFYING -> stringResource(R.string.quick_dictionary_original_verifying)
-                                QuickDictionaryPackStatus.READY -> stringResource(R.string.quick_dictionary_original_ready, originalState.entryCount)
-                                QuickDictionaryPackStatus.EDITED -> stringResource(R.string.quick_dictionary_original_edited)
-                                QuickDictionaryPackStatus.FAILED -> stringResource(R.string.quick_dictionary_original_failed)
-                                QuickDictionaryPackStatus.OUTDATED -> stringResource(R.string.quick_dictionary_original_outdated)
-                            },
-                        )
-                        originalState.lastError?.takeIf(String::isNotBlank)?.let { error ->
-                            AppText(text = error, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(top = 8.dp),
-                        ) {
-                            Button(
-                                onClick = { onIntent(QuickDictionaryManagerIntent.RequestReplaceOriginalFile) },
-                                enabled = originalState.status != QuickDictionaryPackStatus.DOWNLOADING &&
-                                    originalState.status != QuickDictionaryPackStatus.VERIFYING,
-                            ) {
-                                AppText(stringResource(R.string.quick_dictionary_original_replace))
-                            }
-                            OutlinedButton(
-                                onClick = { onIntent(QuickDictionaryManagerIntent.RestoreOriginalPack) },
-                                enabled = originalState.status != QuickDictionaryPackStatus.DOWNLOADING &&
-                                    originalState.status != QuickDictionaryPackStatus.VERIFYING,
-                            ) {
-                                AppText(stringResource(R.string.quick_dictionary_original_restore))
-                            }
-                        }
-                    }
-                }
-            }
             item {
                 AppText(
                     text = stringResource(R.string.quick_dictionary_bundled),
@@ -518,6 +570,40 @@ fun QuickDictionaryManagerScreen(
 
     DictionaryEditorSheet(state = state, onIntent = onIntent)
     SelectionDialog(state = state, onIntent = onIntent)
+
+    if (showOriginalInfoDialog) {
+        val originalState = state.originalPack
+        val statusText = when (originalState.status) {
+            QuickDictionaryPackStatus.NOT_INSTALLED -> stringResource(R.string.quick_dictionary_original_not_installed)
+            QuickDictionaryPackStatus.DOWNLOADING -> stringResource(R.string.quick_dictionary_original_downloading)
+            QuickDictionaryPackStatus.VERIFYING -> stringResource(R.string.quick_dictionary_original_verifying)
+            QuickDictionaryPackStatus.READY -> stringResource(R.string.quick_dictionary_original_ready, originalState.entryCount)
+            QuickDictionaryPackStatus.EDITED -> stringResource(R.string.quick_dictionary_original_edited)
+            QuickDictionaryPackStatus.FAILED -> stringResource(R.string.quick_dictionary_original_failed)
+            QuickDictionaryPackStatus.OUTDATED -> stringResource(R.string.quick_dictionary_original_outdated)
+        }
+        AlertDialog(
+            onDismissRequest = { showOriginalInfoDialog = false },
+            title = { AppText(stringResource(R.string.quick_dictionary_original_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppText(statusText)
+                    originalState.lastError?.takeIf(String::isNotBlank)?.let { error ->
+                        AppText(
+                            text = error,
+                            style = LegadoTheme.typography.bodySmall,
+                            color = LegadoTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOriginalInfoDialog = false }) {
+                    AppText(stringResource(R.string.close))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -571,7 +657,7 @@ private fun ScopeKeyMenu(
     if (state.selectedScope == QuickDictionaryScope.GLOBAL) return
     var expanded by remember { mutableStateOf(false) }
     val options = if (state.selectedScope == QuickDictionaryScope.PROJECT) {
-        state.projects.map { it.key to listOf(it.name, it.author).filter(String::isNotBlank).joinToString(" — ") }
+        state.projects.map { it.key to listOf(it.displayName.ifBlank { it.name }, it.author).filter(String::isNotBlank).joinToString(" — ") }
     } else {
         state.universes.map { it.key to it.name }
     }

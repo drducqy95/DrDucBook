@@ -441,6 +441,24 @@ public class PackageDocumentReader extends PackageDocumentBase {
 
         Set<String> result = new HashSet<>();
 
+        // 1. Try finding EPUB 3 properties="cover-image"
+        NodeList itemNodes = packageDocument.getElementsByTagNameNS(NAMESPACE_OPF, OPFTags.item);
+        if (itemNodes == null || itemNodes.getLength() == 0) {
+            itemNodes = packageDocument.getElementsByTagName(OPFTags.item);
+        }
+        if (itemNodes != null) {
+            for (int i = 0; i < itemNodes.getLength(); i++) {
+                Element item = (Element) itemNodes.item(i);
+                String properties = DOMUtil.getAttribute(item, NAMESPACE_OPF, OPFAttributes.properties);
+                if (StringUtil.isNotBlank(properties) && properties.contains("cover-image")) {
+                    String coverHref = DOMUtil.getAttribute(item, NAMESPACE_OPF, OPFAttributes.href);
+                    if (StringUtil.isNotBlank(coverHref)) {
+                        result.add(resolvePath(packagePath, coverHref));
+                    }
+                }
+            }
+        }
+
         // try and find a meta tag with name = 'cover' and a non-blank id
         String coverResourceId = DOMUtil
                 .getFindAttributeValue(packageDocument, NAMESPACE_OPF,

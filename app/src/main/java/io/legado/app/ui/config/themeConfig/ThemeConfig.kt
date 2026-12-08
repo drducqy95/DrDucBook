@@ -279,6 +279,8 @@ object ThemeConfig {
 
     var navIconExplore by prefDelegate(PreferKey.navIconExplore, "")
 
+    var navIconDownloads by prefDelegate(PreferKey.navIconDownloads, "")
+
     var navIconWorkspace by prefDelegate("navIconWorkspace", "")
 
     var navIconRss by prefDelegate(PreferKey.navIconRss, "")

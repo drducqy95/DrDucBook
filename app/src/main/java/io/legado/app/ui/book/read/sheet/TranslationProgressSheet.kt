@@ -3,6 +3,7 @@ package io.legado.app.ui.book.read.sheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,8 +17,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
@@ -81,22 +84,39 @@ fun TranslationProgressSheet(
                 enabled = state.status != TranslationUiStatus.TRANSLATING,
                 onSelected = { onIntent(ReadBookIntent.SelectTranslationProvider(it)) },
             )
-            if (
-                state.provider == TranslationConstants.PROVIDER_APP_AI &&
-                state.aiSelectionLabel.isNotBlank()
-            ) {
-                AppText(
-                    text = stringResource(
-                        if (state.aiSelectionIsCombo) {
-                            R.string.ai_prompt_editor_combo_entry
-                        } else {
-                            R.string.ai_prompt_editor_model_entry
-                        },
-                        state.aiSelectionLabel,
-                    ),
-                    style = LegadoTheme.typography.bodySmall,
-                    color = LegadoTheme.colorScheme.onSurfaceVariant,
-                )
+            if (state.provider == TranslationConstants.PROVIDER_APP_AI) {
+                if (state.availableAiCombos.isNotEmpty()) {
+                    TranslationSelector(
+                        title = stringResource(R.string.per_book_ai_combo),
+                        selectedValue = state.perBookRouteProfileId.orEmpty(),
+                        options = state.availableAiCombos,
+                        enabled = state.status != TranslationUiStatus.TRANSLATING,
+                        onSelected = { onIntent(ReadBookIntent.SelectPerBookAiCombo(it.ifBlank { null })) },
+                    )
+                }
+                if (state.availableAiModels.isNotEmpty()) {
+                    TranslationSelector(
+                        title = stringResource(R.string.per_book_ai_model),
+                        selectedValue = state.perBookModelProfileId.orEmpty(),
+                        options = state.availableAiModels,
+                        enabled = state.status != TranslationUiStatus.TRANSLATING,
+                        onSelected = { onIntent(ReadBookIntent.SelectPerBookAiModel(it.ifBlank { null })) },
+                    )
+                }
+                if (state.aiSelectionLabel.isNotBlank()) {
+                    AppText(
+                        text = stringResource(
+                            if (state.aiSelectionIsCombo) {
+                                R.string.ai_prompt_editor_combo_entry
+                            } else {
+                                R.string.ai_prompt_editor_model_entry
+                            },
+                            state.aiSelectionLabel,
+                        ),
+                        style = LegadoTheme.typography.bodySmall,
+                        color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (state.provider == TranslationConstants.PROVIDER_ML_KIT) {
                 TranslationSelector(
@@ -164,6 +184,47 @@ fun TranslationProgressSheet(
                 enabled = state.hasCachedTranslation,
                 onCheckedChange = { onIntent(ReadBookIntent.ToggleTranslation) },
             )
+            TranslationSwitchRow(
+                title = stringResource(R.string.bilingual_mode_interlinear),
+                checked = state.bilingualMode,
+                enabled = true,
+                onCheckedChange = { onIntent(ReadBookIntent.ToggleBilingualMode) },
+            )
+            if (state.bilingualMode) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+                ) {
+                    AppText(
+                        text = stringResource(R.string.bilingual_style_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                    val styles = listOf(
+                        "RUBY_FLOW" to stringResource(R.string.bilingual_style_ruby_flow),
+                        "RUBY_LINE" to stringResource(R.string.bilingual_style_ruby_line),
+                        "PARALLEL_COLUMN" to stringResource(R.string.bilingual_style_parallel),
+                        "BLOCK_CARD" to stringResource(R.string.bilingual_style_card),
+                        "TARGET_ONLY" to stringResource(R.string.bilingual_style_target_only),
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        styles.forEach { (styleKey, label) ->
+                            val isSelected = state.bilingualStyle == styleKey
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onIntent(ReadBookIntent.SetBilingualStyle(styleKey)) },
+                                label = { AppText(label, style = MaterialTheme.typography.bodySmall) },
+                            )
+                        }
+                    }
+                }
+            }
             TranslationSwitchRow(
                 title = stringResource(R.string.translation_auto_mode),
                 checked = state.autoTranslateEnabled,

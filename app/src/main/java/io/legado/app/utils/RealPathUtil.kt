@@ -25,6 +25,14 @@ object RealPathUtil {
     private var filePathUri: Uri? = null
 
     fun getPath(context: Context, uri: Uri): String? {
+        val decoded = runCatching { java.net.URLDecoder.decode(uri.toString(), "UTF-8") }.getOrNull() ?: uri.toString()
+        if (decoded.contains("primary:")) {
+            val relativePath = decoded.substringAfterLast("primary:")
+            val directFile = File(Environment.getExternalStorageDirectory(), relativePath)
+            if (directFile.exists()) {
+                return directFile.absolutePath
+            }
+        }
         //check here to KITKAT or new version
         @SuppressLint("ObsoleteSdkInt")
         val isKitKat = Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT

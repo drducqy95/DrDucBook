@@ -408,6 +408,10 @@ class AiChatGenerationUseCase(
             If a tool says content is missing or unavailable, state that limitation clearly and do not invent book content.
             Save notes or summaries only when the user explicitly asks to save them.
             Do not reveal hidden chain-of-thought. If reasoning is useful, provide a brief reasoning summary.
+            When you need to call a tool, format the tool call in your response using:
+            <tool_call>
+            {"name": "tool_name", "arguments": {"param": "value"}}
+            </tool_call>
         """.trimIndent()
 
         val sections = mutableListOf(base)

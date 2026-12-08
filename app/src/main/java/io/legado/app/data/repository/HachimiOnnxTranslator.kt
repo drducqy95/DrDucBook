@@ -212,7 +212,10 @@ class HachimiOnnxTranslator(
                     source = segment.source,
                     constraints = policy.lexicalConstraints
                 )
-                val sourceForModel = if (sourcePrompt.isEmpty()) {
+                val sourceForModel = if (loaded.descriptor.id == HachimiOnnxModelRegistry.ENVIT5_MODEL_ID) {
+                    val prompt = if (sourcePrompt.isNotEmpty()) sourcePrompt else "en:"
+                    if (canonicalSource.startsWith("en:", ignoreCase = true)) canonicalSource else "$prompt $canonicalSource"
+                } else if (sourcePrompt.isEmpty()) {
                     canonicalSource
                 } else {
                     "$sourcePrompt $canonicalSource"
@@ -501,9 +504,20 @@ class HachimiOnnxTranslator(
                         constraints = constraints,
                         strictConstraints = false
                     )
+                    val effectiveFirst = if (first.text.isBlank() && source.isNotBlank()) {
+                        decode(
+                            attentionMask = tokenized.attentionMask,
+                            encoderHidden = hidden,
+                            policy = effectivePolicy.copy(beamWidth = 1),
+                            constraints = emptyList(),
+                            strictConstraints = false
+                        )
+                    } else {
+                        first
+                    }
                     return if (
                         effectivePolicy.retryMissingRequiredTerms &&
-                        first.missingRequiredTargets.isNotEmpty()
+                        effectiveFirst.missingRequiredTargets.isNotEmpty()
                     ) {
                         val strictStarted = SystemClock.elapsedRealtime()
                         val strict = decode(
@@ -516,13 +530,13 @@ class HachimiOnnxTranslator(
                         strict.copy(
                             sourceTokenizationMs = sourceTokenizationMs,
                             encoderMs = encoderMs,
-                            decoderMs = first.decoderMs + strict.decoderMs,
+                            decoderMs = effectiveFirst.decoderMs + strict.decoderMs,
                             strictRetryCount = 1,
                             strictRetryMs = SystemClock.elapsedRealtime() - strictStarted,
-                            detokenizerMs = first.detokenizerMs + strict.detokenizerMs,
+                            detokenizerMs = effectiveFirst.detokenizerMs + strict.detokenizerMs,
                         )
                     } else {
-                        first.copy(
+                        effectiveFirst.copy(
                             sourceTokenizationMs = sourceTokenizationMs,
                             encoderMs = encoderMs,
                         )
@@ -689,14 +703,41 @@ class HachimiOnnxTranslator(
                 }
                 if (strictConstraints && constraint.required) hasMissingRequired = true
                 if (bestMatchedPrefix in 1 until bestMatchedVariant.size) {
-                    val shouldReplace = forcedToken < 0 ||
-                        constraint.required && !forcedRequired ||
-                        constraint.required == forcedRequired &&
-                        constraint.startBias > forcedStartBias
-                    if (shouldReplace) {
-                        forcedToken = bestMatchedVariant[bestMatchedPrefix]
-                        forcedRequired = constraint.required
-                        forcedStartBias = constraint.startBias
+                    val candidateToken = bestMatchedVariant[bestMatchedPrefix]
+                    if (bestMatchedPrefix >= 2) {
+                        val shouldReplace = forcedToken < 0 ||
+                            constraint.required && !forcedRequired ||
+                            constraint.required == forcedRequired &&
+                            constraint.startBias > forcedStartBias
+                        if (shouldReplace) {
+                            forcedToken = candidateToken
+                            forcedRequired = constraint.required
+                            forcedStartBias = constraint.startBias
+                        }
+                    } else {
+                        // bestMatchedPrefix == 1: Single token matched so far.
+                        // Do not hard-force to prevent prefix hijacking of shared single-token prefixes
+                        // (e.g. shared surnames like "Tống" in "Tống Đại Sơn" vs "Tống Huyền Thanh").
+                        // Instead, add as a strongly biased candidate so it wins when encoder attends to this entity,
+                        // but cannot override an entirely different entity where the candidate logit is deeply negative.
+                        val score = maxOf(
+                            constraint.startBias * if (strictConstraints && constraint.required) STRICT_START_BIAS_MULTIPLIER else 1.5f,
+                            PREFIX_CONTINUATION_BIAS
+                        )
+                        var existingIndex = -1
+                        for (index in 0 until biasedCount) {
+                            if (biasedTokens[index] == candidateToken) {
+                                existingIndex = index
+                                break
+                            }
+                        }
+                        if (existingIndex >= 0) {
+                            biasedScores[existingIndex] = maxOf(biasedScores[existingIndex], score)
+                        } else if (biasedCount < biasedTokens.size) {
+                            biasedTokens[biasedCount] = candidateToken
+                            biasedScores[biasedCount] = score
+                            biasedCount++
+                        }
                     }
                     return@forEach
                 }
@@ -724,13 +765,14 @@ class HachimiOnnxTranslator(
             }
             if (forcedToken >= 0) return forcedToken
 
+            val isEarlyStep = generated.size <= 1
             return selector.select(
                 logits = logits,
                 generated = generated,
                 repetitionPenalty = policy.repetitionPenalty,
                 noRepeatNgramSize = policy.noRepeatNgramSize,
                 eosToken = descriptor.eosTokenId,
-                eosPenalty = if (hasMissingRequired && !atSentenceEnd) STRICT_EOS_PENALTY else 0f,
+                eosPenalty = if (isEarlyStep) EARLY_EOS_PENALTY else if (hasMissingRequired && !atSentenceEnd) STRICT_EOS_PENALTY else 0f,
                 biasedTokens = biasedTokens,
                 biasedScores = biasedScores,
                 biasedCount = biasedCount
@@ -767,14 +809,41 @@ class HachimiOnnxTranslator(
                 }
                 if (strictConstraints && constraint.required) hasMissingRequired = true
                 if (bestMatchedPrefix in 1 until bestMatchedVariant.size) {
-                    val shouldReplace = forcedToken < 0 ||
-                        constraint.required && !forcedRequired ||
-                        constraint.required == forcedRequired &&
-                        constraint.startBias > forcedStartBias
-                    if (shouldReplace) {
-                        forcedToken = bestMatchedVariant[bestMatchedPrefix]
-                        forcedRequired = constraint.required
-                        forcedStartBias = constraint.startBias
+                    val candidateToken = bestMatchedVariant[bestMatchedPrefix]
+                    if (bestMatchedPrefix >= 2) {
+                        val shouldReplace = forcedToken < 0 ||
+                            constraint.required && !forcedRequired ||
+                            constraint.required == forcedRequired &&
+                            constraint.startBias > forcedStartBias
+                        if (shouldReplace) {
+                            forcedToken = candidateToken
+                            forcedRequired = constraint.required
+                            forcedStartBias = constraint.startBias
+                        }
+                    } else {
+                        // bestMatchedPrefix == 1: Single token matched so far.
+                        // Do not hard-force to prevent prefix hijacking of shared single-token prefixes
+                        // (e.g. shared surnames like "Tống" in "Tống Đại Sơn" vs "Tống Huyền Thanh").
+                        // Instead, add as a strongly biased candidate so it wins when encoder attends to this entity,
+                        // but cannot override an entirely different entity where the candidate logit is deeply negative.
+                        val score = maxOf(
+                            constraint.startBias * if (strictConstraints && constraint.required) STRICT_START_BIAS_MULTIPLIER else 1.5f,
+                            PREFIX_CONTINUATION_BIAS
+                        )
+                        var existingIndex = -1
+                        for (index in 0 until biasedCount) {
+                            if (biasedTokens[index] == candidateToken) {
+                                existingIndex = index
+                                break
+                            }
+                        }
+                        if (existingIndex >= 0) {
+                            biasedScores[existingIndex] = maxOf(biasedScores[existingIndex], score)
+                        } else if (biasedCount < biasedTokens.size) {
+                            biasedTokens[biasedCount] = candidateToken
+                            biasedScores[biasedCount] = score
+                            biasedCount++
+                        }
                     }
                     return@forEach
                 }
@@ -804,13 +873,14 @@ class HachimiOnnxTranslator(
                 return listOf(HachimiGreedySelector.ScoredToken(forcedToken, 0f))
             }
 
+            val isEarlyStep = generated.size <= 1
             return selector.selectTopK(
                 logits = logits,
                 generated = generated,
                 repetitionPenalty = policy.repetitionPenalty,
                 noRepeatNgramSize = policy.noRepeatNgramSize,
                 eosToken = descriptor.eosTokenId,
-                eosPenalty = if (hasMissingRequired && !atSentenceEnd) STRICT_EOS_PENALTY else 0f,
+                eosPenalty = if (isEarlyStep) EARLY_EOS_PENALTY else if (hasMissingRequired && !atSentenceEnd) STRICT_EOS_PENALTY else 0f,
                 biasedTokens = biasedTokens,
                 biasedScores = biasedScores,
                 biasedCount = biasedCount,
@@ -1179,7 +1249,12 @@ class HachimiOnnxTranslator(
                             }
                         }
                     }.trim()
-                    return cleanDetokenizedArtifacts(raw)
+                    val cleaned = cleanDetokenizedArtifacts(raw)
+                    return if (descriptor.id == HachimiOnnxModelRegistry.ENVIT5_MODEL_ID) {
+                        cleaned.replace(Regex("^(?:vi|en):\\s*", RegexOption.IGNORE_CASE), "")
+                    } else {
+                        cleaned
+                    }
                 }
             }
         }
@@ -1314,8 +1389,20 @@ class HachimiOnnxTranslator(
             }
 
             private fun modelFilePath(file: File): String {
-                if (!file.isFile) throw IOException("Missing NMT model file: ${file.name}")
-                return file.absolutePath
+                if (file.isFile) return file.absolutePath
+                val parent = file.parentFile
+                if (parent != null && parent.isDirectory) {
+                    val fallbackName = when (file.name) {
+                        "encoder_model.onnx" -> "encoder_model_quantized.onnx"
+                        "decoder_model_merged.onnx" -> "decoder_model_merged_quantized.onnx"
+                        else -> null
+                    }
+                    if (fallbackName != null) {
+                        val fallback = File(parent, fallbackName)
+                        if (fallback.isFile) return fallback.absolutePath
+                    }
+                }
+                throw IOException("Missing NMT model file: ${file.name}")
             }
 
             private fun inferenceThreadCount(context: Context): Int {
@@ -1412,6 +1499,8 @@ class HachimiOnnxTranslator(
         private const val MAX_START_BIAS = 6f
         private const val STRICT_START_BIAS_MULTIPLIER = 4f
         private const val STRICT_EOS_PENALTY = 12f
+        private const val EARLY_EOS_PENALTY = 30f
+        private const val PREFIX_CONTINUATION_BIAS = 15f
         private const val MIN_SOURCE_TOKENS = 32
         private const val MAX_SOURCE_TOKENS = 480
         private const val MAX_SAFE_SOURCE_TOKENS = 320
@@ -1716,6 +1805,7 @@ internal fun canonicalizeHachimiNameSources(
 internal fun restoreHachimiQuoteSkeleton(source: String, translated: String): String {
     val expected = source.filter(Char::isHachimiQuote).map(Char::normalizedHachimiQuote)
     if (expected.isEmpty()) return translated.filterNot(Char::isHachimiQuote)
+    if (translated.isBlank()) return ""
 
     val sourceTrimmed = source.trim()
     var value = translated.trim()
@@ -1830,12 +1920,29 @@ internal fun canonicalizeHachimiNameOutputs(
             val punct = repeated.groupValues[2]
             value = value.replaceRange(repeated.range, "$firstOccur$punct".trimEnd())
         }
+        val canonicalWords = canonical.split(Regex("\\s+")).filter(String::isNotBlank)
+        if (canonicalWords.size >= 2) {
+            val tailWordCounts = if (canonicalWords.size >= 3) listOf(2, 1) else listOf(1)
+            for (count in tailWordCounts) {
+                val tail = canonicalWords.takeLast(count).joinToString(" ")
+                val leadingEchoRegex = Regex(
+                    """(?<!\p{L})${Regex.escape(tail)}\s+(${Regex.escape(canonical)})(?!\p{L})""",
+                    RegexOption.IGNORE_CASE
+                )
+                value = leadingEchoRegex.replace(value, "$1")
+            }
+        }
         val trailingEcho = Regex(
-            "([.,!?;:]\\s*)${Regex.escape(canonical)}[.,!?;:]?\\s*$",
+            "([.,!?;:\"'”’»…—]+\\s*)${Regex.escape(canonical)}[.,!?;:\"'”’»…—]*\\s*$",
             RegexOption.IGNORE_CASE
         )
         val firstIdx = value.indexOf(canonical, ignoreCase = true)
-        if (trailingEcho.containsMatchIn(value) && firstIdx >= 0 && firstIdx < value.length - canonical.length - 4) {
+        val hasPrecedingOccurrence = firstIdx >= 0 && firstIdx < value.length - canonical.length - 4
+        val isAfterTerminalPunctuation = Regex(
+            """[.!?。！？][”’\"»)]*\s*${Regex.escape(canonical)}[.,!?;:\"'”’»…—]*\s*$""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(value)
+        if (trailingEcho.containsMatchIn(value) && (hasPrecedingOccurrence || isAfterTerminalPunctuation)) {
             value = trailingEcho.replace(value) { match -> match.groupValues[1].trimEnd() }
         }
         value

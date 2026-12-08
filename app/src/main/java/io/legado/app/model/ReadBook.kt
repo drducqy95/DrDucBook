@@ -613,12 +613,16 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
-    fun skipToPage(index: Int, success: (() -> Unit)? = null) {
+    fun skipToPage(
+        index: Int,
+        success: (() -> Unit)? = null,
+        preserveReadAloudPosition: Boolean = false,
+    ) {
         durChapterPos = curTextChapter?.getReadLength(index) ?: index
         callBack?.upContent {
             success?.invoke()
         }
-        curPageChanged()
+        curPageChanged(preserveReadAloudPosition = preserveReadAloudPosition)
         saveRead(true)
     }
 
@@ -671,17 +675,28 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     ) {
         callBack?.pageChanged()
         curTextChapter?.let {
-            if (BaseReadAloudService.isRun && it.isCompleted) {
+            val isServiceRunning = BaseReadAloudService.isRun || ReadAloud.isLocalSessionRunning
+            if (isServiceRunning && it.isCompleted) {
+                val serviceChapterIndex = if (ReadAloud.isLocalSessionRunning) {
+                    ReadAloud.localChapterIndex
+                } else {
+                    BaseReadAloudService.currentChapterIndex
+                }
                 if (shouldRestartReadAloudAfterContentLoad(
                         preserveReadAloudPosition = preserveReadAloudPosition,
-                        serviceChapterIndex = BaseReadAloudService.currentChapterIndex,
+                        serviceChapterIndex = serviceChapterIndex,
                         loadedChapterIndex = it.chapter.index,
                     )
                 ) {
+                    val isPaused = if (ReadAloud.isLocalSessionRunning) {
+                        ReadAloud.isLocalSessionPaused
+                    } else {
+                        BaseReadAloudService.pause
+                    }
                     if (isScroll && pageChanged) {
                         ReadAloud.pause(appCtx)
                     } else {
-                        readAloud(!BaseReadAloudService.pause)
+                        readAloud(!isPaused)
                     }
                 } else {
                     ReadAloud.syncLayout()
@@ -772,11 +787,14 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         )
     }
 
+    private fun isReadAloudOnChapter(chapterIndex: Int): Boolean =
+        (ReadAloud.isLocalSessionRunning && ReadAloud.localChapterIndex == chapterIndex) ||
+            (BaseReadAloudService.isRun && BaseReadAloudService.currentChapterIndex == chapterIndex)
+
     fun loadOrUpContent(success: (() -> Unit)? = null) {
         val curChapter = curTextChapter
         if (curChapter == null || !curChapter.isLayoutSizeMatch()) {
-            val preserveReadAloudPosition = BaseReadAloudService.isRun &&
-                    BaseReadAloudService.currentChapterIndex == durChapterIndex
+            val preserveReadAloudPosition = isReadAloudOnChapter(durChapterIndex)
             curTextChapter = null
             nextTextChapter = null
             prevTextChapter = null
@@ -972,14 +990,26 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     private fun startTranslationObserver(taskFlow: MutableStateFlow<TranslationChapterState>, book: Book, chapter: BookChapter) {
         val chapterIndex = chapter.index
         translationObserverJobs[chapterIndex]?.cancel()
+        ReadAloud.updateTranslationSpeechState(book.bookUrl, taskFlow.value)
 
         val job = launch {
             taskFlow.takeWhile { state ->
+                ReadAloud.updateTranslationSpeechState(book.bookUrl, state)
                 val displayState = isTranslationStateVisible(book, state)
                 when (state.status) {
                     TranslationChapterStatus.Translating -> {
                         state.mixedContent?.takeIf { displayState }?.let { mixed ->
-                            contentLoadFinish(book, chapter, mixed, upContent = true, resetPageOffset = false)
+                            contentLoadFinish(
+                                book,
+                                chapter,
+                                mixed,
+                                upContent = true,
+                                resetPageOffset = false,
+                                preserveReadAloudPosition = ReadAloud.isLocalTranslationStreamFor(
+                                    book.bookUrl,
+                                    chapterIndex,
+                                ),
+                            )
                         }
                         true
                     }
@@ -992,6 +1022,10 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                                 translated,
                                 upContent = true,
                                 resetPageOffset = false,
+                                preserveReadAloudPosition = ReadAloud.isLocalTranslationStreamFor(
+                                    book.bookUrl,
+                                    chapterIndex,
+                                ),
                             )
                         }
                         false
@@ -1005,6 +1039,10 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                                 mixed,
                                 upContent = true,
                                 resetPageOffset = false,
+                                preserveReadAloudPosition = ReadAloud.isLocalTranslationStreamFor(
+                                    book.bookUrl,
+                                    chapterIndex,
+                                ),
                             )
                         }
                         if (displayState && chapterIndex == durChapterIndex) upMsg(null)
@@ -1061,7 +1099,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             TranslationConstants.PROVIDER_NMT -> ReaderContentMode.NMT
             else -> ReaderContentMode.AI
         }
-        return when (val mode = book.getReaderContentMode(fallbackMode)) {
+        val resolved = when (val mode = book.getReaderContentMode(fallbackMode)) {
             ReaderContentMode.RAW -> originalContent
             ReaderContentMode.TRANSLATION -> {
                 TranslationManager.getPreferredCachedTranslation(
@@ -1082,26 +1120,10 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                 },
             )
 
-            ReaderContentMode.QUICK_TRANSLATOR -> resolveLocalReaderContent(
+            ReaderContentMode.QUICK_TRANSLATOR -> resolveQuickTranslationFallback(
                 book = book,
                 chapter = chapter,
-                originalContent = translationSource,
-                provider = TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
-                quickTranslationPackVersion = quickTranslationGateway.packVersionFor(
-                    book.getQuickTranslationPronounModeOverride(),
-                ),
-                translate = { source ->
-                    val scopedEntries = quickDictionaryGateway.getEffectiveEntries(book, translationSource)
-                    val scopedTerms = scopedEntries.mapNotNull { it.toQuickTranslationPair() }
-                    val scopedPhonetics = scopedEntries.mapNotNull { it.toQuickPhoneticPair() }
-                    quickTranslationGateway.translate(
-                        text = source,
-                        projectTerms = (scopedTerms + dictionaryGateway.getBookDictionaries(book).pairs)
-                            .distinctBy { it.original.trim() },
-                        customPhonetics = scopedPhonetics,
-                        pronounMode = book.getQuickTranslationPronounModeOverride(),
-                    )
-                },
+                originalContent = originalContent,
             )
 
             ReaderContentMode.GOOGLE,
@@ -1148,6 +1170,79 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                 }
             }
         }
+        if (book.getBilingualMode()) {
+            val srcLang = book.getDetectedSourceLanguage()
+                ?: io.legado.app.help.book.BilingualContentHelper.detectSourceLanguage(originalContent)
+            val tgtLang = TranslationConfig.llmTargetLanguage
+
+            // Rule "No False Bilingual": If source and target language are identical, return raw content directly
+            if (srcLang.equals(tgtLang, ignoreCase = true) && !srcLang.equals("auto", ignoreCase = true)) {
+                return originalContent
+            }
+
+            var translated = if (resolved != originalContent && !resolved.isNullOrBlank()) {
+                resolved
+            } else {
+                null
+            }
+
+            // If target translation is not cached yet: perform dynamic fallback
+            if (translated.isNullOrBlank()) {
+                if (srcLang.equals("zh", ignoreCase = true) || originalContent.any { it in '\u4e00'..'\u9fa5' }) {
+                    // Cặp zh -> vi: kích hoạt Quick Translator offline ~15ms
+                    translated = try {
+                        resolveQuickTranslationFallback(book, chapter, originalContent)
+                    } catch (e: Throwable) {
+                        AppLog.put("Bilingual Quick Translator fallback failed", e)
+                        null
+                    }
+                }
+            }
+
+            if (!translated.isNullOrBlank()) {
+                val style = io.legado.app.help.book.BilingualContentHelper.BilingualStyle.fromId(book.getBilingualStyle())
+                return io.legado.app.help.book.BilingualContentHelper.buildBilingualHtml(
+                    originalContent = originalContent,
+                    translatedContent = translated,
+                    style = style,
+                    sourceLang = srcLang,
+                    targetLang = tgtLang,
+                )
+            }
+
+            // Safe ultimate fallback: return original content
+            return originalContent
+        }
+        return resolved
+    }
+
+    private suspend fun resolveQuickTranslationFallback(
+        book: Book,
+        chapter: BookChapter,
+        originalContent: String,
+    ): String {
+        val translationSource = TranslationContentSanitizer.sanitize(originalContent)
+        return resolveLocalReaderContent(
+            book = book,
+            chapter = chapter,
+            originalContent = translationSource,
+            provider = TranslationConstants.PROVIDER_QUICK_TRANSLATOR,
+            quickTranslationPackVersion = quickTranslationGateway.packVersionFor(
+                book.getQuickTranslationPronounModeOverride(),
+            ),
+            translate = { source ->
+                val scopedEntries = quickDictionaryGateway.getEffectiveEntries(book, translationSource)
+                val scopedTerms = scopedEntries.mapNotNull { it.toQuickTranslationPair() }
+                val scopedPhonetics = scopedEntries.mapNotNull { it.toQuickPhoneticPair() }
+                quickTranslationGateway.translate(
+                    text = source,
+                    projectTerms = (scopedTerms + dictionaryGateway.getBookDictionaries(book).pairs)
+                        .distinctBy { it.original.trim() },
+                    customPhonetics = scopedPhonetics,
+                    pronounMode = book.getQuickTranslationPronounModeOverride(),
+                )
+            },
+        )
     }
 
     private suspend fun resolveLocalReaderContent(
@@ -1267,7 +1362,8 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                     }
                     if (upContent) callBack?.upContent(offset, !available && resetPageOffset)
                     curPageChanged(
-                        preserveReadAloudPosition = preserveReadAloudPosition,
+                        preserveReadAloudPosition =
+                            preserveReadAloudPosition || isReadAloudOnChapter(textChapter.chapter.index),
                     )
                     callBack?.contentLoadFinish()
                 }
@@ -1340,10 +1436,11 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
         kotlin.runCatching {
             val contentProcessor = ContentProcessor.get(book.name, book.origin)
-            val displayTitle = chapter.getDisplayTitle(
-                contentProcessor.getTitleReplaceRules(),
-                book.getUseReplaceRule()
-            )
+            val displayTitle = dynamicChapterTitle(book.bookUrl, chapter.index)
+                ?: chapter.getDisplayTitle(
+                    contentProcessor.getTitleReplaceRules(),
+                    book.getUseReplaceRule()
+                )
             val contents = contentProcessor
                 .getContent(book, chapter, content, includeTitle = false)
             val textChapter = ChapterProvider.getTextChapterAsync(
@@ -1373,7 +1470,9 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                         callBack?.onLayoutPageCompleted(index, page)
                     }
                     if (upContent) callBack?.upContent(offset, !available && resetPageOffset)
-                    curPageChanged()
+                    curPageChanged(
+                        preserveReadAloudPosition = isReadAloudOnChapter(textChapter.chapter.index),
+                    )
                     callBack?.contentLoadFinish()
                 }
 

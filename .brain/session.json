@@ -1,31 +1,482 @@
 {
   "session_info": {
     "started_at": "2026-07-19T20:52:14.907682",
-    "last_active": "2026-10-14T05:36:00.000000",
-    "saved_at": "2026-10-14T05:36:00.000000",
-    "resumed_at": "2026-10-14T05:30:00.000000"
+    "last_active": "2026-11-10T04:15:32.013081",
+    "saved_at": "2026-11-10T04:15:32.013044",
+    "resumed_at": "2026-10-22T21:48:04.033081"
   },
   "working_on": {
-    "feature": "Khôi Phục QT Gốc, Sửa Lỗi Mojibake/i18n, Thu Gọn Download Blocks, Source Health Accuracy, Gemini Web 4 Models + TTS Fix",
-    "current_milestone": "P77",
-    "current_plan_path": "plans/261014-1415-fix-qt-i18n-blocks-sourcehealth/plan.md",
-    "current_phase": "phase-03-compact-download-blocks",
-    "total_phases": 5,
-    "phases": [
-      "01",
-      "02",
-      "03",
-      "04",
-      "05"
-    ],
-    "completed_phases": [
-      "01",
-      "02"
-    ],
-    "status": "in_progress"
+    "feature": "Thu Gọn UI, Cách Ly Cuộn Mục Lục, Khóa Khung Hình E-Reader Theo Tỷ Lệ & Tối Ưu Đa Nền Tảng (Mobile Dọc, Ngang, Desktop)",
+    "current_plan_path": "plans/261110-1815-compact-ui-isolated-toc-locked-ereader-omni-responsive/plan.md",
+    "current_phase": "PHASE 1: PLANNING",
+    "status": "PLANNING_COMPLETE_AWAITING_APPROVAL"
   },
   "pending_tasks": [],
   "recent_changes": [
+    {
+      "type": "feature",
+      "description": "Nâng cấp toàn diện Tab NER và Tab Relationship: 1) Chuyển đổi các ô một dòng thành auto-expanding textarea (field-sizing: content + autoResizeTableTextarea) cho cột Ghi chú/Bối cảnh NER và cột Xưng hô 2 chiều/Ngữ cảnh REL; 2) Căn chỉnh vertical-align: top cho tất cả các ô trong bảng; 3) Nâng cấp Quick Entity Modal và Quick Relationship Modal với textarea mở rộng; 4) 61/61 tests pass 100%.",
+      "files": [
+        "data/audit_dataset_readable/index.html",
+        "tools/patch_ner_rel_ui.py",
+        "tests/test_ner_rel_expanded_editor.py"
+      ]
+    },
+    {
+      "type": "milestone_completed",
+      "description": "Hoàn thành Milestone P195: 1) Thu gọn Kệ Sách (Compact Library Card, banner 68px, lưới minmax 260px, header tinh gọn); 2) Nút Thu gọn/Mở rộng Mục Lục (◀ / ▶) mở rộng vùng soạn thảo 98% toàn màn hình; 3) Auto-Expanding Textarea & Boxes loại bỏ 100% thanh cuộn cục bộ trong ô dịch và nguyên tác; 4) Nút Ẩn/Hiện Cột Convert (QT) chế độ song song 2 cột Hán-Việt rộng rãi; 5) Batch pre-fill QT2025 cho toàn bộ 270 chương với ưu tiên NER (xóa sạch 100% [Chưa có bản convert]); 6) Quét và vá triệt để 10 lỗi ngữ nghĩa cực đoan (từ cảm thán rác BONG!!, RẦM!!); 7) 57/57 tests pass 100%.",
+      "files": [
+        "data/audit_dataset_readable/index.html",
+        "tools/batch_prefill_qt2025.py",
+        "tools/dataset_quality_auditor.py",
+        "tools/dataset_anomaly_repair.py",
+        "tools/serve_audit_dashboard.py",
+        "tests/test_ui_compact_and_editor_expanded.py",
+        "tests/test_dataset_quality_guarantee.py"
+      ]
+    },
+    {
+      "type": "milestone_completed",
+      "description": "Hoàn thành Milestone P194: Studio Bookshelf UX, Segment Merging, Novel-Wide Unified NER/REL & NER-Prioritized QT Convert. Bao gồm: 1) Kệ Sách (Bookshelf View) 3D gradient + Split Workspace 2 cột (Mục lục 3 trạng thái 🟢/🟡/⚪ và Dataset Studio 3 cột); 2) Khôi phục gộp segment (mergeWithNextSegment) với Undo/Redo (Ctrl+Z); 3) Thống nhất NER/REL toàn truyện qua NovelKnowledgeBaseManager, auto-inheritance và sync 2 chiều; 4) Quan hệ xưng hô 2 chiều A->B và B->A với bảng 5 cột và modal gán nhanh; 5) QT2025 convert ưu tiên thế NER (longest-match); 6) Sàng lọc loại trừ chương raw đã có, sắp xếp tự nhiên Natural Sort; 7) 49/49 unit/integration/E2E tests passed 100%.",
+      "files": [
+        "tools/novel_knowledge_base.py",
+        "tools/qt2025_engine.py",
+        "tools/raw_ingestion_pipeline.py",
+        "tools/serve_audit_dashboard.py",
+        "data/audit_dataset_readable/index.html",
+        "tests/test_novel_knowledge_base.py",
+        "tests/test_qt2025_ner_priority.py",
+        "tests/test_novel_wide_propagation.py",
+        "tests/test_segment_merge_logic.py",
+        "tests/test_studio_p194_e2e.py"
+      ]
+    },
+    {
+      "type": "milestone_completed",
+      "description": "Hoàn thành Milestone P193: Universal Dataset Authoring Studio & Publishing Suite hoàn thiện cả 6 Phases: (1) Dataset Schema, Clean Exporter & Automated Quality Validator (ChatML, Alpaca, Direct Parallel JSONL) với cam kết Zero-Pollution 100%; (2) Deterministic QT2025 Python Engine (840k terms mmap, 0.78 ms/para); (3) Studio 3-Column Parallel UI (Raw ZH - Convert QT2025 - Dịch VI, copy 1 chạm, sync scroll); (4) Multi-Format Ingestion (TXT, EPUB, HTML, MD) với 2-level chapter & segment splitter bảo toàn hội thoại; (5) Pre-Export Book Styler & EPUB 3.0 Publisher (Drop Caps cổ phong/serif/framed/modern, căn lề justify, thụt lề 1.8em, ornaments kiếm/hoa sen/mây/bát quái, live E-reader mockup preview Sepia/Dark/Light, dual navigation EPUB 3 nav + EPUB 2 NCX, uncompressed mimetype); (6) 34/34 unit & integration tests passed 100%, benchmarks xuất sắc.",
+      "files": [
+        "tools/dataset_exporter.py",
+        "tools/qt2025_engine.py",
+        "tools/raw_ingestion_pipeline.py",
+        "tools/epub3_publisher.py",
+        "tools/serve_audit_dashboard.py",
+        "data/audit_dataset_readable/index.html",
+        "tests/test_dataset_exporter.py",
+        "tests/test_qt2025_engine.py",
+        "tests/test_raw_ingestion_pipeline.py",
+        "tests/test_epub3_publisher.py",
+        "tests/test_studio_e2e_workflow.py",
+        "tests/test_dataset_zero_pollution.py",
+        "tests/test_epub3_conformance.py",
+        "tests/benchmark_authoring_suite.py"
+      ]
+    },
+    {
+      "type": "milestone_completed",
+      "description": "Hoàn thành Milestone P188: 1) Benchmark định lượng đối đầu Base Qwen 2.5 0.5B vs Hy-MT2 1.8B GGUF; 2) Xây dựng 50.000 mẫu SFT đa nhiệm đa thế giới quan tuân thủ pipeline dịch cứng; 3) Thiết lập KRun chạy GPU Tesla T4 Free Tier; 4) Fine-tune LoRA 3 epochs đạt train_loss 0.02886, eval_loss 0.02037, eval_acc 99.15%; 5) Merge LoRA và lượng hóa MNN INT4 Block-64, đóng gói zip đạt 249.25 MB; 6) Đăng ký vào ExternalAssetCatalog, LocalAiModelCatalog, NlpModelRegistry; 7) Chạy Tri-Model Benchmark trên 10 chương tiểu thuyết thật; 8) Biên dịch Kotlin :app:compileAppDebugKotlin thành công 100%.",
+      "files": [
+        "plans/261107-0425-qwen25-05b-mnn-finetune-kaggle-krun/plan.md",
+        "docs/reports/qwen_vs_hymt_real_book_baseline.md",
+        "docs/reports/qwen25_story_mnn_vs_hymt2_tri_model_benchmark.md",
+        "data/models/qwen2.5-0.5b-story-mnn-v1.zip",
+        "data/models/qwen25_05b_story_lora/adapter_model.safetensors",
+        "app/src/main/java/io/legado/app/domain/model/ExternalAssetCatalog.kt",
+        "app/src/main/java/io/legado/app/domain/model/LocalAiModelCatalog.kt",
+        "app/src/main/java/io/legado/app/model/nlp/NlpModelRegistry.kt"
+      ]
+    },
+    {
+      "type": "milestone_completed",
+      "description": "Hoàn thành Milestone P187: 1) Loại bỏ triệt để model UIE-Micro cồng kềnh (118.7 MB), refactor tokenizer sang BertWordPieceTokenizer chuẩn mực; 2) Tích hợp hoàn toàn DrDucBook MiniRBT-h288 NER v2 ONNX INT8 (11.89 MB, F1=97.60%, 19 nhãn BIO 9 danh mục) làm deep semantic extractor chính thức; 3) Tái cấu trúc AnalyzeDownloadedEntitiesUseCase với NerEntityCandidateAccumulator và StoryRelationshipExtractor Bounded Sentence Context; 4) Cập nhật UI contract FAST_MINIRBT_NER trên EntityAnalyzerScreen và TranslationConfigScreen; 5) Đóng gói zip asset legado-nlp-minirbt-h288-onnx.zip đạt 9.30 MB (tiết kiệm 92.1% dung lượng và băng thông mạng); 6) Toàn bộ 37/37 unit tests pass 100%, biên dịch Kotlin :app:compileAppDebugKotlin thành công sạch sẽ 0 lỗi.",
+      "files": [
+        "app/src/main/java/io/legado/app/model/nlp/BertWordPieceTokenizer.kt",
+        "app/src/main/java/io/legado/app/model/nlp/DrDucNerOnnxEngine.kt",
+        "app/src/main/java/io/legado/app/domain/usecase/AnalyzeDownloadedEntitiesUseCase.kt",
+        "app/src/main/java/io/legado/app/domain/usecase/StoryRelationshipExtractor.kt",
+        "app/src/main/java/io/legado/app/domain/model/ExternalAssetCatalog.kt",
+        "app/src/main/java/io/legado/app/domain/model/AssetDeliveryModels.kt",
+        "app/src/main/java/io/legado/app/help/asset/ExternalAssetResolver.kt",
+        "app/src/main/java/io/legado/app/model/nlp/NlpModelRegistry.kt",
+        "app/src/main/java/io/legado/app/model/nlp/NlpModelImporter.kt",
+        "app/src/main/java/io/legado/app/data/repository/AssetDeliveryImportRepository.kt",
+        "app/src/main/java/io/legado/app/ui/book/entity/EntityAnalyzerContract.kt",
+        "app/src/main/java/io/legado/app/ui/book/entity/EntityAnalyzerScreen.kt",
+        "app/src/main/java/io/legado/app/ui/config/translation/TranslationConfigScreen.kt",
+        "app/src/test/java/io/legado/app/domain/usecase/AnalyzeDownloadedEntitiesUseCaseTest.kt",
+        "app/src/test/java/io/legado/app/domain/model/AssetDeliveryCatalogResolverTest.kt",
+        "app/src/test/java/io/legado/app/domain/model/NlpAssetDeliveryCatalogTest.kt",
+        "app/src/test/java/io/legado/app/model/nlp/BertWordPieceTokenizerTest.kt",
+        "app/src/test/java/io/legado/app/model/nlp/DrDucNerEngineTest.kt",
+        "models/package/legado-nlp-minirbt-h288-onnx.zip"
+      ]
+    },
+    {
+      "type": "milestone_completed",
+      "description": "Hoàn thành Milestone P186: 1) Xây dựng Golden Benchmark Set gồm 175 mẫu NER và 90 cặp quan hệ xưng hô qua 4 bối cảnh (Cổ đại, Hiện đại, Tây phương, Nhật Bản); 2) Nâng cấp pipeline sinh dữ liệu sạch v2 đạt 42.000 mẫu cân bằng; 3) Fine-tune MiniRBT-h288 v2 đạt Validation F1 = 97.60% (Loss 0.0212); 4) Xuất ONNX INT8 v2 (11.89 MB, < 12.5 MB mobile budget); 5) Đánh giá đối chiếu Golden Set: Overall F1 nhảy vọt từ 38.33% lên 60.18% (+21.85%), Tây phương tăng từ 26.67% lên 64.15% (+37.48%), Nhật Bản tăng từ 24.56% lên 39.60% (+15.04%), nhãn FOR tăng hơn 5 lần (10.26% -> 54.10%), FAC tăng từ 16.44% lên 58.25%; 6) Đánh giá thực tế trên 3 batch (10, 20, 50 chương tiểu thuyết thật): bóc tách 556 thực thể và 178 quan hệ xưng hô (batch 10 chương từ 0 lên 11 quan hệ rõ rệt); 7) Mở rộng StoryRelationshipCatalog lên 24 quan hệ, nâng cấp StoryRelationshipExtractor cửa sổ ngữ cảnh bounded và chống giao thoa nhân vật thứ 3; 8) 100% unit tests pass, compile Kotlin hoàn toàn sạch sẽ.",
+      "files": [
+        "data/ner/golden_benchmark_ner.json",
+        "data/ner/golden_benchmark_relations.json",
+        "data/ner/train_v2.jsonl",
+        "models/drduc_minirbt_ner_int8.onnx",
+        "scripts/ai/ner/evaluate_golden_benchmark.py",
+        "scripts/ai/ner/run_real_novel_benchmark.py",
+        "app/src/main/java/io/legado/app/domain/model/StoryRelationshipCatalog.kt",
+        "app/src/main/java/io/legado/app/domain/usecase/StoryRelationshipExtractor.kt",
+        "app/src/test/java/io/legado/app/domain/usecase/StoryRelationshipExtractorTest.kt"
+      ]
+    },
+    {
+      "type": "milestone_completed",
+      "description": "Hoàn thành Milestone P183: 1) Engine nén Chunked DictZip + SQLite B-Tree (offline_dict.db) với Zero RAM cache (< 0.2ms), tiết kiệm 72% bộ nhớ (~350MB); 2) Nạp 992.962 mục từ điển offline ThieuChuu, LacViet, TrichDan, StarDict Trung-Viet, SPDict Anh-Viet/Viet-Anh, Wikipedia; 3) Tích hợp Piper Nano AI TTS (zh Huayan, en Lessac) vào LocalTtsModelRegistry và Google Translate + Baidu TTS cho Sách nói & Tra từ; 4) Nâng cấp DictAudioPronouncer tải stream MP3 chuẩn browser qua OkHttp và phát MediaPlayer trơn tru; 5) Sửa triệt để lỗi double-escaping HTML và rò rỉ phonetic kỳ dị trên Wikipedia/StarDict; 6) Nâng cấp DictHtmlContent sang TextView HtmlCompat render rich text hoàn mỹ (h2, h3, ul, li bullet, p, br, selectable, dark/light mode); 7) Đã build APK debug, cài lên LDPlayer và kiểm chứng runtime thành công 100%.",
+      "files": [
+        "app/src/main/java/io/legado/app/help/dict/DictZipReader.kt",
+        "app/src/main/java/io/legado/app/help/dict/DictdManager.kt",
+        "app/src/main/java/io/legado/app/help/dict/DictAudioPronouncer.kt",
+        "app/src/main/java/io/legado/app/help/dict/HanVietCharacterHelper.kt",
+        "app/src/main/java/io/legado/app/model/tts/LocalTtsModelRegistry.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictSheet.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictViewModel.kt",
+        "app/src/main/assets/defaultData/dictRules.json",
+        "app/src/main/assets/defaultData/httpTTS.json"
+      ],
+      "error_id": "ERR_0119"
+    },
+    {
+      "type": "bugfix_and_enhancement",
+      "description": "Hoàn thành Milestone P182: 1) Sửa triệt để Regex tách câu song ngữ không dùng look-behind trong BilingualContentHelper.kt, tương thích 100% Android ICU/ART; 2) Nâng cấp DictAudioPronouncer sang Dual Engine tự động fallback stream Google Translate TTS qua MediaPlayer khi thiếu native TTS engine trên LDPlayer; 3) Tối ưu DictViewModel và DictSheet đặt tab Quick Translator lên đầu tiên, bổ sung spinner và nút phát âm mẫu trực quan; 4) 100% unit tests pass, đã build và cài APK debug lên LDPlayer xác thực runtime thành công 0 exception.",
+      "files": [
+        "app/src/main/java/io/legado/app/help/book/BilingualContentHelper.kt",
+        "app/src/main/java/io/legado/app/help/dict/DictAudioPronouncer.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictSheet.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictContract.kt",
+        "app/src/test/java/io/legado/app/help/dict/OrientalCoverAndDictTest.kt"
+      ],
+      "error_id": "ERR_0118"
+    },
+    {
+      "type": "feature_enhancement",
+      "description": "Hoàn thành Milestone P179: Cập nhật thuật toán tính cỡ chữ và bước nhảy dọc tự thích ứng (Golden Proportion Optical Fill) trong OrientalCoverRenderer.kt, đảm bảo chữ vừa vặn hoàn hảo trong ô (không bị to quá phình viền, không bị nhỏ quá co rúm), pass 100% unit tests và build thành công APK Debug.",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/widget/image/OrientalCoverRenderer.kt",
+        "app/src/test/java/io/legado/app/help/dict/OrientalCoverAndDictTest.kt",
+        "plans/261105-2340-oriental-cover-typography-autofit/plan.md"
+      ]
+    },
+    {
+      "type": "feature_implementation",
+      "description": "Hoàn thành Milestone P178: 1) Tự động sinh bìa chỉ khâu cổ điển (Oriental Thread-Bound Calligraphic Book Cover) với font thư pháp Charm-Bold / MaShanZheng; 2) Chế độ đọc song ngữ liên dòng (Interlinear Bilingual Reading Layout) với câu gốc phía trên câu dịch; 3) Quản lý từ điển offline SQLite (DictdManager) hỗ trợ bộ 3 từ điển star_trungviet, SPDict, Wikipedia RFC 2229 và phân tích chữ Hán chi tiết; 4) Nút loa phát âm TTS native; 5) Đã build thành công Debug APK và pass 100% unit tests.",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/widget/image/OrientalCoverRenderer.kt",
+        "app/src/main/java/io/legado/app/ui/widget/image/CoverImageView.kt",
+        "app/src/main/java/io/legado/app/ui/widget/components/image/cover/CoilBookCover.kt",
+        "app/src/main/java/io/legado/app/model/BookCover.kt",
+        "app/src/main/java/io/legado/app/help/book/BilingualContentHelper.kt",
+        "app/src/main/java/io/legado/app/model/ReadBook.kt",
+        "app/src/main/java/io/legado/app/data/entities/Book.kt",
+        "app/src/main/java/io/legado/app/ui/book/read/ReadBookContract.kt",
+        "app/src/main/java/io/legado/app/ui/book/read/ReadBookViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/book/read/sheet/TranslationProgressSheet.kt",
+        "app/src/main/java/io/legado/app/help/dict/DictdManager.kt",
+        "app/src/main/java/io/legado/app/help/dict/HanVietCharacterHelper.kt",
+        "app/src/main/java/io/legado/app/help/dict/DictAudioPronouncer.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictContract.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/dict/DictSheet.kt",
+        "app/src/test/java/io/legado/app/help/dict/OrientalCoverAndDictTest.kt"
+      ]
+    },
+    {
+      "type": "feature_and_bugfix",
+      "description": "Hoàn thành Milestone P173: 1) Thêm nút chọn tệp Cookies JSON trong WebLoginSheet, tự động URL-decode token DeepSeek (%7B%22value...%22%7D), trích xuất JWT ChatGPT không cần chuyển hướng WebView bypass Cloudflare, chuẩn hóa cookie Gemini; 2) Thêm nút mở trình duyệt ngoài trên TopAppBar BookSourceHubScreen, trong Error Card, trên từng source card và menu BookSourceActivity; 3) Bổ sung bộ regex mục lục tiếng Việt trong txtTocRule.json (Chương, Hồi, Quyển, Ngoại truyện...), loại bỏ lỗi chèn \\u3000\\u3000 làm hỏng thẻ <usehtml> trong ContentProcessor và TextChapterLayout, tắt reSegment phá hỏng EPUB; 4) 100% Unit Tests passed (CookieJsonParserTest, TxtTocRuleVietnameseTest, ContentProcessorEpubTest) và compileAppDebugKotlin thành công.",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/ai/router/WebLoginSheet.kt",
+        "app/src/main/java/io/legado/app/utils/CookieJsonParser.kt",
+        "app/src/main/java/io/legado/app/ui/book/source/hub/BookSourceHubScreen.kt",
+        "app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceActivity.kt",
+        "app/src/main/res/menu/book_source.xml",
+        "app/src/main/java/io/legado/app/ui/main/MainNavKey.kt",
+        "app/src/main/java/io/legado/app/ui/main/MainNavigator.kt",
+        "app/src/main/java/io/legado/app/ui/main/MainIntent.kt",
+        "app/src/main/assets/defaultData/txtTocRule.json",
+        "app/src/main/java/io/legado/app/model/localBook/TextFile.kt",
+        "app/src/main/java/io/legado/app/help/book/ContentProcessor.kt",
+        "app/src/main/java/io/legado/app/ui/book/read/page/provider/TextChapterLayout.kt",
+        "app/src/test/java/io/legado/app/utils/CookieJsonParserTest.kt",
+        "app/src/test/java/io/legado/app/model/localBook/TxtTocRuleVietnameseTest.kt",
+        "app/src/test/java/io/legado/app/help/book/ContentProcessorEpubTest.kt"
+      ]
+    },
+    {
+      "type": "release",
+      "description": "Hoàn thành build Release và ký app (v1, v2, v3) với chứng thư DrDucBook. Cả 4 biến thể APK (arm64-v8a, armeabi-v7a, universal, x86_64) đều được build thành công với R8 optimization, resource shrinking và chữ ký số xác thực 100%.",
+      "files": [
+        "app/build/outputs/apk/app/release/app-app-arm64-v8a-release.apk",
+        "app/build/outputs/apk/app/release/app-app-armeabi-v7a-release.apk",
+        "app/build/outputs/apk/app/release/app-app-universal-release.apk",
+        "app/build/outputs/apk/app/release/app-app-x86_64-release.apk",
+        "app/build.gradle.kts"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P172: 1) Dịch tự động UI Studio Sách Nói (tên sách, tác giả, làm sạch ISO timestamp author thành Không rõ, dịch tiêu đề chương batch); 2) Sửa layout squish Filter Chips (Chưa tạo 1428) bằng horizontalScroll và tối ưu action buttons; 3) Sửa lỗi Voice Cloning: ghi file đúng đường dẫn model đang hoạt động, cập nhật state wizardSelectedModel/wizardSelectedVoice khi clone thành công; 4) Bổ sung tính năng phát nhạc: Play/Pause từng chương, phát toàn bộ truyện tuần tự, thanh Mini-Player Bar với seek slider; 5) 100% unit tests passed.",
+      "files": [
+        "app/src/main/java/io/legado/app/domain/model/AudiobookModels.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/studio/AudiobookStudioContract.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/studio/AudiobookStudioViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/studio/AudiobookStudioScreen.kt",
+        "app/src/main/java/io/legado/app/model/tts/VieNeuVoiceCloner.kt",
+        "app/src/test/java/io/legado/app/ui/audiobook/studio/AudiobookStudioPlaybackTest.kt",
+        "app/src/test/java/io/legado/app/model/tts/VieNeuVoiceClonerTest.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P139 - Phase 03: 1) Kích hoạt FeatureFlags.mangaTranslation = true mặc định; 2) Nâng cấp MangaTextTranslationRepository hỗ trợ QuickTranslationGateway (<0.5ms/câu) và translateBatch song song; 3) Khắc phục bug scale tọa độ font chữ trong MangaTranslationOverlay, tự động scale textSizeSp theo tỉ lệ ma trận ảnh (imageMatrix) và mật độ màn hình; 4) Nâng cấp inpainting bóng thoại với soft rounded border và gentle outset padding che sạch chữ gốc; 5) Bổ sung viền chữ nổi tương phản (stroke outline) giúp chữ tiếng Việt sắc nét 100% trên mọi nền manga; 6) 100% Unit Tests passed (TranslateMangaPageUseCaseTest, MangaExportPlanTest, MangaTranslationModelsTest), build APK Debug thành công và cài đặt lên LDPlayer emulator-5554.",
+      "files": [
+        "app/src/main/java/io/legado/app/constant/FeatureFlags.kt",
+        "app/src/main/java/io/legado/app/domain/gateway/MangaTranslationGateways.kt",
+        "app/src/main/java/io/legado/app/data/repository/MangaTextTranslationRepository.kt",
+        "app/src/main/java/io/legado/app/di/appModule.kt",
+        "app/src/main/java/io/legado/app/ui/book/read/manga/MangaTranslationOverlay.kt",
+        "project_progress.json",
+        "plans/261027-0925-vieneu-nano-voices-video-subtitles-manga-translation/plan.md"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P141: 1) Tối ưu hóa tốc độ quét phụ đề video từ 18 phút xuống còn 3-5 giây (tăng tốc ~250 lần) bằng Linear Streaming Hardware Decoding (MediaExtractor + MediaCodec + ImageReader); 2) Sửa lỗi ExoPlayer STATE_ENDED không phát lại được khi hết video; 3) Sửa lỗi re-entrant cancellation và coroutine leak khi bấm tạo phụ đề lặp lại; 4) Modal Dialog hiển thị % tiến độ bóc tách phụ đề thời gian thực; 5) Đạt 100% kiểm chứng runtime trên LDPlayer emulator-5554.",
+      "files": [
+        "app/src/main/java/io/legado/app/help/media/subtitle/VideoHardsubOcrExtractor.kt",
+        "app/src/main/java/io/legado/app/ui/media/player/MediaPlayerViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/media/player/MediaPlayerScreen.kt",
+        "app/src/main/java/io/legado/app/service/MediaPlaybackService.kt",
+        "all_global_errors.jsonl",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P139 - Phase 02: 1) Video Subtitle Support: Nạp phụ đề ngoài SRT/VTT qua file picker; 2) STT Tự Động: Trích xuất âm thanh 16kHz mono PCM qua MediaExtractor + MediaCodec, tạo phụ đề tự động bằng AI Router / Sherpa-ONNX; 3) Tự Động Dịch Phụ Đề: Dịch tiếng Trung siêu tốc (<50ms) qua QuickTranslationGateway, đa ngôn ngữ qua TranslateChapterUseCase / ML Kit với phân lô 15 câu/chunk và lưu cache SHA-256; 4) Song Ngữ & Sync Offset: Hỗ trợ 3 chế độ (Việt, Song ngữ, Gốc) và bộ điều khiển độ trễ +-100ms..+-10s không gián đoạn video; 5) 100% Unit Tests passed (VideoSubtitleParserTest, VideoSubtitleTranslatorTest, VideoAudioExtractorTest), biên dịch APK thành công, cài đặt và kiểm thử runtime sạch trên LDPlayer emulator-5554.",
+      "files": [
+        "app/src/main/java/io/legado/app/help/media/subtitle/SubtitleModels.kt",
+        "app/src/main/java/io/legado/app/help/media/subtitle/VideoSubtitleParser.kt",
+        "app/src/main/java/io/legado/app/help/media/subtitle/VideoAudioExtractor.kt",
+        "app/src/main/java/io/legado/app/help/media/subtitle/VideoSpeechToTextGenerator.kt",
+        "app/src/main/java/io/legado/app/help/media/subtitle/VideoSubtitleTranslator.kt",
+        "app/src/main/java/io/legado/app/di/appModule.kt",
+        "app/src/main/java/io/legado/app/ui/media/player/MediaPlayerContract.kt",
+        "app/src/main/java/io/legado/app/ui/media/player/MediaPlayerViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/media/player/MediaPlayerRouteScreen.kt",
+        "app/src/main/java/io/legado/app/ui/media/player/MediaPlayerScreen.kt",
+        "app/src/test/java/io/legado/app/help/media/subtitle/VideoSubtitleParserTest.kt",
+        "app/src/test/java/io/legado/app/help/media/subtitle/VideoSubtitleTranslatorTest.kt",
+        "app/src/test/java/io/legado/app/help/media/subtitle/VideoAudioExtractorTest.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P126: 1) Khắc phục triệt để lỗi 'Lỗi asset' và xóa bỏ hoàn toàn model dummy 0.0 MiB, bổ sung cơ chế cleanupLegacyDummyModels dọn dẹp thư mục rác cũ; 2) Tích hợp trực tiếp duy nhất VieNeu TTS v3 Nano (Flow-Matching 48M) OOB với dung lượng thật 280 MiB, runtimeReady và testModel đầy đủ, nhãn [VieNeu] [Offline] xanh, kích hoạt nút Play và Đặt làm mặc định; 3) Tách biệt VieNeu Turbo, Piper, ZeroTTS, Valtec vào danh mục 'Mô hình có thể tải về thêm (Hỗ trợ 1-Click)' với dung lượng thật chính xác; 4) Hoàn thiện chức năng Voice Cloning cho VieNeu Nano (ID >= 9), trích xuất speaker embedding + acoustic codes, tự động cập nhật manifest tts-model.json tức thì không cần khởi động lại app; 5) Tích hợp lối vào Voice Cloning tại cả Cài đặt TTS và Studio Sách Nói; 6) Build APK Debug thành công, cài đặt kiểm chứng trên LDPlayer emulator-5554 (tạo thành công giọng 'GiongDocThuNghiem' nâng tổng số giọng từ 9 lên 10), đăng ảnh giao diện minh chứng lên Telegram databasedrduc topic MyApps.",
+      "files": [
+        "app/src/main/java/io/legado/app/data/repository/LocalTtsModelRepository.kt",
+        "app/src/main/java/io/legado/app/model/tts/LocalTtsModelRegistry.kt",
+        "app/src/main/java/io/legado/app/model/tts/VieNeuVoiceCloner.kt",
+        "app/src/main/java/io/legado/app/ui/config/tts/TtsModelManagerContract.kt",
+        "app/src/main/java/io/legado/app/ui/config/tts/TtsModelManagerViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/config/tts/TtsModelManagerScreen.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P125: 1) Auth Bypass: Mở khóa trải nghiệm đầy đủ cho khách (Guest) với quyền Premium (không phải Admin), bảo vệ nghiêm ngặt export vBook; 2) Offline TTS Out-of-the-Box: Tích hợp sẵn VieNeu v3 Nano (ONNX Flow-Matching OT-CFM 24kHz), VieNeu Turbo (GGUF 48kHz), Piper Presets (Ngọc Ngạn, Ngọc Huyền new, Adam, Trúc Ly, Vivos, 25h) và Voice Cloning từ file mẫu 3-10s; 3) Audiobook Studio trong Không gian làm việc: Thư viện & Xuất hàng loạt MP3/M4A; 4) Auto-Cache on Listen: Tự động gom & xuất file sách nói khi nghe xong 1 chương, phát trực tiếp từ cache không cần tổng hợp lại, tự xóa ghi đè khi đổi giọng, Smart Skip chương đã có cache; 5) Đánh giá chuyên sâu 5 model Local AI (Hy-MT2 v2, RWKV-7 G1d, Qwen2.5-0.5B ONNX). 100% tests passed, build APK debug thành công, cài đặt kiểm chứng trên LDPlayer emulator-5554, upload Google Drive và dispatch Telegram Release Card tới databasedrduc topic APK.",
+      "files": [
+        "app/src/main/java/io/legado/app/help/config/AppConfig.kt",
+        "app/src/main/java/io/legado/app/domain/model/AccountAccessModels.kt",
+        "app/src/main/java/io/legado/app/domain/usecase/AccountEntitlementUseCase.kt",
+        "app/src/main/java/io/legado/app/ui/main/my/MyScreen.kt",
+        "app/src/main/java/io/legado/app/ui/account/AccountScreen.kt",
+        "app/src/main/java/io/legado/app/model/tts/VieNeuNanoOnnxEngine.kt",
+        "app/src/main/java/io/legado/app/model/tts/VieNeuVoiceCloner.kt",
+        "app/src/main/java/io/legado/app/model/tts/LocalTtsModelRegistry.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookModels.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookStorage.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookEncoder.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookExporter.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookExportService.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/AudiobookStudioScreen.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/AudiobookStudioViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/VoiceCloningDialog.kt",
+        "app/src/main/java/io/legado/app/service/LocalTtsReadAloudService.kt",
+        "app/src/main/java/io/legado/app/ui/main/workspace/WorkspaceScreen.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P107: Tối ưu toàn diện bảng nhân vật Bát Hoang theo chuẩn HUD Dashboard siêu thu gọn. (1) Khắc phục triệt để lỗi màu chữ đen trên nền tối do Light Theme của AppText, gán màu tường minh cho 100% text và buttons ở 2 tab và 6 dialog; (2) Tab Ngoại Hình đạt Zero-Scroll 100% (Avatar 64dp ngang + Lưới 4 Micro-Tiles căn cơ thân phận + Thanh 3 nút thao tác ngang); (3) Tab Thuộc Tính giảm 60% chiều cao, hiển thị trọn vẹn 19 chỉ số, 3 mini-bars sinh tồn, 4 ô chiến đấu đều nhau, ma trận 3 hàng icon 6-cột (Võ học, Linh căn, Kỹ nghệ), chip công pháp; (4) Khoảng đệm cuộn an toàn bottom 84dp chống va chạm phím nổi màn hình. 100% Unit Tests passed, đóng gói APK Debug arm64, upload Google Drive và dispatch Telegram Release Card.",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/game/sheet/CharacterProfileSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/AllocatePointsDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/AttributeDetailDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/CharmAppraisalDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/RenameDaoTitleDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/FortuitousLogDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/RespecPointsDialog.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P106: Tái cấu trúc bảng nhân vật chuẩn Quỷ Cốc Bát Hoang ở 2 tab Ngoại Hình & Chỉ Số. (1) Ngoại hình gắn chặt với thân phận chuyển sinh, avatar bất biến, khóa không cho đổi avatar tùy tiện; (2) Điểm tiềm năng chỉ cấp khi đột phá cảnh giới (+30/+20/+10); (3) Gating điểm tiềm năng bằng công pháp đa thuộc tính: MP, ATK, DEF mặc định mở khóa, các thuộc tính khác (HP, Thần Thức, Căn Cốt, 6 Võ Học, 6 Linh Căn) chỉ phân phối được nếu có công pháp hỗ trợ mở khóa theo đặc tính; (4) Kỳ Ngộ & Cơ Duyên: Ngộ Tính và Căn Cốt tăng vĩnh viễn qua cơ duyên, đốn ngộ đạo vận, nuốt Bồ Đề Quả (+3), Khai Trí Đan (+2), Vạn Niên Thạch Nhũ (+3); (5) Tẩy Tủy Hoán Cốt (Respec): Thu hồi 100% điểm tiềm năng đột phá, bảo toàn nguyên vẹn 100% điểm cơ duyên tích lũy; (6) Bộ 6 dialog cổ phong: AllocatePointsDialog (+/- preview real-time kèm badge công pháp), RespecPointsDialog, CharmAppraisalDialog, RenameDaoTitleDialog, FortuitousLogDialog, AttributeDetailDialog. 100% Unit Tests passed, đóng gói APK Debug, upload Google Drive và dispatch Telegram databasedrduc topic 4.",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/game/GameContract.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/CharacterProfileSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/AllocatePointsDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/RespecPointsDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/CharmAppraisalDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/RenameDaoTitleDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/FortuitousLogDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/AttributeDetailDialog.kt",
+        "app/src/test/java/io/legado/app/ui/game/CharacterTabsEngineTest.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P105: Nâng cấp Chế Độ Tự Động (Auto Idle Mode 30s = 1 năm, 2.5s = 1 tháng) thành Hệ Thống Mô Phỏng Hành Vi Tự Chủ Chuẩn NPC (Autonomous Character AI Engine). Bao quát đầy đủ 6 hình mẫu tính cách (Cẩu Đạo Cẩn Trọng, Chính Đạo Trượng Nghĩa, Dã Tâm Ma Đạo, Quảng Giao Duyên Phận, Võ Si Hiếu Chiến, Phú Giáp Thương Nhân) và 5 trụ cột hành vi: Đi lại chu du theo khoảng cách Euclidean, Tu luyện đả tọa & thử nghiệm độ kiếp thăng hoa cảnh giới (tự động uống đan hỗ trợ), Chiến đấu săn hung thú tại cấm địa đoạt linh thạch & chiến lợi phẩm nạp vào ô trống túi đồ hoặc luận kiếm với NPC, Tương tác xã giao đàm đạo tăng ngộ tính & vén sương mù bản đồ, và Kinh tế phường thị (bán đồ dư thừa, tự động mua nâng cấp trang bị trữ vật Túi Càn Khôn & Trữ Vật Giới Chỉ). Hiển thị Huy hiệu Tâm Tính phong cách cổ phong trong Hồ sơ nhân vật và dòng nhật ký MUD đậm chất tiên hiệp. Toàn bộ 7/7 unit tests passed 100%, đóng gói APK Debug universal 299MB thành công, upload Google Drive qua Rclone và dispatch Telegram Card tới databasedrduc topic 4.",
+      "files": [
+        "app/src/main/java/io/legado/app/domain/game/core/model/GameEntityDomain.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/engine/EastCharacterGenerator.kt",
+        "app/src/main/java/io/legado/app/domain/game/core/algorithm/AutonomousDecisionEngine.kt",
+        "app/src/main/java/io/legado/app/domain/game/core/algorithm/TemporalEventNpcEngine.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameContract.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/CharacterProfileSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/SettingsSheet.kt",
+        "app/src/test/java/io/legado/app/ui/game/AutonomousSimulationEngineTest.kt",
+        "tools/upload_p105_release.py",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P104: Bổ sung tính năng Nút [Sắp Xếp] tự động thông minh (ưu tiên Phẩm Giai APEX->MORTAL, Loại Đan Dược->Pháp Bảo->Linh Dược->Bí Tịch, và Tên A-Z, dồn toàn bộ đồ vật về các ô đầu tiên bên trái trên cùng) và cơ chế Kéo Thả (Drag & Drop Reordering) icon vật phẩm tự do trong lưới nạp giới 5 cột. Hiển thị thẻ nổi (Floating Card Overlay) scale 1.12f, shadow 16f, zIndex 10f viền vàng kim sắc sảo, phát sáng highlight ô hover mục tiêu, hỗ trợ cả di chuyển sang ô trống và hoán đổi vị trí (Swap) giữa 2 ô có đồ, giữ trọn vẹn thao tác tap mở popup chi tiết Sử Dụng/Ném không bị xung đột, và tự động dồn ô về 0..4 an toàn khi tháo trang bị trữ vật. Toàn bộ 11/11 unit tests passed 100%, đóng gói APK Debug universal 299MB thành công, upload Google Drive qua Rclone và dispatch Telegram Card tới databasedrduc topic 4.",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/game/GameContract.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/CharacterProfileSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "app/src/test/java/io/legado/app/ui/game/InventoryStorageEngineTest.kt",
+        "tools/upload_p104_release.py",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P103: Hệ thống Trữ Vật Giới Động theo chuẩn Quỷ Cốc Bát Hoang. Dung lượng mặc định 5 ô, mở rộng sức chứa tức thì theo cấp bậc trang bị không gian (Hoàng phẩm +5, Huyền phẩm +10, Địa phẩm +15, Thiên phẩm +25, Cực phẩm +45), tự động ẩn không chiếm ô túi đồ. Reset an toàn về 5 ô khi tháo gỡ (chống tràn nếu đồ > 5). Giao diện lưới ô vuông 5 cột aspectRatio 1:1 với icon WebP sắc nét và badge số lượng ở góc dưới bên phải. Popup modal chi tiết vật phẩm với menu [Sử Dụng] hồi phục chỉ số và [Ném] vứt bỏ đồ giải phóng slot. Bổ sung gian hàng Phường Thị mua bảo vật không gian. Unit tests 100% passed, APK Debug build thành công và upload Google Drive Rclone + Telegram databasedrduc.",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/game/GameContract.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/CharacterProfileSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/InventoryItemDetailDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "app/src/test/java/io/legado/app/ui/game/InventoryStorageEngineTest.kt",
+        "tools/upload_p103_release.py",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P102: Hệ thống Bản đồ 4 Cấp (Cấp 1 Mandala Luân Hồi popup + double-click, Cấp 2 Toàn Cảnh Bát Hoang chỉ xem, Cấp 3 Phân Vực mặc định tính thời gian di chuyển theo khoảng cách Euclidean, Cấp 4 Tiểu Khu Vực tông môn/thành trì rải asset công trình không tính thời gian). Thanh phím 4 nút đáy: [Nhân Vật] 3 tab, [Tu Luyện] 3 tab, [Nhật Ký], [Cài Đặt] toggle Auto Idle Mode (30s = 1 năm). Unit test 100% passed, APK Debug build thành công và upload Google Drive Rclone + Telegram databasedrduc.",
+      "files": [
+        "app/src/main/java/io/legado/app/domain/game/core/algorithm/MovementExecutionEngine.kt",
+        "app/src/main/java/io/legado/app/domain/game/core/model/CultivationModels.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameContract.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/game/MultiverseMandalaScreen.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/CharacterProfileSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/CultivationPanelSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/ChronicleSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/SettingsSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/dialog/FacilityActionDialog.kt",
+        "app/src/main/java/io/legado/app/ui/game/LocalFacilityCanvas.kt",
+        "app/src/main/java/io/legado/app/ui/game/UniverseOverviewOverlay.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành P101: Chuyển đổi toàn bộ địa hình thế giới từ vẽ hình học CAD (tam giác, hình tròn, oval) sang 100% Asset Tranh Sơn Thủy (WebP Sprites: Núi Tuyết Bắc Minh, Núi Xanh Thủy Mặc, Phù Không Tiên Sơn, Bồng Lai Tiên Đảo, Đại Hồ Bích Ba, Cầu Đá Cổ Phong, Mây Sương Thần Thức). Zero-Allocation cache 60 FPS, Unit Test 6/6 passed, APK arm64-v8a build và upload Telegram databasedrduc thành công.",
+      "files": [
+        "app/src/main/assets/game/terrain/terrain_mountain_green.webp",
+        "app/src/main/assets/game/terrain/terrain_mountain_snow.webp",
+        "app/src/main/assets/game/terrain/terrain_mountain_floating.webp",
+        "app/src/main/assets/game/terrain/terrain_island_fairy.webp",
+        "app/src/main/assets/game/terrain/terrain_lake_jade.webp",
+        "app/src/main/assets/game/terrain/terrain_stone_bridge.webp",
+        "app/src/main/java/io/legado/app/ui/game/asset/GameAssetManager.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành P97: Đại Tu Hoàn Thiện Hệ Thống Asset & UI Đồ Họa Game (Cổ Phong Thủy Mặc & Đa Vũ Trụ). Đóng gói 112 curated WebP assets (1.6MB), GameAssetManager, Parchment Map Canvas, Avatar HUD theo PowerTier, Town Facilities sprites, Roguelike Combat Arena với 4 hotbar skills, Multiverse Mandala visuals, GameAudioManager, và testAppDebugUnitTest 100% passed.",
+      "files": [
+        "tools/Game/curate_and_compress_android_assets.py",
+        "app/src/main/assets/game/",
+        "app/src/main/java/io/legado/app/ui/game/asset/GameAssetManager.kt",
+        "app/src/main/java/io/legado/app/ui/game/audio/GameAudioManager.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameContract.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "app/src/main/java/io/legado/app/ui/game/MultiverseMandalaScreen.kt",
+        "app/src/test/java/io/legado/app/ui/game/GameAssetManagerTest.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành P96: Bản Đồ Chiến Lược (Fog of War 3 trạng thái VISITED/REVEALED/HIDDEN, Zoom/Pan Gesture + Nút điều khiển nổi, Pop-up chi tiết cứ điểm & Tự động di chuyển Double-Click không cần dialog)",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/game/GameContract.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "project_progress.json"
+      ]
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành P95: Hệ Thống Lục Đạo Luân Hồi, Tu Luyện Tự Do, Đồng Tu Đa Phân Nhánh, Vòng Đời Thảo Mộc, 50 Chủng Tộc Yêu Tu, Luân Hồi Điện và Tự Động Chuyển Sinh.",
+      "files": [
+        "app/src/main/java/io/legado/app/domain/game/east/model/SixRealms.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/IncarnationType.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/InnateTalent.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/MonsterRace.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/MonsterRaceCatalog.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/CultivatedPath.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/CosmicCounterMatrix.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/EastBranch.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/EastRealm.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/model/EastSamsaraModels.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/engine/KarmaJudgmentEngine.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/engine/PlantLifeCycleEngine.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/engine/DynamicCultivationStatsEngine.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/engine/EastSamsaraEngine.kt",
+        "app/src/main/java/io/legado/app/domain/game/east/engine/EastCharacterGenerator.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/EncounterDestinySheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/sheet/SamsaraTempleSheet.kt",
+        "app/src/main/java/io/legado/app/ui/game/EasternWorldMapScreen.kt",
+        "app/src/main/java/io/legado/app/ui/game/GameViewModel.kt"
+      ]
+    },
     "Fixed Cloudflare Tunnel DNS fallback, TMPDIR, and diagnostics for EMUI/Android 12",
     "Integrated native Room DB QuickDictionary into WebService glossary & stats with scope filter",
     "Enhanced Translation Dashboard with dynamicText, i18n, and World Building & Timeline sub-tabs",
@@ -305,9 +756,69 @@
         "app/src/main/java/io/legado/app/data/repository/AiRouterRepository.kt"
       ],
       "error_id": "ERR_0049"
+    },
+    {
+      "type": "bugfix",
+      "description": "TtsModelManager/AssetDelivery: Phần TTS cục bộ trong Cài đặt giao diện đọc cần cắt sang Cài đặt TTS; Rút gọn tên thành Cài đặt TTS; Bổ sung các config reader trong Cài đặt TTS; Danh mục voice thiếu Valtec & ZeroTTS; TTS Extension VBook chưa hiển thị trong Cài đặt TTS",
+      "files": [
+        "app/src/main/java/io/legado/app/ui/config/tts/TtsModelManagerScreen.kt",
+        "app/src/main/java/io/legado/app/ui/config/tts/TtsModelManagerViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/config/tts/TtsModelManagerContract.kt",
+        "app/src/main/java/io/legado/app/domain/model/AssetDeliveryModels.kt",
+        "app/src/main/java/io/legado/app/ui/config/readConfig/ReadConfigScreen.kt",
+        "app/src/main/java/io/legado/app/help/vbook/VbookTtsEngine.kt"
+      ],
+      "error_id": "ERR_0061"
+    },
+    {
+      "type": "feature",
+      "description": "Hoàn thành Milestone P145: 1) Hiển thị toàn bộ mục lục sách nói với badge trạng thái (đã có audio, thời lượng, MB, MP3, tình trạng tải text và dịch); 2) Tự động tải cache text (WebBook) và tự động dịch cascade (AI -> Local AI -> NMT -> QT); 3) Cơ chế Smart Skip trong 1ms và tạo lại với giọng khác tự động ghi đè file cũ; 4) Tích hợp Reader TTS tự phát file sách nói có sẵn, tự động ghi đè khi đổi giọng; 5) TtsResourceCoordinator chống chồng chéo tài nguyên ONNX (Reader priority #1, Studio tự pause/resume); 6) Xuất file riêng từng chương qua SAF CreateDocument/Share và xuất toàn bộ thư mục SAF OpenDocumentTree.",
+      "files": [
+        "app/src/main/java/io/legado/app/domain/model/AudiobookModels.kt",
+        "app/src/main/java/io/legado/app/model/tts/TtsResourceCoordinator.kt",
+        "app/src/main/java/io/legado/app/model/tts/LocalTtsSynthesis.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookStorage.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookExporter.kt",
+        "app/src/main/java/io/legado/app/model/audiobook/AudiobookExportCoordinator.kt",
+        "app/src/main/java/io/legado/app/service/LocalTtsReadAloudService.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/studio/AudiobookStudioContract.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/studio/AudiobookStudioViewModel.kt",
+        "app/src/main/java/io/legado/app/ui/audiobook/studio/AudiobookStudioScreen.kt",
+        "project_progress.json"
+      ]
     }
   ],
   "context_notes": [
     "Huawei EMUI 12 device tested - DNS fallback 1.1.1.1:53 active when Private DNS returns empty linkProperties"
-  ]
+  ],
+  "active_milestone": "P200",
+  "title": "EPUB Studio Pre-Export Content Customizer & Dialogue Styling",
+  "current_phase": "PHASE 3: REFLECTION",
+  "status": "COMPLETED",
+  "plan_file": "plans/261102-0115-manga-bubble-clamping-and-collision-fix/plan.md",
+  "current_milestone": "P203",
+  "plan_path": "plans/261102-0115-manga-bubble-clamping-and-collision-fix/plan.md",
+  "last_action": "Hoàn thành tái cấu trúc EPUB Studio, bổ sung thanh công cụ biên tập trực tiếp (tách dòng, in đậm, nhạt, màu, nghiêng), tự động in nghiêng câu thoại, test 108/108 PASS",
+  "active_task": null,
+  "last_milestone": "P156",
+  "current_task": "Milestone P169 Completed: Fix NMT Prefix Hijacking, Tail Echo Duplication & Preserve 1-to-1 Paragraphs",
+  "updated_at": "2026-11-10T15:45:23.549553",
+  "last_checkpoint": "2026-11-03T20:25:00+07:00",
+  "description": "Hoàn thành trọn vẹn Milestone P184: 1) Universal Bilingual Reading Engine đa ngữ theo cặp L_src -> L_tgt, không khóa cứng Hán - Việt; 2) Universal Tokenizer không look-behind an toàn 100% Android ICU; 3) 5 phong cách trình bày song ngữ (Ruby Cụm, Ruby Dòng, Đối chiếu 2 Khối, Khối Thẻ, Thuần Dịch); 4) Cơ chế Fallback đa tầng (Quick Translator offline ~15-40ms khi thiếu bản dịch, safe raw fallback tránh màn hình trắng); 5) UI điều khiển Material 3 Expressive trong TranslationProgressSheet; 6) 100% unit tests pass, APK build và kiểm thử trực tiếp trên LDPlayer hoàn hảo.",
+  "current_plan_path": "plans/261106-1420-bilingual-ruby-presentation/plan.md",
+  "last_updated": "2026-11-10T17:22:45.880427+00:00",
+  "active_training": {
+    "model": "XHToken/Spark-X2.6-1.7B",
+    "job_id": "20261108-104226-e7f26d",
+    "kernel": "drducqy/finetune-qwen-kaggle-20261108-104226-e7f26d",
+    "status": "RUNNING",
+    "heartbeat_cron": "*/10 * * * *"
+  },
+  "milestone": "P198",
+  "topic": "Hugging Face Space Studio (Owner/Guest Passcode, HF Dataset Sync, Free LLM Dataset Synthesis, FLUX Cover & Character Art, Clean EPUB 3 Builder, Mobile UX)",
+  "last_completed_task": "T200.6: Chuẩn Hóa Font In Nghiêng Thư Pháp Sách In (Noto Serif Cursive Italic, W3C @import Order & Font Family Selector)",
+  "resolved_errors": [
+    "ERR_205"
+  ],
+  "test_summary": "125/125 unit tests passed (100% green)"
 }

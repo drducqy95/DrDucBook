@@ -17,6 +17,8 @@ object NotificationId {
     const val MediaDownloadService = 109
     const val DriveWebDavService = 110
     const val DriveOpdsService = 111
+    const val BatchTranslationService = 112
+    const val AudiobookExportService = 113
     const val Download = 10000
     const val ExportBook = 201
     const val BookshelfUpdates = 202

@@ -14,6 +14,7 @@ import io.legado.app.ui.main.my.PrefClickEvent
 import io.legado.app.utils.eventBus.FlowEventBus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -35,7 +36,10 @@ class MainViewModel(
 
     init {
         // 通过 snapshotFlow 直接观察 ThemeConfig 的 Compose State
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Main) {
+            // Defer the preference migration until ViewModel construction has left
+            // the read-only snapshot that may create it from Compose.
+            ThemeConfig.ensureFloatingBottomBarDefault()
             snapshotFlow {
                 readMainUiState()
             }.collect { newState ->
@@ -151,7 +155,6 @@ data class MainUiState(
 )
 
 private fun MainViewModel.readMainUiState(): MainUiState {
-    ThemeConfig.ensureFloatingBottomBarDefault()
     val destinations = MainDestination.ordered(ThemeConfig.mainNavigationOrder).toImmutableList()
     return MainUiState(
         destinations = destinations,

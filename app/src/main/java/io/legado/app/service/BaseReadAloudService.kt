@@ -43,6 +43,8 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
+import io.legado.app.help.text.SpeechTextMapping
+import io.legado.app.help.text.compactSpeechTextWithOffsets
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.receiver.MediaButtonReceiver
@@ -136,6 +138,20 @@ abstract class BaseReadAloudService : BaseService(),
         ReadAloudPhoneStateListener()
     }
     internal var contentList = emptyList<String>()
+    internal var paragraphOffsets: List<Int> = emptyList()
+
+    fun chapterOffsetForParagraph(paragraphIndex: Int): Int {
+        if (paragraphIndex in paragraphOffsets.indices) {
+            return paragraphOffsets[paragraphIndex]
+        }
+        var offset = 0
+        val limit = paragraphIndex.coerceIn(0, contentList.size)
+        for (i in 0 until limit) {
+            offset += contentList[i].length + 1
+        }
+        return offset
+    }
+
     internal var nowSpeak: Int = 0
     internal var readAloudNumber: Int = 0
     internal var textChapter: TextChapter? = null
@@ -173,6 +189,7 @@ abstract class BaseReadAloudService : BaseService(),
         activeServiceInstance = this
         isRun = true
         pause = false
+        io.legado.app.model.audio.TtsBgmPlayer.play(this)
         observeLiveBus()
         initMediaSession()
         initBroadcastReceiver()
@@ -216,6 +233,7 @@ abstract class BaseReadAloudService : BaseService(),
     override fun onDestroy() {
         ReadBook.upReadTime()
         super.onDestroy()
+        io.legado.app.model.audio.TtsBgmPlayer.stop()
         if (useWakeLock) {
             wakeLock.release()
             wifiLock?.release()
@@ -258,6 +276,7 @@ abstract class BaseReadAloudService : BaseService(),
             IntentAction.pause -> pauseReadAloud()
             IntentAction.resume -> resumeReadAloud()
             IntentAction.upTtsSpeechRate -> upSpeechRate(true)
+            IntentAction.upTtsPitch -> upPitch(true)
             IntentAction.syncReadAloudLayout -> syncTextChapterLayout()
             IntentAction.prevParagraph -> prevP()
             IntentAction.nextParagraph -> nextP()
@@ -273,16 +292,38 @@ abstract class BaseReadAloudService : BaseService(),
     protected open fun newReadAloud(play: Boolean, pageIndex: Int, startPos: Int) {
         execute(executeContext = IO) {
             this@BaseReadAloudService.pageIndex = pageIndex
-            textChapter = ReadBook.curTextChapter
+            var curChapter = ReadBook.curTextChapter
+            if (curChapter == null || !curChapter.isCompleted) {
+                AppLog.putDebug("BaseReadAloudService.newReadAloud: Đang chờ nạp chương mới...")
+                val startTime = System.currentTimeMillis()
+                while (isActive && (curChapter == null || !curChapter.isCompleted) && System.currentTimeMillis() - startTime < 10000L) {
+                    delay(200)
+                    curChapter = ReadBook.curTextChapter
+                }
+            }
+            textChapter = curChapter
             val textChapter = textChapter ?: return@execute
             if (!textChapter.isCompleted) {
+                AppLog.putDebug("BaseReadAloudService.newReadAloud: Quá thời gian chờ nạp chương (10s)")
                 return@execute
             }
             readAloudNumber = textChapter.getReadLength(pageIndex) + startPos
             readAloudByPage = ReadConfig.readAloudByPage
-            contentList = textChapter.getNeedReadAloud(0, readAloudByPage, 0)
-                .split("\n")
-                .filter(String::isNotBlank)
+            val paragraphs = textChapter.getParagraphs(readAloudByPage)
+            if (paragraphs.isNotEmpty()) {
+                contentList = paragraphs.map { it.text.replace(Regex("[袮꧁]"), " ") }
+                paragraphOffsets = paragraphs.map { it.chapterPosition }
+            } else {
+                contentList = textChapter.getNeedReadAloud(0, readAloudByPage, 0)
+                    .split("\n")
+                    .filter(String::isNotBlank)
+                var currentPos = 0
+                paragraphOffsets = contentList.map { p ->
+                    val pos = currentPos
+                    currentPos += p.length + 1
+                    pos
+                }
+            }
             var pos = startPos
             val page = textChapter.getPage(pageIndex)!!
             if (pos > 0) {
@@ -292,19 +333,28 @@ abstract class BaseReadAloudService : BaseService(),
                     pos = tmp
                 }
             }
-            nowSpeak = textChapter.getParagraphNum(readAloudNumber + 1, readAloudByPage) - 1
+            val num = textChapter.getParagraphNum(readAloudNumber + 1, readAloudByPage) - 1
+            nowSpeak = if (num in contentList.indices) num else {
+                paragraphOffsets.indexOfLast { it <= readAloudNumber }.coerceIn(0, contentList.lastIndex)
+            }
             if (!readAloudByPage && startPos == 0 && !toLast) {
-                pos = page.chapterPosition -
-                        textChapter.paragraphs[nowSpeak].chapterPosition
+                pos = (page.chapterPosition - paragraphOffsets.getOrElse(nowSpeak) {
+                    textChapter.paragraphs[nowSpeak].chapterPosition
+                }).coerceAtLeast(0)
             }
             if (toLast) {
                 toLast = false
-                readAloudNumber = textChapter.getLastParagraphPosition()
                 nowSpeak = contentList.lastIndex
-                if (page.paragraphs.size == 1) {
-                    pos = page.chapterPosition -
-                            textChapter.paragraphs[nowSpeak].chapterPosition
+                readAloudNumber = paragraphOffsets.getOrElse(nowSpeak) {
+                    textChapter.getLastParagraphPosition()
                 }
+                if (page.paragraphs.size == 1) {
+                    pos = (page.chapterPosition - paragraphOffsets.getOrElse(nowSpeak) {
+                        textChapter.paragraphs[nowSpeak].chapterPosition
+                    }).coerceAtLeast(0)
+                }
+            } else {
+                readAloudNumber = paragraphOffsets.getOrElse(nowSpeak) { readAloudNumber }
             }
             updateReadAloudProgressSnapshot(readAloudNumber + 1)
             paragraphStartPos = pos
@@ -325,6 +375,7 @@ abstract class BaseReadAloudService : BaseService(),
         }
         isRun = true
         pause = false
+        io.legado.app.model.audio.TtsBgmPlayer.play(this)
         needResumeOnAudioFocusGain = false
         needResumeOnCallStateIdle = false
         upReadAloudNotification()
@@ -344,6 +395,7 @@ abstract class BaseReadAloudService : BaseService(),
             wifiLock?.release()
         }
         pause = true
+        io.legado.app.model.audio.TtsBgmPlayer.pause()
         if (abandonFocus) {
             abandonFocus()
         }
@@ -366,6 +418,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     private fun resumeReadAloudInternal() {
         pause = false
+        io.legado.app.model.audio.TtsBgmPlayer.play(this)
         needResumeOnAudioFocusGain = false
         needResumeOnCallStateIdle = false
         upReadAloudNotification()
@@ -377,6 +430,7 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     abstract fun upSpeechRate(reset: Boolean = false)
+    open fun upPitch(reset: Boolean = false) {}
 
     /**
      * LiveEventBus is process-local. Local ONNX TTS overrides this to forward state to the
@@ -438,14 +492,10 @@ abstract class BaseReadAloudService : BaseService(),
             playStop()
             do {
                 nowSpeak--
-                readAloudNumber -= contentList[nowSpeak].length + 1 + paragraphStartPos
-                paragraphStartPos = 0
-            } while (contentList[nowSpeak].matches(AppPattern.notReadAloudRegex))
+            } while (nowSpeak > 0 && contentList[nowSpeak].matches(AppPattern.notReadAloudRegex))
+            paragraphStartPos = 0
+            readAloudNumber = chapterOffsetForParagraph(nowSpeak)
             textChapter?.let {
-                if (readAloudByPage) {
-                    val paragraphs = it.getParagraphs(true)
-                    if (!paragraphs[nowSpeak].isParagraphEnd) readAloudNumber++
-                }
                 if (readAloudNumber < it.getReadLength(pageIndex)) {
                     pageIndex--
                     ReadBook.moveToPrevPage()
@@ -460,17 +510,15 @@ abstract class BaseReadAloudService : BaseService(),
         }
     }
 
-    private fun nextP() {
+    protected fun nextP() {
         if (nowSpeak < contentList.size - 1) {
             playStop()
-            readAloudNumber += contentList[nowSpeak].length.plus(1) - paragraphStartPos
+            do {
+                nowSpeak++
+            } while (nowSpeak < contentList.size - 1 && contentList[nowSpeak].matches(AppPattern.notReadAloudRegex))
             paragraphStartPos = 0
-            nowSpeak++
+            readAloudNumber = chapterOffsetForParagraph(nowSpeak)
             textChapter?.let {
-                if (readAloudByPage) {
-                    val paragraphs = it.getParagraphs(true)
-                    if (!paragraphs[nowSpeak].isParagraphEnd) readAloudNumber--
-                }
                 if (pageIndex + 1 < it.pageSize
                     && readAloudNumber >= it.getReadLength(pageIndex + 1)
                 ) {
@@ -904,54 +952,6 @@ abstract class BaseReadAloudService : BaseService(),
         }
     }
 
-}
-
-internal class SpeechTextMapping(
-    val text: String,
-    private val originalOffsets: IntArray,
-) {
-    fun originalOffsetFor(normalizedOffset: Int, fallback: Int): Int {
-        if (originalOffsets.isEmpty()) return fallback
-        return originalOffsets[normalizedOffset.coerceIn(0, originalOffsets.lastIndex)]
-    }
-}
-
-internal fun compactSpeechTextWithOffsets(
-    value: String,
-    baseOffset: Int = 0,
-): SpeechTextMapping {
-    val text = StringBuilder(value.length)
-    val offsets = ArrayList<Int>(value.length)
-    var pendingWhitespaceOffset: Int? = null
-
-    fun flushWhitespace() {
-        val offset = pendingWhitespaceOffset ?: return
-        if (text.isNotEmpty()) {
-            text.append(' ')
-            offsets.add(offset)
-        }
-        pendingWhitespaceOffset = null
-    }
-
-    value.forEachIndexed { index, character ->
-        val mapped = when (character) {
-            '\u00A0' -> ' '
-            '\u200B', '\u200C', '\u200D', '\uFEFF' -> null
-            else -> character
-        }
-        if (mapped == null) return@forEachIndexed
-        if (mapped.isWhitespace()) {
-            if (text.isNotEmpty() && pendingWhitespaceOffset == null) {
-                pendingWhitespaceOffset = baseOffset + index
-            }
-        } else {
-            flushWhitespace()
-            text.append(mapped)
-            offsets.add(baseOffset + index)
-        }
-    }
-
-    return SpeechTextMapping(text.toString(), offsets.toIntArray())
 }
 
 internal inline fun findReadAloudPageIndex(

@@ -429,6 +429,19 @@ fun ThemeConfigScreen(
                                 checked = ThemeConfig.useFloatingBottomBarLiquidGlass,
                                 onCheckedChange = { ThemeConfig.useFloatingBottomBarLiquidGlass = it }
                             )
+                            DropdownListSettingItem(
+                                title = stringResource(R.string.liquid_glass_preset),
+                                description = stringResource(R.string.liquid_glass_preset_summary),
+                                selectedValue = currentLiquidGlassPreset(),
+                                displayEntries = arrayOf(
+                                    stringResource(R.string.liquid_glass_preset_soft),
+                                    stringResource(R.string.liquid_glass_preset_balanced),
+                                    stringResource(R.string.liquid_glass_preset_vivid),
+                                    stringResource(R.string.liquid_glass_preset_custom),
+                                ),
+                                entryValues = arrayOf("soft", "balanced", "vivid", "custom"),
+                                onValueChange = ::applyLiquidGlassPreset,
+                            )
                             SliderSettingItem(
                                 title = stringResource(R.string.theme_config_bottom_bar_lens_radius),
                                 description = stringResource(R.string.theme_config_bottom_bar_lens_radius_summary),
@@ -1211,6 +1224,61 @@ data class ThemeColors(
     val onSurface: Color,
     val onSurfaceVariant: Color
 )
+
+private fun currentLiquidGlassPreset(): String = when {
+    !ThemeConfig.enableBlur -> "custom"
+    ThemeConfig.topBarBlurRadius == 14 &&
+        ThemeConfig.bottomBarBlurRadius == 6 &&
+        ThemeConfig.bottomBarLensRadius == 10f &&
+        ThemeConfig.topBarBlurAlpha == 84 &&
+        ThemeConfig.bottomBarBlurAlpha == 55 &&
+        ThemeConfig.containerOpacity == 92 -> "soft"
+    ThemeConfig.topBarBlurRadius == 20 &&
+        ThemeConfig.bottomBarBlurRadius == 8 &&
+        ThemeConfig.bottomBarLensRadius == 24f &&
+        ThemeConfig.topBarBlurAlpha == 72 &&
+        ThemeConfig.bottomBarBlurAlpha == 40 &&
+        ThemeConfig.containerOpacity == 88 -> "balanced"
+    ThemeConfig.topBarBlurRadius == 28 &&
+        ThemeConfig.bottomBarBlurRadius == 10 &&
+        ThemeConfig.bottomBarLensRadius == 36f &&
+        ThemeConfig.topBarBlurAlpha == 58 &&
+        ThemeConfig.bottomBarBlurAlpha == 28 &&
+        ThemeConfig.containerOpacity == 84 -> "vivid"
+    else -> "custom"
+}
+
+private fun applyLiquidGlassPreset(preset: String) {
+    when (preset) {
+        "soft" -> {
+            ThemeConfig.topBarBlurRadius = 14
+            ThemeConfig.bottomBarBlurRadius = 6
+            ThemeConfig.bottomBarLensRadius = 10f
+            ThemeConfig.topBarBlurAlpha = 84
+            ThemeConfig.bottomBarBlurAlpha = 55
+            ThemeConfig.containerOpacity = 92
+        }
+        "balanced" -> {
+            ThemeConfig.topBarBlurRadius = 20
+            ThemeConfig.bottomBarBlurRadius = 8
+            ThemeConfig.bottomBarLensRadius = 24f
+            ThemeConfig.topBarBlurAlpha = 72
+            ThemeConfig.bottomBarBlurAlpha = 40
+            ThemeConfig.containerOpacity = 88
+        }
+        "vivid" -> {
+            ThemeConfig.topBarBlurRadius = 28
+            ThemeConfig.bottomBarBlurRadius = 10
+            ThemeConfig.bottomBarLensRadius = 36f
+            ThemeConfig.topBarBlurAlpha = 58
+            ThemeConfig.bottomBarBlurAlpha = 28
+            ThemeConfig.containerOpacity = 84
+        }
+        else -> return
+    }
+    ThemeConfig.enableBlur = true
+    ThemeConfig.useFloatingBottomBarLiquidGlass = true
+}
 
 @SuppressLint("ResourceType")
 private fun getThemeColorPalette(

@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.annotation.IntRange
 import androidx.core.util.size
+import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.AsyncListDiffer
 import androidx.recyclerview.widget.DiffUtil
@@ -52,6 +53,7 @@ class MangaAdapter(private val context: Context) :
     var isHorizontal = false
     var enableDoublePageInLandscape = false
     var onImageReady: ((String, Drawable, AppCompatImageView) -> Unit)? = null
+    var onImageRecycled: ((String, AppCompatImageView) -> Unit)? = null
 
 
     private val mDiffCallback: DiffUtil.ItemCallback<Any> = object : DiffUtil.ItemCallback<Any>() {
@@ -215,10 +217,18 @@ class MangaAdapter(private val context: Context) :
                 vh.itemView.updateLayoutParams<ViewGroup.LayoutParams> {
                     height = MATCH_PARENT
                 }
-                Glide.with(context).clear(vh.binding.image)
-                if (vh.binding.image.tag is String) {
-                    ProgressManager.removeListener(vh.binding.image.tag as String)
+                val oldUrl = vh.binding.image.tag as? String
+                if (oldUrl != null) {
+                    ProgressManager.removeListener(oldUrl)
+                    onImageRecycled?.invoke(oldUrl, vh.binding.image)
                 }
+                vh.binding.root.children
+                    .filterIsInstance<io.legado.app.ui.book.read.manga.MangaTranslationOverlay>()
+                    .forEach { overlay ->
+                        overlay.clearPage()
+                        overlay.tag = null
+                    }
+                Glide.with(context).clear(vh.binding.image)
             }
         }
     }

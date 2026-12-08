@@ -1,11 +1,13 @@
 package io.legado.app.data.repository.ai
 
 import io.legado.app.domain.model.AiGenerateRequest
+import io.legado.app.domain.model.AiMediaAttachment
 import io.legado.app.domain.model.AiMessage
 import io.legado.app.domain.model.AiMessageRole
 import io.legado.app.domain.model.AiModelConfig
 import io.legado.app.domain.model.AiGenerationParams
 import io.legado.app.domain.model.AiProtocol
+import io.legado.app.domain.model.AiProviderCatalog
 import io.legado.app.domain.model.AiProviderPresets
 import io.legado.app.domain.model.AiProviderConfig
 import io.legado.app.domain.model.AiReasoningLevel
@@ -198,5 +200,80 @@ class GeminiHandlerTest {
 
         assertEquals("gemini-3.8-flash", preset.modelId)
         assertEquals("Gemini 3.8 Flash", preset.modelName)
+    }
+
+    @Test
+    fun geminiGenerateUrlPreservesNativeModelsWithoutDeadMapping() {
+        val provider = AiProviderConfig(
+            id = "gemini",
+            name = "Gemini",
+            protocol = AiProtocol.GEMINI_GENERATE_CONTENT,
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            apiKey = "secret",
+        )
+
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+            geminiGenerateUrl(provider, "gemini-3.5-flash-lite", streaming = false),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+            geminiGenerateUrl(provider, "models/gemini-3.5-flash-lite", streaming = true),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+            geminiGenerateUrl(provider, "gemini-3.8-flash", streaming = false),
+        )
+    }
+
+    @Test
+    fun geminiBuildRequestBodySupportsAudioInlineData() {
+        val request = AiGenerateRequest(
+            model = AiModelConfig(
+                id = "gemini-test",
+                provider = AiProviderConfig(
+                    id = "gemini",
+                    name = "Gemini",
+                    protocol = AiProtocol.GEMINI_GENERATE_CONTENT,
+                    baseUrl = "https://generativelanguage.googleapis.com/v1beta",
+                    apiKey = "secret",
+                ),
+                displayName = "Gemini 3.5 Transcribe",
+                modelId = "gemini-3.5-transcribe",
+            ),
+            messages = listOf(
+                AiMessage(
+                    role = AiMessageRole.USER,
+                    content = "Transcribe audio",
+                    attachments = listOf(
+                        AiMediaAttachment(
+                            mimeType = "audio/wav",
+                            base64Data = "UklGRgAAAABXQVZF",
+                        )
+                    ),
+                )
+            ),
+        )
+
+        val body = buildGeminiRequestBody(request)
+        val contents = body["contents"] as List<*>
+        val userContent = contents[0] as Map<*, *>
+        val parts = userContent["parts"] as List<*>
+        val inlinePart = parts[1] as Map<*, *>
+        val inlineData = inlinePart["inlineData"] as Map<*, *>
+
+        assertEquals("audio/wav", inlineData["mimeType"])
+        assertEquals("UklGRgAAAABXQVZF", inlineData["data"])
+    }
+
+    @Test
+    fun geminiCatalogContainsTranscribeAndTtsModels() {
+        val entry = AiProviderCatalog.byId("gemini")
+        assertNotNull(entry)
+        val modelIds = entry!!.models.map { it.id }
+
+        assertEquals(true, modelIds.contains("gemini-3.5-transcribe"))
+        assertEquals(true, modelIds.contains("gemini-3.8-flash-tts"))
+        assertEquals(true, modelIds.contains("gemini-3.8-flash-lite-tts"))
     }
 }

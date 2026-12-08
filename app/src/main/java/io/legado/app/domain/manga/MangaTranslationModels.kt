@@ -7,6 +7,10 @@ import java.security.MessageDigest
 
 enum class MangaOcrScript { LATIN, CHINESE, JAPANESE, KOREAN }
 
+fun String.toMangaOcrScript(): MangaOcrScript = runCatching {
+    MangaOcrScript.valueOf(uppercase())
+}.getOrDefault(MangaOcrScript.CHINESE)
+
 enum class MangaTextOrientation { HORIZONTAL, VERTICAL }
 
 enum class MangaTranslationStage { HASHING, OCR, ORDERING, TRANSLATING, COMPLETE }
@@ -147,6 +151,9 @@ data class MangaTranslationRequest(
     val ocrVersion: String,
     val providerModelPromptRevision: String,
     val book: Book? = null,
+    val aiModelId: String? = null,
+    val promptPresetId: String? = null,
+    val customPrompt: String? = null,
 )
 
 fun mangaImageHash(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
@@ -203,33 +210,159 @@ object MangaReadingOrder {
 
     fun groupIntoBubbles(blocks: List<MangaTextBlock>): List<MangaBubbleRegion> {
         if (blocks.isEmpty()) return emptyList()
-        val groups = mutableListOf<MutableList<MangaTextBlock>>()
-        blocks.sortedBy(MangaTextBlock::readingOrder).forEach { block ->
-            val group = groups.lastOrNull()
-            val previous = group?.lastOrNull()
-            if (previous != null && belongsToSameBubble(previous.boundingBox, block.boundingBox)) {
-                group += block
-            } else {
-                groups += mutableListOf(block)
+        val n = blocks.size
+        val parent = IntArray(n) { it }
+
+        fun find(i: Int): Int {
+            var root = i
+            while (root != parent[root]) {
+                root = parent[root]
+            }
+            var curr = i
+            while (curr != root) {
+                val next = parent[curr]
+                parent[curr] = root
+                curr = next
+            }
+            return root
+        }
+
+        fun union(i: Int, j: Int) {
+            val rootI = find(i)
+            val rootJ = find(j)
+            if (rootI != rootJ) {
+                parent[rootI] = rootJ
             }
         }
-        return groups.mapIndexed { index, group ->
+
+        // Connect lines that spatially belong to the same speech bubble
+        for (i in 0 until n) {
+            for (j in i + 1 until n) {
+                if (belongsToSameBubble(
+                        blocks[i].boundingBox,
+                        blocks[j].boundingBox,
+                        blocks[i].orientation,
+                        blocks[j].orientation,
+                    )
+                ) {
+                    union(i, j)
+                }
+            }
+        }
+
+        val components = mutableMapOf<Int, MutableList<MangaTextBlock>>()
+        for (i in 0 until n) {
+            val root = find(i)
+            components.getOrPut(root) { mutableListOf() }.add(blocks[i])
+        }
+
+        val sortedComponents = components.values.sortedBy { group ->
+            group.minOfOrNull { it.readingOrder } ?: 0
+        }
+
+        return sortedComponents.mapIndexed { index, group ->
+            // For Japanese/vertical text in Manga, lines inside a speech bubble are read right-to-left
+            val sortedGroup = if (group.any { it.orientation == MangaTextOrientation.VERTICAL }) {
+                group.sortedWith(
+                    compareByDescending<MangaTextBlock> { it.boundingBox.right }
+                        .thenBy { it.boundingBox.top }
+                )
+            } else {
+                group.sortedWith(
+                    compareBy<MangaTextBlock> { it.boundingBox.top }
+                        .thenBy { it.boundingBox.left }
+                )
+            }
+
+            val combinedText = buildString {
+                var lastLine = ""
+                sortedGroup.forEach { b ->
+                    val clean = deduplicateConsecutiveWords(b.text.trim())
+                    if (clean.isNotBlank() && clean != lastLine) {
+                        if (isNotEmpty()) append(" ")
+                        append(clean)
+                        lastLine = clean
+                    }
+                }
+            }.trim()
+
+            val unionBounds = sortedGroup.drop(1).fold(sortedGroup.first().boundingBox) { bounds, block ->
+                bounds.union(block.boundingBox)
+            }
+
             MangaBubbleRegion(
                 id = "bubble-$index-${group.first().id}",
-                blockIds = group.map(MangaTextBlock::id),
-                sourceText = group.joinToString(" ") { it.text.trim() }.trim(),
-                boundingBox = group.drop(1).fold(group.first().boundingBox) { bounds, block ->
-                    bounds.union(block.boundingBox)
-                },
+                blockIds = sortedGroup.map(MangaTextBlock::id),
+                sourceText = combinedText,
+                boundingBox = unionBounds,
                 readingOrder = index,
             )
         }
     }
 
-    private fun belongsToSameBubble(first: MangaRect, second: MangaRect): Boolean {
-        val horizontalGap = maxOf(0, maxOf(first.left, second.left) - minOf(first.right, second.right))
+    private fun deduplicateConsecutiveWords(raw: String): String {
+        if (raw.length < 4) return raw
+        val trimmed = raw.trim()
+        val mid = trimmed.length / 2
+        if (trimmed.length % 2 == 0 && trimmed.substring(0, mid) == trimmed.substring(mid)) {
+            return trimmed.substring(0, mid)
+        }
+        return trimmed.replace(Regex("""(.{2,10})\1+"""), "$1")
+    }
+
+    private fun belongsToSameBubble(
+        first: MangaRect,
+        second: MangaRect,
+        firstOri: MangaTextOrientation = MangaTextOrientation.HORIZONTAL,
+        secondOri: MangaTextOrientation = MangaTextOrientation.HORIZONTAL,
+    ): Boolean {
+        // Vertical text handling (Japanese tate-gaki columns placed side-by-side)
+        if (firstOri == MangaTextOrientation.VERTICAL && secondOri == MangaTextOrientation.VERTICAL) {
+            val verticalOverlap = minOf(first.bottom, second.bottom) - maxOf(first.top, second.top)
+            val minHeight = minOf(first.height, second.height).coerceAtLeast(1)
+            val maxHeight = maxOf(first.height, second.height).coerceAtLeast(1)
+
+            val centerDeltaY = kotlin.math.abs(first.centerY - second.centerY)
+            val isAlignedY = centerDeltaY <= (maxHeight * 0.70f)
+            val vOverlapRatio = if (verticalOverlap > 0) verticalOverlap.toFloat() / minHeight else 0f
+            val hasAcceptableVerticalOverlap = vOverlapRatio >= 0.15f || isAlignedY
+
+            val horizontalGap = maxOf(0, maxOf(first.left, second.left) - minOf(first.right, second.right))
+            val minWidth = minOf(first.width, second.width).coerceAtLeast(1)
+            val isHorizontallyAdjacent = horizontalGap <= minOf(28, (minWidth * 0.95f).toInt() + 2).coerceAtLeast(10)
+
+            return hasAcceptableVerticalOverlap && isHorizontallyAdjacent
+        }
+
+        if (firstOri != secondOri) {
+            // Mixed orientation or 1-character box misclassified
+            val gapX = maxOf(0, maxOf(first.left, second.left) - minOf(first.right, second.right))
+            val gapY = maxOf(0, maxOf(first.top, second.top) - minOf(first.bottom, second.bottom))
+            return gapX <= 28 && gapY <= 28
+        }
+
+        // Standard Horizontal text handling (Connected components in speech balloon)
+        val horizontalOverlap = minOf(first.right, second.right) - maxOf(first.left, second.left)
+        val minWidth = minOf(first.width, second.width).coerceAtLeast(1)
+        val maxWidth = maxOf(first.width, second.width).coerceAtLeast(1)
         val verticalGap = maxOf(0, maxOf(first.top, second.top) - minOf(first.bottom, second.bottom))
-        val scale = maxOf(first.height, second.height, 1)
-        return horizontalGap <= scale * 2 && verticalGap <= scale
+        val minHeight = minOf(first.height, second.height).coerceAtLeast(1)
+
+        // Lines must be vertically adjacent inside speech bubble (gap should not exceed font height or 24px)
+        val isVerticallyAdjacent = verticalGap <= maxOf(24, (minHeight * 0.95f).toInt())
+        if (!isVerticallyAdjacent) return false
+
+        // Horizontal alignment within the bubble:
+        // 1. Partial horizontal overlap
+        val overlapRatio = if (horizontalOverlap > 0) horizontalOverlap.toFloat() / minWidth else 0f
+        // 2. Centers are aligned within balloon
+        val centerDeltaX = kotlin.math.abs(first.centerX - second.centerX)
+        val isAlignedX = centerDeltaX <= (maxWidth * 0.65f)
+        // 3. Short word (e.g. "Ordermaids", "20XX") within the horizontal span of the longer line
+        val marginX = (minHeight * 0.8f).toInt().coerceAtLeast(16)
+        val isWithinSpan = (first.left >= second.left - marginX && first.right <= second.right + marginX) ||
+                (second.left >= first.left - marginX && second.right <= first.right + marginX)
+
+        return (overlapRatio >= 0.15f || isAlignedX || isWithinSpan)
     }
 }

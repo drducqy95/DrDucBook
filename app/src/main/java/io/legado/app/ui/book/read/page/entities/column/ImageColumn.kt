@@ -8,6 +8,7 @@ import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.page.ContentTextView
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextLine.Companion.emptyTextLine
+import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
@@ -27,22 +28,23 @@ data class ImageColumn(
     override fun draw(view: ContentTextView, canvas: Canvas) {
         val book = ReadBook.book ?: return
 
-        val height = textLine.height
+        val effHeight = textLine.height.takeIf { it > 0 } ?: ChapterProvider.visibleHeight.toFloat()
+        val effWidth = (end - start).takeIf { it > 0 } ?: ChapterProvider.visibleWidth.toFloat()
 
         val bitmap = ImageProvider.getImage(
             book,
             src,
-            (end - start).toInt(),
-            height.toInt()
+            effWidth.toInt(),
+            effHeight.toInt()
         )
 
         val rectF = if (textLine.isImage) {
-            RectF(start, 0f, end, height)
+            RectF(start, 0f, end, effHeight)
         } else {
             /*以宽度为基准保持图片的原始比例叠加，当div为负数时，允许高度比字符更高*/
-            val h = (end - start) / bitmap.width * bitmap.height
-            val div = (height - h) / 2
-            RectF(start, div, end, height - div)
+            val h = effWidth / bitmap.width * bitmap.height
+            val div = (effHeight - h) / 2
+            RectF(start, div, end, effHeight - div)
         }
         kotlin.runCatching {
             canvas.drawBitmap(bitmap, null, rectF, view.imagePaint)

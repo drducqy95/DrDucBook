@@ -171,12 +171,28 @@ object ReadConfig {
     var ttsSpeechRate
         get() = ReadTtsConfig.ttsSpeechRate
         set(value) { ReadTtsConfig.ttsSpeechRate = value }
+    val pitchPlay get() = ReadTtsConfig.pitchPlay
+    var ttsPitch
+        get() = ReadTtsConfig.ttsPitch
+        set(value) { ReadTtsConfig.ttsPitch = value }
     var ttsTimer
         get() = ReadTtsConfig.ttsTimer
         set(value) { ReadTtsConfig.ttsTimer = value }
     var ttsParagraphInterval
         get() = ReadTtsConfig.ttsParagraphInterval
         set(value) { ReadTtsConfig.ttsParagraphInterval = value }
+    var ttsBgmEnabled
+        get() = ReadTtsConfig.ttsBgmEnabled
+        set(value) { ReadTtsConfig.ttsBgmEnabled = value }
+    var ttsBgmVolume
+        get() = ReadTtsConfig.ttsBgmVolume
+        set(value) { ReadTtsConfig.ttsBgmVolume = value }
+    var ttsBgmPath
+        get() = ReadTtsConfig.ttsBgmPath
+        set(value) { ReadTtsConfig.ttsBgmPath = value }
+    var ttsBgmTracks
+        get() = ReadTtsConfig.ttsBgmTracks
+        set(value) { ReadTtsConfig.ttsBgmTracks = value }
     var ignoreAudioFocus
         get() = ReadTtsConfig.ignoreAudioFocus
         set(value) { ReadTtsConfig.ignoreAudioFocus = value }

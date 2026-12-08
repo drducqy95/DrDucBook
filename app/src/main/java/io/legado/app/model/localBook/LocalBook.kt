@@ -4,6 +4,9 @@ import android.net.Uri
 import android.util.Base64
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import io.legado.app.utils.RealPathUtil
+import io.legado.app.utils.isContentScheme
+import io.legado.app.utils.isUri
 import com.script.ScriptBindings
 import com.script.rhino.RhinoScriptEngine
 import com.drducbook.app.R
@@ -84,6 +87,11 @@ object LocalBook {
     fun getBookInputStream(book: Book): InputStream {
         val uri = book.getLocalUri()
         val inputStream = uri.inputStream(appCtx).getOrNull()
+            ?: if (book.bookUrl.isUri() && book.bookUrl.toUri().isContentScheme()) {
+                book.bookUrl.toUri().inputStream(appCtx).getOrNull()
+            } else {
+                null
+            }
             ?: let {
                 book.removeLocalUriCache()
                 val localArchiveUri = book.getArchiveUri()
@@ -104,20 +112,30 @@ object LocalBook {
             }
         if (inputStream != null) return inputStream
         book.removeLocalUriCache()
-        throw FileNotFoundException("${uri.path} 文件不存在")
+        throw FileNotFoundException("${uri.path ?: book.bookUrl} 文件不存在")
     }
 
     fun getLastModified(book: Book): Result<Long> {
         return kotlin.runCatching {
-            val uri = book.bookUrl.toUri()
+            val uri = book.getLocalUri()
             if (uri.isContentScheme()) {
-                return@runCatching DocumentFile.fromSingleUri(appCtx, uri)!!.lastModified()
+                val lm = runCatching { DocumentFile.fromSingleUri(appCtx, uri)?.lastModified() }.getOrNull()
+                if (lm != null && lm > 0) return@runCatching lm
+                val path = RealPathUtil.getPath(appCtx, uri)
+                if (path != null) {
+                    val file = File(path)
+                    if (file.exists() && file.canRead()) return@runCatching file.lastModified()
+                }
+                return@runCatching 0L
             }
-            val file = File(uri.path!!)
-            if (file.exists()) {
-                return@runCatching file.lastModified()
+            val path = uri.path
+            if (path != null) {
+                val file = File(path)
+                if (file.exists() && file.canRead()) {
+                    return@runCatching file.lastModified()
+                }
             }
-            throw FileNotFoundException("${uri.path} 文件不存在")
+            0L
         }
     }
 
@@ -263,6 +281,13 @@ object LocalBook {
             upBookInfo(book)
             book.upKind()
             appDb.bookDao.insert(book)
+            runCatching {
+                val chapters = getChapterList(book)
+                if (chapters.isNotEmpty()) {
+                    appDb.bookChapterDao.insert(*chapters.toTypedArray())
+                    appDb.bookDao.update(book)
+                }
+            }
         } else {
             deleteBook(book, false)
             upBookInfo(book)
@@ -272,6 +297,13 @@ object LocalBook {
             //已有书籍说明是更新,删除原有目录
             appDb.bookChapterDao.delByBook(bookUrl)
             appDb.bookDao.update(book)
+            runCatching {
+                val chapters = getChapterList(book)
+                if (chapters.isNotEmpty()) {
+                    appDb.bookChapterDao.insert(*chapters.toTypedArray())
+                    appDb.bookDao.update(book)
+                }
+            }
         }
         return book
     }

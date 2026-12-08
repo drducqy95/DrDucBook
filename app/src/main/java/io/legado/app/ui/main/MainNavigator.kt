@@ -90,6 +90,7 @@ object MainNavigator {
             MainRouteSettingsDownloadCache,
             MainRouteSettingsTranslation,
             MainRouteSettingsTranslationPrompts,
+            is MainRouteSettingsHuggingFaceAssets,
             MainRouteSettingsMlKitModels,
             MainRouteVbookImport,
             is MainRouteSourceHealth -> {
@@ -142,11 +143,21 @@ object MainNavigator {
                 backStack.add(route)
             }
 
+            is MainRouteTtsAudiobook -> {
+                backStack.add(route)
+            }
+
             is MainRouteSearchContent -> {
                 backStack.add(route)
             }
 
             is MainRouteEntityAnalyzer -> {
+                backStack.add(route)
+            }
+
+            MainRouteSettingsTtsWordReplace,
+            MainRouteSettingsTtsModels,
+            is MainRouteTranslationRevision -> {
                 backStack.add(route)
             }
 
@@ -304,6 +315,10 @@ object MainNavigator {
                     backStack.add(route)
                 }
             }
+
+            else -> {
+                backStack.add(route)
+            }
         }
     }
 
@@ -373,10 +388,12 @@ object MainNavigator {
     private fun resolveStartRoute(route: String?, intent: Intent?): MainRoute {
         return when (route) {
             MainRouteConst.ROUTE_MAIN -> MainRouteHome
+            MainRouteConst.ROUTE_DOWNLOADS -> MainRouteDownloads
             MainRouteConst.ROUTE_SETTINGS -> MainRouteSettings
             MainRouteConst.ROUTE_SETTINGS_OTHER -> MainRouteSettingsOther
             MainRouteConst.ROUTE_SETTINGS_READ -> MainRouteSettingsRead
             MainRouteConst.ROUTE_SETTINGS_TTS_MODELS -> MainRouteSettingsTtsModels
+            MainRouteConst.ROUTE_SETTINGS_TTS_WORD_REPLACE -> MainRouteSettingsTtsWordReplace
             MainRouteConst.ROUTE_SETTINGS_COVER -> MainRouteSettingsCover
             MainRouteConst.ROUTE_SETTINGS_THEME -> MainRouteSettingsTheme
             MainRouteConst.ROUTE_SETTINGS_BACKUP -> MainRouteSettingsBackup
@@ -400,6 +417,9 @@ object MainNavigator {
             MainRouteConst.ROUTE_SETTINGS_CUSTOM_THEME -> MainRouteSettingsCustomTheme
             MainRouteConst.ROUTE_SETTINGS_DOWNLOAD_CACHE -> MainRouteSettingsDownloadCache
             MainRouteConst.ROUTE_SETTINGS_TRANSLATION -> MainRouteSettingsTranslation
+            MainRouteConst.ROUTE_SETTINGS_HUGGING_FACE_ASSETS -> MainRouteSettingsHuggingFaceAssets(
+                initialCategory = intent?.getStringExtra("initial_category")
+            )
             MainRouteConst.ROUTE_SETTINGS_MLKIT_MODELS -> MainRouteSettingsMlKitModels
             MainRouteConst.ROUTE_VBOOK_IMPORT -> MainRouteVbookImport
             MainRouteConst.ROUTE_SOURCE_HEALTH -> MainRouteSourceHealth(
@@ -469,6 +489,7 @@ object MainNavigator {
                 } ?: MainRouteHome
 
             MainRouteConst.ROUTE_ABOUT -> MainRouteAbout
+            MainRouteConst.ROUTE_BOOK_SOURCE_HUB -> MainRouteBookSourceHub
 
             else -> MainRouteHome
         }

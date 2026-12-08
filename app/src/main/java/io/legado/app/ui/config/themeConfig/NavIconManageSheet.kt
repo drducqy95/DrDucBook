@@ -6,6 +6,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +48,7 @@ private data class NavIconDestination(
     val onSetPath: (String) -> Unit,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NavIconManageSheet(
     show: Boolean,
@@ -60,6 +62,7 @@ fun NavIconManageSheet(
         NavIconDestination("home", R.string.home, ThemeConfig.navIconHome) { ThemeConfig.navIconHome = it },
         NavIconDestination("bookshelf", R.string.bookshelf, ThemeConfig.navIconBookshelf) { ThemeConfig.navIconBookshelf = it },
         NavIconDestination("explore", R.string.discovery, ThemeConfig.navIconExplore) { ThemeConfig.navIconExplore = it },
+        NavIconDestination("downloads", R.string.download, ThemeConfig.navIconDownloads) { ThemeConfig.navIconDownloads = it },
         NavIconDestination("workspace", R.string.workspace_title, ThemeConfig.navIconWorkspace) { ThemeConfig.navIconWorkspace = it },
         NavIconDestination("my", R.string.my, ThemeConfig.navIconMy) { ThemeConfig.navIconMy = it },
     )
@@ -91,11 +94,13 @@ fun NavIconManageSheet(
         Column(modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 24.dp)) {
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                maxItemsInEachRow = 3,
             ) {
                 destinations.forEach { dest ->
                     val label = stringResource(dest.labelRes)

@@ -508,4 +508,43 @@ class AiTranslationRefinePipelineTest {
         assertFalse(AiTranslationRefinePipeline.hasCjkTextCodePoints("S.H.I.E.L.D."))
         assertFalse(AiTranslationRefinePipeline.hasCjkTextCodePoints(""))
     }
+
+    @Test
+    fun testAutoHealMissingOuterBraces() {
+        val corruptedOutput = """"refined_segments": [
+            {"id": 1, "refined_translation": "Đoạn một tự hàn gắn."},
+            {"id": 2, "refined_translation": "Đoạn hai tự hàn gắn."}
+        ]"""
+        val result = AiTranslationRefinePipeline.parseRefinerOutput(
+            rawOutput = corruptedOutput,
+            expectedIds = listOf(1, 2),
+            targetLanguage = TranslationConstants.TARGET_VIETNAMESE,
+        )
+        assertEquals("Đoạn một tự hàn gắn.\n\nĐoạn hai tự hàn gắn.", AiTranslationRefinePipeline.assemble(result))
+    }
+
+    @Test
+    fun testAutoHealHarvestSegmentsWithoutOuterStructure() {
+        val rawSegmentsOnly = """
+            {"id": 1, "refined_translation": "Đoạn một gom nhặt."}
+            {"id": 2, "refined_translation": "Đoạn hai gom nhặt."}
+        """.trimIndent()
+        val result = AiTranslationRefinePipeline.parseRefinerOutput(
+            rawOutput = rawSegmentsOnly,
+            expectedIds = listOf(1, 2),
+            targetLanguage = TranslationConstants.TARGET_VIETNAMESE,
+        )
+        assertEquals("Đoạn một gom nhặt.\n\nĐoạn hai gom nhặt.", AiTranslationRefinePipeline.assemble(result))
+    }
+
+    @Test
+    fun testAutoHealUnquotedKey() {
+        val rawUnquoted = """refined_segments: [{"id": 1, "refined_translation": "Đoạn unquoted."}]"""
+        val result = AiTranslationRefinePipeline.parseRefinerOutput(
+            rawOutput = rawUnquoted,
+            expectedIds = listOf(1),
+            targetLanguage = TranslationConstants.TARGET_VIETNAMESE,
+        )
+        assertEquals("Đoạn unquoted.", AiTranslationRefinePipeline.assemble(result))
+    }
 }

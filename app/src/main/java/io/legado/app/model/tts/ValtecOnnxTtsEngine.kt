@@ -55,10 +55,27 @@ class ValtecOnnxTtsEngine(private val model: LocalTtsModel) : LocalTtsSynthesisE
         noiseScale: Float,
         lengthScale: Float,
     ): FloatArray = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            require(text.length <= MAX_SYNTHESIS_CHARS) {
-                "Văn bản TTS quá dài; hãy chia nhỏ trước khi tổng hợp"
+        if (text.length > MAX_SYNTHESIS_CHARS) {
+            val chunks = TtsTextSplitter.splitIntoChunks(text, 260)
+            val pause = FloatArray((model.sampleRate * 0.08f).toInt())
+            val sampleList = ArrayList<FloatArray>(chunks.size * 2)
+            for ((idx, chunk) in chunks.withIndex()) {
+                val chunkSamples = synthesize(chunk, voiceId, noiseScale, lengthScale)
+                if (chunkSamples.isNotEmpty()) {
+                    sampleList.add(chunkSamples)
+                    if (idx < chunks.lastIndex) sampleList.add(pause)
+                }
             }
+            val total = sampleList.sumOf { it.size }
+            val merged = FloatArray(total)
+            var offset = 0
+            for (arr in sampleList) {
+                System.arraycopy(arr, 0, merged, offset, arr.size)
+                offset += arr.size
+            }
+            return@withContext merged
+        }
+        mutex.withLock {
             idleUnloadJob?.cancel()
             val runtime = sessions ?: load().also { sessions = it }
             val result = runtime.synthesize(text, voiceId, noiseScale, lengthScale)

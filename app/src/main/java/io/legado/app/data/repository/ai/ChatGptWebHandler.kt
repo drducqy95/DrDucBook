@@ -102,7 +102,39 @@ class ChatGptWebHandler : AiProtocolHandler {
         request: AiGenerateRequest,
         emitEvent: suspend (AiStreamEvent) -> Unit
     ) {
-        val accessToken = ChatGptWebSessionManager.resolveAccessToken(request.model.provider.apiKey)
+        val pool = AiAccountPoolManager.getPool(AiProtocol.CHATGPT_WEB)
+        val explicitCred = request.model.provider.apiKey.trim()
+
+        if (pool.accounts.isEmpty() && explicitCred.isNotBlank()) {
+            AiAccountPoolManager.upsertAccount(
+                AiProtocol.CHATGPT_WEB,
+                io.legado.app.domain.model.UpstreamAccount(
+                    providerId = AiProtocol.CHATGPT_WEB,
+                    label = "Mặc định",
+                    credential = explicitCred,
+                )
+            )
+        }
+
+        val activePool = AiAccountPoolManager.getPool(AiProtocol.CHATGPT_WEB)
+        if (activePool.accounts.isNotEmpty()) {
+            AiAccountPoolManager.executeWithFailover(
+                providerId = AiProtocol.CHATGPT_WEB,
+                stickyKey = request.model.modelId,
+            ) { account ->
+                streamWithCredential(account.credential, request, emitEvent)
+            }
+        } else {
+            streamWithCredential(explicitCred, request, emitEvent)
+        }
+    }
+
+    private suspend fun streamWithCredential(
+        credential: String,
+        request: AiGenerateRequest,
+        emitEvent: suspend (AiStreamEvent) -> Unit
+    ) {
+        val accessToken = ChatGptWebSessionManager.resolveAccessToken(credential)
         val prompt = buildFullPrompt(request)
         val model = request.model.modelId.ifBlank { "auto" }
 
@@ -138,7 +170,7 @@ class ChatGptWebHandler : AiProtocolHandler {
             "https://chatgpt.com/backend-api/conversation"
         }
 
-        val explicitCred = request.model.provider.apiKey.trim()
+        val explicitCred = credential.trim()
         val cookieFromCred = if (explicitCred.startsWith("{") && explicitCred.endsWith("}")) {
             val json = runCatching { GSON.fromJson(explicitCred, JsonObject::class.java) }.getOrNull()
             json?.get("cookie")?.asString.orEmpty()
@@ -196,14 +228,18 @@ class ChatGptWebHandler : AiProtocolHandler {
 
         if (!response.isSuccessful) {
             val errorBody = runCatching { response.body.string() }.getOrNull().orEmpty()
+            if (response.code == 429) {
+                val retryAfter = response.header("Retry-After")?.toLongOrNull()?.times(1000L)
+                throw AiAccountRateLimitException("ChatGPT Web Rate Limit (HTTP 429): $errorBody", retryAfter)
+            }
             if (response.code == 401 || response.code == 403) {
-                ChatGptWebSessionManager.invalidateSession(request.model.provider.apiKey)
+                ChatGptWebSessionManager.invalidateSession(credential)
                 val hint = if (errorBody.contains("token_expired", ignoreCase = true) || errorBody.contains("expired", ignoreCase = true)) {
                     "Access Token đã hết hạn."
                 } else {
                     "Access Token không hợp lệ hoặc thiếu quyền."
                 }
-                throw Exception(
+                throw AiAccountExpiredException(
                     "ChatGPT Web từ chối quyền truy cập (HTTP ${response.code}). $hint\n" +
                     "👉 Vui lòng mở https://chatgpt.com/api/auth/session trên trình duyệt ngoài (Chrome/Edge), copy chuỗi accessToken (bắt đầu bằng 'eyJ...') hoặc toàn bộ JSON rồi dán vào app." +
                     if (errorBody.isNotBlank()) "\nChi tiết lỗi từ OpenAI: $errorBody" else ""
