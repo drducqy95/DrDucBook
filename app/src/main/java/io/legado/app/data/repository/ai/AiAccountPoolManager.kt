@@ -1,5 +1,6 @@
 package io.legado.app.data.repository.ai
 
+import com.drducbook.app.BuildConfig
 import com.google.gson.reflect.TypeToken
 import io.legado.app.constant.AppLog
 import io.legado.app.domain.model.AccountSelectionStrategy
@@ -396,7 +397,18 @@ object AiAccountPoolManager {
 
     private fun getDefaultPool(providerId: String): AccountPool {
         if (providerId == PROVIDER_GOOGLE_TRANSLATE_WEB) {
-            val defaultAccounts = listOf(
+            val configuredAccounts = BuildConfig.GOOGLE_TRANSLATE_WEB_KEYS
+                .split(',', ';', '\n')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .mapIndexed { idx, key ->
+                    UpstreamAccount(
+                        providerId = providerId,
+                        label = "Google Web Client Key #${idx + 1}",
+                        credential = key,
+                    )
+                }
+            val defaultAccounts = configuredAccounts + listOf(
                 UpstreamAccount(
                     providerId = providerId,
                     label = "Chrome Dict Client (CDN Node 1)",

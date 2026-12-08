@@ -30,7 +30,7 @@ Status: 🟡 In Progress / Planning
 - **Nguyên nhân cốt lõi**:
   1. Đăng nhập Google dùng `CredentialManager` của Android. Trên môi trường máy giả lập (LDPlayer/MuMu/Android Emulator) hoặc máy chưa đăng nhập Google Account, `GoogleIdService` bị treo hoặc timeout sau 10–15 giây.
   2. Fallback sang trình duyệt (`GoogleCredentialBridge.openBrowserFallback`) hiện chỉ bắn `Intent(ACTION_VIEW)` chung chung, dễ bị chặn hoặc không kích hoạt lại ứng dụng qua custom scheme `drducbook://auth/callback` nếu trình duyệt mặc định trên máy giả lập không hỗ trợ.
-  3. Chứng chỉ debug keystore có mã SHA-1 (`45:EF:05:67:37:FC:3C:F6:94:BB:AF:53:A1:87:5C:5D:EB:0D:E2:3E`) cần được đảm bảo đã ánh xạ đúng với Google Cloud OAuth Client ID `<GOOGLE_AUTH_CLIENT_ID>`.
+  3. Chứng chỉ debug keystore có mã SHA-1 (`45:EF:05:67:37:FC:3C:F6:94:BB:AF:53:A1:87:5C:5D:EB:0D:E2:3E`) cần được đảm bảo đã ánh xạ đúng với Google Cloud OAuth Client ID (`<GOOGLE_AUTH_CLIENT_ID>`).
   4. Người dùng chưa có tùy chọn đăng nhập linh hoạt (Email / Mật khẩu / OTP Supabase trực tiếp) ngay trên giao diện khi Google Sign-In bị lỗi môi trường.
 
 ---

@@ -450,7 +450,11 @@ func TestPublicClient_RealLiveDriveAPI(t *testing.T) {
 		IsFolder: true,
 	}
 
-	client := NewPublicClient(folderInfo, os.Getenv("GOOGLE_DRIVE_API_KEY"), &http.Client{Timeout: 30 * time.Second})
+	apiKey := os.Getenv("GOOGLE_DRIVE_API_KEY")
+	if apiKey == "" {
+		t.Skip("GOOGLE_DRIVE_API_KEY not set")
+	}
+	client := NewPublicClient(folderInfo, apiKey, &http.Client{Timeout: 30 * time.Second})
 	ctx := context.Background()
 
 	items, err := client.ListChildren(ctx, "")

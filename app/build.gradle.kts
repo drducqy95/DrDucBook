@@ -108,6 +108,11 @@ android {
         )
         buildConfigField(
             "String",
+            "GOOGLE_TRANSLATE_WEB_KEYS",
+            quotedBuildValue(publicBuildValue("GOOGLE_TRANSLATE_WEB_KEYS"))
+        )
+        buildConfigField(
+            "String",
             "DRDUC_UPDATE_REPOSITORY",
             quotedBuildValue(publicBuildValue("DRDUC_UPDATE_REPOSITORY"))
         )

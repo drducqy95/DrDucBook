@@ -406,8 +406,7 @@ func (c *PublicClient) listHttpIndex(ctx context.Context, targetURL string) ([]F
 	return results, nil
 }
 
-// DefaultGDrivePublicAPIKey is a valid Google Drive client API key extracted from public Google Drive client payloads.
-// Enables full listing (all 85+ folders/files) and exact file sizes without requiring user OAuth.
+// DefaultGDrivePublicAPIKey is empty by default; runtime callers pass GOOGLE_DRIVE_API_KEY via configuration.
 const DefaultGDrivePublicAPIKey = ""
 
 // listGDrivePublic provides listing for single shared Google Drive file or public folder.
