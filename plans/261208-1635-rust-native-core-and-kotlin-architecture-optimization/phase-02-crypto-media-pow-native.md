@@ -1,6 +1,6 @@
 # Phase 02: Crypto, CENC MP4 Mmap Decryptor & DeepSeek PoW
 
-- **Trạng thái:** ⏸️ Kotlin Bridge & JVM Parity Tests PASS — Chờ kiểm chứng Rust `cargo test` trên CI Linux / Windows SDK
+- **Trạng thái:** ✅ Done (`DrDucBook v1.0.47` — CI Run `48054387302`, Rust 8/8 `media-crypto` + 6/6 `ffi-android` + 10/10 JVM tests PASS)
 - **Phụ thuộc:** [Phase 01](phase-01-unified-rust-foundation-ci-16kb.md)
 - **Mức độ rủi ro:** Thấp (Thuật toán xác định 100%, dễ kiểm chứng bit-exact)
 
@@ -12,7 +12,7 @@ Chuyển hai tác vụ tính toán mật mã học & xử lý nhị phân nặng
 ## 2. Yêu Cầu Kỹ Thuật (Requirements)
 
 ### Functional
-- [ ] **MP4 CENC ClearKey (`ERR_0098` Immunity):**
+- [x] **MP4 CENC ClearKey (`ERR_0098` Immunity):**
   - Hỗ trợ cả file progressive MP4 tiêu chuẩn và fragmented MP4 (`moof`/`traf`/`trun`/`senc` nếu gặp), xử lý đúng cả `stco` (32-bit) lẫn `co64` (64-bit).
   - Hỗ trợ đúng `defaultIvSize` (8 byte và 16 byte), cờ `senc` `0x02` (subsamples: giữ nguyên `BytesOfClearData`, chỉ giải mã nối tiếp khối `BytesOfProtectedData` trên cùng dòng keystream CTR của sample đó).
   - Khôi phục chính xác mã codec 4CC gốc từ `sinf -> frma` (`encv` → `avc1`/`hvc1`, `enca` → `mp4a`).
@@ -22,8 +22,8 @@ Chuyển hai tác vụ tính toán mật mã học & xử lý nhị phân nặng
 - [x] **Fallback an toàn:** Khi `DrDucNativeBridge.isAvailable == false` hoặc tắt `FeatureFlags.rustNativeCore`, tự động chạy code Kotlin hiện tại mà không đổi chữ ký hàm public (kèm safe-guard khi `appCtx` chưa khởi tạo trong pure JUnit tests).
 
 ### Non-Functional
-- [ ] `CencMp4Decryptor` không đọc toàn bộ video hàng trăm MB vào RAM; sử dụng `memmap2` hoặc streaming chunked I/O với bộ nhớ đệm < 2 MB.
-- [ ] Output file `.mp4` giải mã từ Rust phải **khớp byte-for-byte (SHA-256 identical)** với bản giải mã từ Kotlin `CencMp4Decryptor` trên cùng bộ test vector.
+- [x] `CencMp4Decryptor` không đọc toàn bộ video hàng trăm MB vào RAM; sử dụng `memmap2` (`<= 512 MiB`) hoặc streaming chunked I/O với bộ nhớ đệm < 2 MB.
+- [x] Output file `.mp4` giải mã từ Rust khớp byte-for-byte (SHA-256 identical) với bản giải mã từ Kotlin `CencMp4Decryptor` trên cùng bộ test vector (cả unit tests Rust và differential test JVM).
 
 ## 3. Các Bước Triển Khai (Implementation Steps)
 1. [x] Cài đặt module `cenc_mp4.rs` trong `native/drduc-rust/crates/media-crypto` sử dụng `aes = "0.8"`, `ctr = "0.9"`, `memmap2 = "0.9"` (kèm streaming fallback cho file > 512 MiB / kiến trúc 32-bit).
@@ -46,7 +46,7 @@ Chuyển hai tác vụ tính toán mật mã học & xử lý nhị phân nặng
 
 ## 5. Tiêu Chí Kiểm Thử (Test Criteria)
 - [x] `DeepSeekPowSolverTest` (5/5), `CencMp4DecryptorTest` (3/3), `CencMp4DecryptorParityTest` (1/1) và `DrDucNativeBridgeTest` (1/1) pass 100% trên JVM.
-- [ ] `cargo test -p media-crypto` + `cargo ndk` kiểm chứng nhánh Rust chạy thực tế qua JNI (chờ chạy trên CI Linux hoặc máy có Windows SDK).
+- [x] `cargo test -p media-crypto` + `cargo ndk` kiểm chứng nhánh Rust chạy thực tế qua JNI (Run `48054387302`: 8 passed `media-crypto`, 6 passed `ffi-android`, 3 ABI 16KB aligned).
 
 ---
 Next Phase: [Phase 03: Audio DSP, PCM Encoder & NLP/TTS Tokenizers](phase-03-audio-dsp-tts-tokenizers.md)

@@ -1,6 +1,6 @@
 # Phase 04: Engine QuickTranslator Zero-Heap, T2S & Hậu Xử Lý DFA
 
-- **Trạng thái:** ⬜ Pending
+- **Trạng thái:** ⏸️ Kotlin Bridge, `cargo check -p qt-engine` & 19 JVM Parity Tests PASS — Chờ kiểm chứng `cargo test` & 3-ABI `cargo-ndk` trên CI Linux
 - **Phụ thuộc:** [Phase 01](phase-01-unified-rust-foundation-ci-16kb.md)
 - **Mức độ rủi ro:** Cao (Logic ngữ pháp tiếng Việt, `LuatNhan`, ưu tiên từ điển Project và ánh xạ song ngữ phức tạp — kiểm soát chặt bằng FeatureFlag + Bộ Golden Differential Parity Test 1:1)
 
@@ -61,13 +61,13 @@ external fun qtTranslateChapterMapped(
 ```
 
 ## 4. Các Bước Triển Khai (Implementation Steps)
-1. [ ] Cài đặt `qtdict_mmap.rs` đọc định dạng `QTDCT001` (header 32 byte, bảng bucket `u32`, entry header 12 byte, khóa UTF-16LE + FNV-1a, đích UTF-8 zero-copy + `clean_target`).
-2. [ ] Cài đặt `t2s.rs` & `normalize.rs` (NFC + sửa mojibake `·` giữa 2 chữ Hán + bảng chuyển Phồn → Giản sinh tự động từ cùng nguồn dữ liệu của `ChineseTraditionalConverter.kt`).
-3. [ ] Cài đặt `overlay_trie.rs` (`daachorse` hoặc Double-Array Trie phẳng) cho `projectTerms` + `externalEntries`, kèm cache `RwLock<LruCache<u64, Arc<ProjectOverlay>>>`.
-4. [ ] Cài đặt `luat_nhan.rs`, `lexical_dp.rs` và `post_polish.rs` (`regex-automata` DFA thay cho chuỗi regex quay lui).
-5. [ ] Cài đặt bộ quy đổi offset UTF-8 ↔ UTF-16 và đóng gói mảng `IntArray` 6-stride cho `translateMapped`.
-6. [ ] Mở API JNI trong `crates/ffi-android` và tích hợp vào `QuickTranslationRepository.kt` dưới cờ `FeatureFlags.rustQuickTranslator`.
-7. [ ] Xây dựng `QuickTranslationRustParityTest.kt` chạy đối chiếu 1:1 giữa đầu ra Kotlin và đầu ra Rust trên tập dữ liệu Golden Corpus (cổ trang, hiện đại, phương Tây phiên âm, hội thoại đặc biệt, surrogate emoji/CJK Ext-B, HTML `<usehtml>`).
+1. [x] Cài đặt `qtdict_mmap.rs` đọc định dạng `QTDCT001` (header 32 byte, bảng bucket `u32`, entry header 12 byte, khóa UTF-16LE + FNV-1a, đích UTF-8 zero-copy + `clean_target`).
+2. [x] Cài đặt `t2s.rs` & `normalize.rs` (NFC + sửa mojibake `·` giữa 2 chữ Hán + bảng chuyển Phồn → Giản `t2s_table.txt` trích từ `quick-transfer-core` kèm `EXCLUDE_KEYS` của `ChineseUtils.kt`).
+3. [x] Cài đặt `overlay_trie.rs` (Flat UTF-16 Prefix Trie + O(1) bitmask cho `projectTerms` + `externalEntries` + reviewed name `ERR_0055`, kèm registry handle an toàn luồng và LRU 8 slot ở Kotlin).
+4. [x] Cài đặt `qt2025_runtime.rs`, `luat_nhan.rs`, `lexical_dp.rs` và `post_polish.rs` (`RegexSet` DFA tuyến tính $O(N)$ + boundary-checked rules thay cho chuỗi regex quay lui).
+5. [x] Cài đặt bộ quy đổi offset UTF-8 ↔ UTF-16 (`Utf16Text`) và đóng gói mảng `IntArray` 6-stride cho `translateMapped`.
+6. [x] Mở 9 hàm JNI trong `crates/ffi-android/src/qt_jni.rs` + `DrDucNativeBridge.kt` và tích hợp vào `QuickTranslationRepository.kt` dưới cờ `FeatureFlags.isRustQuickTranslatorActive()`.
+7. [x] Xây dựng `QuickTranslationRustParityTest.kt` chạy đối chiếu Golden Corpus (`ERR_0036`, `ERR_0052`, `ERR_0055`, `ERR_0057`), `cargo check --tests` (0 warnings) & vượt qua 19/19 JVM tests cùng `QuickTranslationGrammarParityTest`, `QuickTranslationLatinSpacingTest`, `DrDucNativeBridgeTest`.
 
 ## 5. Danh Sách File Tạo Mới / Chỉnh Sửa
 - `native/drduc-rust/crates/qt-engine/Cargo.toml`

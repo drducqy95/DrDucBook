@@ -47,6 +47,9 @@ object FeatureFlags {
     fun isRustNativeActive(): Boolean =
         runCatching { rustNativeCore }.getOrDefault(true) && DrDucNativeBridge.isAvailable
 
+    fun isRustQuickTranslatorActive(): Boolean =
+        isRustNativeActive() && runCatching { rustQuickTranslator }.getOrDefault(true)
+
     private fun enabled(key: String, defaultValue: Boolean): Boolean =
         appCtx.getPrefBoolean(key, defaultValue)
 }

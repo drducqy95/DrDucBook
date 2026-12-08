@@ -5563,7 +5563,7 @@
       "id": "P204",
       "name": "Chuyển Hóa Rust Native Core (libdrduc_native.so) & Tái Cấu Trúc Tối Ưu Toàn Diện DrDucBook",
       "status": "IN_PROGRESS",
-      "progress": 17,
+      "progress": 50,
       "tasks": [
         {
           "id": "T204.1",
@@ -5584,7 +5584,7 @@
         {
           "id": "T204.2",
           "name": "Phase 02: Crypto, CENC MP4 Mmap Decryptor (AES-128-CTR 1-Call JNI) & DeepSeek PoW (Keccak-f[1600] 23/24-Round Cascade)",
-          "status": "IN_PROGRESS",
+          "status": "DONE",
           "output_files": [
             "native/drduc-rust/crates/media-crypto/Cargo.toml",
             "native/drduc-rust/crates/media-crypto/src/cenc_mp4.rs",
@@ -5596,12 +5596,12 @@
             "app/src/test/java/io/legado/app/help/media/CencMp4DecryptorParityTest.kt",
             "app/src/test/java/io/legado/app/data/repository/ai/DeepSeekPowSolverTest.kt"
           ],
-          "note": "All Kotlin bridge, fallback, and Rust sources implemented; DeepSeekPowSolverTest (5/5), CencMp4DecryptorTest (3/3), CencMp4DecryptorParityTest (1/1) PASS on JVM. Pending CI/native cargo test verification for cenc_mp4 & ffi-android."
+          "note": "CI Run 48054387302 (DrDucBook v1.0.47): media-crypto 8/8 + ffi-android 6/6 Rust tests PASS, 3-ABI libdrduc_native.so built & 16KB aligned (arm64-v8a 893K, armeabi-v7a 584K, x86_64 1.4M), DeepSeekPowSolverTest (5/5) + CencMp4DecryptorTest (3/3) + CencMp4DecryptorParityTest (1/1) PASS on JVM."
         },
         {
           "id": "T204.3",
           "name": "Phase 03: Audio DSP (80-Mel realfft SIMD), PCM Encoder & NLP/TTS Tokenizers (ZeroTTS BPE, BERT WordPiece UTF-16, VieNeu Rules)",
-          "status": "IN_PROGRESS",
+          "status": "DONE",
           "output_files": [
             "native/drduc-rust/crates/audio-nlp/Cargo.toml",
             "native/drduc-rust/crates/audio-nlp/src/mel_dsp.rs",
@@ -5618,12 +5618,35 @@
             "app/src/main/java/io/legado/app/model/tts/VieNeuPhonemizer.kt",
             "app/src/test/java/io/legado/app/model/tts/AudioDspAndTokenizerParityTest.kt"
           ],
-          "note": "Kotlin bridge, AutoCloseable lifecycle cleanup, Gson ZeroTTS BPE parser, and pure-Rust modules implemented. 27/27 JVM tests PASS across AudioDspAndTokenizerParityTest, BertWordPieceTokenizerTest, DrDucNerEngineTest, VieNeuPhonemizerTest, and VieNeuVoiceClonerTest; pure-std Rust modules pass rustc --emit=metadata. Pending CI/Windows SDK cargo test for realfft & ffi-android."
+          "note": "CI Run 48054387302 (DrDucBook v1.0.47): audio-nlp 2/2 + ffi-android 6/6 Rust tests PASS (0 warnings), 3-ABI libdrduc_native.so built & 16KB aligned, and 27/27 JVM tests PASS across AudioDspAndTokenizerParityTest, BertWordPieceTokenizerTest, DrDucNerEngineTest, VieNeuPhonemizerTest, and VieNeuVoiceClonerTest."
         },
         {
           "id": "T204.4",
-          "name": "Phase 04: Engine QuickTranslator Zero-Heap (QTDCT001 DirectByteBuffer/mmap, Double-Array Trie, T2S, LuatNhan, DFA Polish & Golden Parity Suite)",
-          "status": "PENDING"
+          "name": "Phase 04: Engine QuickTranslator Zero-Heap (QTDCT001 DirectByteBuffer/mmap, Flat UTF-16 Trie, T2S, LuatNhan, DFA Polish & Golden Parity Suite)",
+          "status": "IN_PROGRESS",
+          "output_files": [
+            "native/drduc-rust/crates/qt-engine/Cargo.toml",
+            "native/drduc-rust/crates/qt-engine/src/types.rs",
+            "native/drduc-rust/crates/qt-engine/src/t2s.rs",
+            "native/drduc-rust/crates/qt-engine/src/t2s_table.txt",
+            "native/drduc-rust/crates/qt-engine/src/normalize.rs",
+            "native/drduc-rust/crates/qt-engine/src/qtdict_mmap.rs",
+            "native/drduc-rust/crates/qt-engine/src/overlay_trie.rs",
+            "native/drduc-rust/crates/qt-engine/src/qt2025_runtime.rs",
+            "native/drduc-rust/crates/qt-engine/src/luat_nhan.rs",
+            "native/drduc-rust/crates/qt-engine/src/lexical_dp.rs",
+            "native/drduc-rust/crates/qt-engine/src/post_polish.rs",
+            "native/drduc-rust/crates/qt-engine/src/mapped_utf16.rs",
+            "native/drduc-rust/crates/qt-engine/src/lib.rs",
+            "native/drduc-rust/crates/ffi-android/src/qt_jni.rs",
+            "native/drduc-rust/crates/ffi-android/src/lib.rs",
+            "modules/native-core/src/main/java/io/legado/app/nativecore/DrDucNativeBridge.kt",
+            "modules/native-core/src/test/java/io/legado/app/nativecore/DrDucNativeBridgeTest.kt",
+            "app/src/main/java/io/legado/app/constant/FeatureFlags.kt",
+            "app/src/main/java/io/legado/app/data/repository/QuickTranslationRepository.kt",
+            "app/src/test/java/io/legado/app/data/repository/QuickTranslationRustParityTest.kt"
+          ],
+          "note": "cargo check -p qt-engine --tests passes with 0 warnings; 19/19 JVM tests pass across DrDucNativeBridgeTest (1), QuickTranslationRustParityTest (4), QuickTranslationGrammarParityTest (11), QuickTranslationLatinSpacingTest (3). Pending Linux CI cargo test + 3-ABI cargo-ndk verification."
         },
         {
           "id": "T204.5",
@@ -5642,6 +5665,6 @@
   "current_milestone": "P204",
   "active_milestone": "P204",
   "current_phase": "PHASE 2: EXECUTION (/code)",
-  "last_updated": "2026-12-08T18:33:00+07:00",
+  "last_updated": "2026-12-08T20:46:00+07:00",
   "current_plan_path": "plans/261208-1635-rust-native-core-and-kotlin-architecture-optimization/plan.md"
 }

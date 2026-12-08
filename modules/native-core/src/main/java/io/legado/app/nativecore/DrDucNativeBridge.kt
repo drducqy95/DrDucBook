@@ -1,7 +1,15 @@
 package io.legado.app.nativecore
 
 import androidx.annotation.Keep
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
+
+@Keep
+data class QtNativeMappedResult(
+    val text: String,
+    val flatSegments: IntArray,
+)
 
 /**
  * Coarse-grained JNI bridge to the unified Rust native core (`libdrduc_native.so`).
@@ -125,6 +133,110 @@ object DrDucNativeBridge {
         }.getOrNull()
     }
 
+    fun qtOpenPackFromDirectBuffer(buffer: ByteBuffer?, metadataTsvUtf8: ByteArray): Long {
+        if (!ensureLoaded()) return 0L
+        return runCatching {
+            nativeQtOpenPackFromDirectBuffer(buffer, metadataTsvUtf8)
+        }.getOrDefault(0L)
+    }
+
+    fun qtOpenPackFromFile(filePath: String?, metadataTsvUtf8: ByteArray): Long {
+        if (!ensureLoaded()) return 0L
+        return runCatching {
+            nativeQtOpenPackFromFile(filePath, metadataTsvUtf8)
+        }.getOrDefault(0L)
+    }
+
+    fun qtClosePack(packHandle: Long) {
+        if (packHandle <= 0L || !ensureLoaded()) return
+        runCatching { nativeQtClosePack(packHandle) }
+    }
+
+    fun qtCompileProjectOverlay(
+        packHandle: Long,
+        projectTermsTsvUtf8: ByteArray,
+        customPhoneticsTsvUtf8: ByteArray,
+    ): Long {
+        if (packHandle <= 0L || !ensureLoaded()) return 0L
+        return runCatching {
+            nativeQtCompileProjectOverlay(packHandle, projectTermsTsvUtf8, customPhoneticsTsvUtf8)
+        }.getOrDefault(0L)
+    }
+
+    fun qtFreeProjectOverlay(overlayHandle: Long) {
+        if (overlayHandle <= 0L || !ensureLoaded()) return
+        runCatching { nativeQtFreeProjectOverlay(overlayHandle) }
+    }
+
+    fun qtTranslateChapter(
+        packHandle: Long,
+        overlayHandle: Long,
+        rawText: String,
+        flags: Int = 0,
+    ): String? {
+        if (packHandle <= 0L || !ensureLoaded()) return null
+        return runCatching {
+            val out = nativeQtTranslateChapter(
+                packHandle = packHandle,
+                overlayHandle = overlayHandle,
+                rawTextUtf8 = rawText.toByteArray(Charsets.UTF_8),
+                flags = flags,
+            ) ?: return@runCatching null
+            String(out, Charsets.UTF_8)
+        }.getOrNull()
+    }
+
+    fun qtTranslateChapterMapped(
+        packHandle: Long,
+        overlayHandle: Long,
+        rawText: String,
+        flags: Int = 0,
+    ): QtNativeMappedResult? {
+        if (packHandle <= 0L || !ensureLoaded()) return null
+        return runCatching {
+            val packed = nativeQtTranslateChapterMapped(
+                packHandle = packHandle,
+                overlayHandle = overlayHandle,
+                rawTextUtf8 = rawText.toByteArray(Charsets.UTF_8),
+                flags = flags,
+            ) ?: return@runCatching null
+            if (packed.size < 4) return@runCatching null
+            val bb = ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN)
+            val textByteLen = bb.getInt()
+            if (textByteLen < 0 || 4 + textByteLen > packed.size) return@runCatching null
+            val text = String(packed, 4, textByteLen, Charsets.UTF_8)
+            val remainingInts = (packed.size - 4 - textByteLen) / 4
+            val flat = IntArray(remainingInts)
+            bb.position(4 + textByteLen)
+            bb.asIntBuffer().get(flat)
+            QtNativeMappedResult(text = text, flatSegments = flat)
+        }.getOrNull()
+    }
+
+    fun qtHanViet(
+        packHandle: Long,
+        overlayHandle: Long,
+        rawText: String,
+    ): String? {
+        if (packHandle <= 0L || !ensureLoaded()) return null
+        return runCatching {
+            val out = nativeQtHanViet(
+                packHandle = packHandle,
+                overlayHandle = overlayHandle,
+                rawTextUtf8 = rawText.toByteArray(Charsets.UTF_8),
+            ) ?: return@runCatching null
+            String(out, Charsets.UTF_8)
+        }.getOrNull()
+    }
+
+    fun qtNormalizeRawChinese(rawText: String): String? {
+        if (!ensureLoaded()) return null
+        return runCatching {
+            val out = nativeQtNormalizeRawChinese(rawText.toByteArray(Charsets.UTF_8)) ?: return@runCatching null
+            String(out, Charsets.UTF_8)
+        }.getOrNull()
+    }
+
     @Keep
     @JvmStatic
     external fun nativePingVersion(): String?
@@ -185,4 +297,58 @@ object DrDucNativeBridge {
     @Keep
     @JvmStatic
     external fun nativeVieNeuPhonemizeRuleBased(textUtf8: ByteArray): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtOpenPackFromDirectBuffer(buffer: ByteBuffer?, metadataTsvUtf8: ByteArray): Long
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtOpenPackFromFile(filePath: String?, metadataTsvUtf8: ByteArray): Long
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtClosePack(packHandle: Long)
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtCompileProjectOverlay(
+        packHandle: Long,
+        projectTermsTsvUtf8: ByteArray,
+        customPhoneticsTsvUtf8: ByteArray,
+    ): Long
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtFreeProjectOverlay(overlayHandle: Long)
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtTranslateChapter(
+        packHandle: Long,
+        overlayHandle: Long,
+        rawTextUtf8: ByteArray,
+        flags: Int,
+    ): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtTranslateChapterMapped(
+        packHandle: Long,
+        overlayHandle: Long,
+        rawTextUtf8: ByteArray,
+        flags: Int,
+    ): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtHanViet(
+        packHandle: Long,
+        overlayHandle: Long,
+        rawTextUtf8: ByteArray,
+    ): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeQtNormalizeRawChinese(rawTextUtf8: ByteArray): ByteArray?
 }

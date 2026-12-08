@@ -5,3 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+aho-corasick = "1.1"
+memmap2 = "0.9.12"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-bool"] }
+unicode-normalization = "0.1"

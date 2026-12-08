@@ -2,7 +2,9 @@ package io.legado.app.data.repository
 
 import android.app.ActivityManager
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.FeatureFlags
 import io.legado.app.constant.PreferKey
+import io.legado.app.nativecore.DrDucNativeBridge
 import io.legado.app.domain.gateway.QuickTranslationGateway
 import io.legado.app.domain.model.DictPair
 import io.legado.app.domain.model.DisplaySourceSegment
@@ -56,6 +58,26 @@ class QuickTranslationRepository(
     private val cachedCatalog = AtomicReference<CatalogPack?>()
     private val cachedProjectTrie = AtomicReference<ProjectTrieCache?>()
     private val projectTrieCacheLock = Any()
+    private val rustOverlayCacheLock = Any()
+    private data class RustOverlayCacheEntry(
+        val packHandle: Long,
+        val overlayHandle: Long,
+    )
+    private val rustOverlayCache = object : LinkedHashMap<Long, RustOverlayCacheEntry>(
+        PROJECT_TRIE_CACHE_SIZE,
+        0.75f,
+        true,
+    ) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<Long, RustOverlayCacheEntry>?,
+        ): Boolean {
+            if (size > PROJECT_TRIE_CACHE_SIZE) {
+                eldest?.value?.let { DrDucNativeBridge.qtFreeProjectOverlay(it.overlayHandle) }
+                return true
+            }
+            return false
+        }
+    }
     private val projectTrieCache = object : LinkedHashMap<Long, ProjectTrieCache>(
         PROJECT_TRIE_CACHE_SIZE,
         0.75f,
@@ -97,8 +119,15 @@ class QuickTranslationRepository(
     }
 
     override fun reloadPack() {
-        cachedPack.set(null)
+        val oldPack = cachedPack.getAndSet(null)
         cachedCatalog.set(null)
+        synchronized(rustOverlayCacheLock) {
+            rustOverlayCache.values.forEach { entry ->
+                DrDucNativeBridge.qtFreeProjectOverlay(entry.overlayHandle)
+            }
+            rustOverlayCache.clear()
+        }
+        oldPack?.rustPackHandle?.takeIf { it > 0L }?.let(DrDucNativeBridge::qtClosePack)
         synchronized(projectTrieCacheLock) {
             projectTrieCache.clear()
         }
@@ -118,6 +147,9 @@ class QuickTranslationRepository(
 
     internal fun normalizeRawChineseSource(text: String): String {
         if (text.isEmpty()) return text
+        if (FeatureFlags.isRustQuickTranslatorActive()) {
+            DrDucNativeBridge.qtNormalizeRawChinese(text)?.let { return it }
+        }
         var result = if (Normalizer.isNormalized(text, Normalizer.Form.NFC)) text else Normalizer.normalize(text, Normalizer.Form.NFC)
         if ('?' in result || '\uFFFD' in result) {
             result = result.replace(HAN_MIDDLE_DOT_MOJIBAKE_REGEX, "·")
@@ -131,11 +163,8 @@ class QuickTranslationRepository(
         customPhonetics: List<DictPair>,
     ): String {
         if (text.isEmpty()) return text
-        val safeText = normalizeRawChineseSource(text)
-        if (safeText.codePoints().noneMatch(::isCjk)) return safeText
-        val tStart = System.currentTimeMillis()
         val externalEntries = externalPackStore?.matchEntries(
-            context = safeText,
+            context = if (FeatureFlags.isRustQuickTranslatorActive()) normalizeRawChineseSource(text) else text,
             projectKey = "",
             activeUniverseKey = "",
         ).orEmpty()
@@ -151,6 +180,25 @@ class QuickTranslationRepository(
             (customPhonetics + externalEntries.mapNotNull { it.toQuickPhoneticPair() })
                 .map(DictPair::normalizedForRuntime)
         }
+        if (FeatureFlags.isRustQuickTranslatorActive()) {
+            val pack = pack()
+            if (pack.rustPackHandle > 0L) {
+                val overlayHandle = rustOverlayFor(
+                    packHandle = pack.rustPackHandle,
+                    projectTerms = safeProjectTerms,
+                    customPhonetics = safeCustomPhonetics,
+                )
+                DrDucNativeBridge.qtTranslateChapter(
+                    packHandle = pack.rustPackHandle,
+                    overlayHandle = overlayHandle,
+                    rawText = text,
+                    flags = 0,
+                )?.let { return it }
+            }
+        }
+        val safeText = normalizeRawChineseSource(text)
+        if (safeText.codePoints().noneMatch(::isCjk)) return safeText
+        val tStart = System.currentTimeMillis()
         val tPrep = System.currentTimeMillis()
         val pack = pack()
         val tPack = System.currentTimeMillis()
@@ -281,6 +329,52 @@ class QuickTranslationRepository(
         customPhonetics: List<DictPair>,
     ): MappedTranslation {
         if (text.isEmpty()) return MappedTranslation(text, emptyList(), MAPPED_ENGINE)
+        if (FeatureFlags.isRustQuickTranslatorActive()) {
+            val safeForExternal = normalizeRawChineseSource(text)
+            val externalEntries = externalPackStore?.matchEntries(
+                context = safeForExternal,
+                projectKey = "",
+                activeUniverseKey = "",
+            ).orEmpty()
+            val safeProjectTerms = (
+                projectTerms + externalEntries.mapNotNull { it.toQuickTranslationPair() }
+                ).map(DictPair::normalizedForRuntime)
+            val safeCustomPhonetics = (
+                customPhonetics + externalEntries.mapNotNull { it.toQuickPhoneticPair() }
+                ).map(DictPair::normalizedForRuntime)
+            val pack = pack()
+            if (pack.rustPackHandle > 0L) {
+                val overlayHandle = rustOverlayFor(
+                    packHandle = pack.rustPackHandle,
+                    projectTerms = safeProjectTerms,
+                    customPhonetics = safeCustomPhonetics,
+                )
+                DrDucNativeBridge.qtTranslateChapterMapped(
+                    packHandle = pack.rustPackHandle,
+                    overlayHandle = overlayHandle,
+                    rawText = safeForExternal,
+                    flags = 1, // Already normalized above
+                )?.let { native ->
+                    val flat = native.flatSegments
+                    val count = flat.size / 6
+                    val segments = ArrayList<DisplaySourceSegment>(count)
+                    for (i in 0 until count) {
+                        val base = i * 6
+                        segments.add(
+                            DisplaySourceSegment(
+                                sourceStart = flat[base],
+                                sourceEnd = flat[base + 1],
+                                displayStart = flat[base + 2],
+                                displayEnd = flat[base + 3],
+                                confidence = java.lang.Float.intBitsToFloat(flat[base + 4]),
+                                exactCharacterMapping = flat[base + 5] != 0,
+                            )
+                        )
+                    }
+                    return MappedTranslation(native.text, segments, MAPPED_ENGINE)
+                }
+            }
+        }
         val safeText = normalizeRawChineseSource(text)
         if (safeText.codePoints().noneMatch(::isCjk)) {
             return MappedTranslation(
@@ -388,7 +482,21 @@ class QuickTranslationRepository(
 
     override fun hanViet(text: String, customPhonetics: List<DictPair>): String {
         if (text.isEmpty()) return text
-        val phonetics = pack().phonetics
+        val pack = pack()
+        if (FeatureFlags.isRustQuickTranslatorActive() && pack.rustPackHandle > 0L) {
+            val safePhonetics = customPhonetics.map(DictPair::normalizedForRuntime)
+            val overlayHandle = if (safePhonetics.isEmpty()) {
+                0L
+            } else {
+                rustOverlayFor(
+                    packHandle = pack.rustPackHandle,
+                    projectTerms = emptyList(),
+                    customPhonetics = safePhonetics,
+                )
+            }
+            DrDucNativeBridge.qtHanViet(pack.rustPackHandle, overlayHandle, text)?.let { return it }
+        }
+        val phonetics = pack.phonetics
         val customPhoneticMap = customPhonetics.asSequence()
             .map(DictPair::normalizedForRuntime)
             .filter { it.original.isNotBlank() && it.translation.isNotBlank() }
@@ -2809,7 +2917,11 @@ class QuickTranslationRepository(
             if (cached != null && cached.versionToken == currentToken) {
                 cached
             } else {
-                loadPack(currentToken).also(cachedPack::set)
+                val fresh = loadPack(currentToken)
+                val previous = cachedPack.getAndSet(fresh)
+                previous?.rustPackHandle?.takeIf { it > 0L && it != fresh.rustPackHandle }
+                    ?.let(DrDucNativeBridge::qtClosePack)
+                fresh
             }
         }
     }
@@ -2982,12 +3094,17 @@ class QuickTranslationRepository(
                 phonetics.putIfAbsent(source, target.substringBefore(' ').trim())
             }
         }
+        val qt2025RuleList = readEqualsFileOrAsset(externalQt2025Rule, QT2025_RULE_ASSET)
+        val qt2025SurnameList = readEqualsFileOrAsset(externalQt2025Surname, QT2025_SURNAME_ASSET)
+        val qt2025SuffixList = readEqualsFileOrAsset(externalQt2025Suffix, QT2025_SUFFIX_ASSET)
+        val qt2020TemplateList = readEqualsAsset(QT2020_TEMPLATE_ASSET)
+
         val templates = mutableListOf<SourceTemplate>()
         val postRules = emptyList<PostRule>()
         val qt2025Runtime = Qt2025Runtime.create(
-            rules = readEqualsFileOrAsset(externalQt2025Rule, QT2025_RULE_ASSET),
-            surnames = readEqualsFileOrAsset(externalQt2025Surname, QT2025_SURNAME_ASSET),
-            suffixes = readEqualsFileOrAsset(externalQt2025Suffix, QT2025_SUFFIX_ASSET),
+            rules = qt2025RuleList,
+            surnames = qt2025SurnameList,
+            suffixes = qt2025SuffixList,
         )
 
         // 1. High-priority temporal & relational grammatical templates
@@ -3013,7 +3130,7 @@ class QuickTranslationRepository(
         }
 
         // 2. Load templates from external LuatNhan file or asset (Higher priority than generic de/zhi)
-        readEqualsFileOrAsset(externalQt2025Rule, QT2025_RULE_ASSET).forEach { (source, target) ->
+        qt2025RuleList.forEach { (source, target) ->
             compileTemplate(
                 source = source,
                 replacement = target,
@@ -3023,7 +3140,7 @@ class QuickTranslationRepository(
         }
 
         // 3. Load fallback templates from QT2020_TEMPLATE_ASSET
-        readEqualsAsset(QT2020_TEMPLATE_ASSET).forEach { (source, target) ->
+        qt2020TemplateList.forEach { (source, target) ->
             compileTemplate(
                 source = source,
                 replacement = target,
@@ -3059,6 +3176,16 @@ class QuickTranslationRepository(
         val leadingSlotTemplateIndex = limitedTemplates.filter {
             (it.parts.firstOrNull() as? TemplatePart.Literal)?.value.isNullOrEmpty()
         }.indexLeadingSlotTemplates()
+
+        val (rustPackHandle, rustMappedBuffer) = openRustPackHandleIfEnabled(
+            externalQt2025Terms = externalQt2025Terms,
+            phonetics = phonetics,
+            qt2025Rules = qt2025RuleList,
+            qt2020Templates = qt2020TemplateList,
+            surnames = qt2025SurnameList,
+            suffixes = qt2025SuffixList,
+        )
+
         return QuickPack(
             version = if (qt2025Lookup != null) QT2025_PACK_VERSION else QT2020_PACK_VERSION,
             baseTrie = compatibilityLookup,
@@ -3069,7 +3196,145 @@ class QuickTranslationRepository(
             postRules = postRules,
             qt2025Runtime = qt2025Runtime,
             versionToken = currentToken,
+            rustPackHandle = rustPackHandle,
+            rustMappedBuffer = rustMappedBuffer,
         )
+    }
+
+    private fun openRustPackHandleIfEnabled(
+        externalQt2025Terms: java.io.File?,
+        phonetics: Map<String, String>,
+        qt2025Rules: List<Pair<String, String>>,
+        qt2020Templates: List<Pair<String, String>>,
+        surnames: List<Pair<String, String>>,
+        suffixes: List<Pair<String, String>>,
+    ): Pair<Long, ByteBuffer?> {
+        if (!FeatureFlags.isRustQuickTranslatorActive()) {
+            return 0L to null
+        }
+        val metaBytes = serializePackMetadataTsv(
+            phonetics = phonetics,
+            qt2025Rules = qt2025Rules,
+            qt2020Templates = qt2020Templates,
+            surnames = surnames,
+            suffixes = suffixes,
+        )
+        if (externalQt2025Terms != null && externalQt2025Terms.isFile && externalQt2025Terms.length() > 0L) {
+            val h = DrDucNativeBridge.qtOpenPackFromFile(externalQt2025Terms.absolutePath, metaBytes)
+            if (h > 0L) return h to null
+        }
+        for (asset in listOf(QT2025_TERM_INDEX_ASSET, QT2020_TERM_INDEX_ASSET)) {
+            val mapped = runCatching {
+                appCtx.assets.openFd(asset).use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).channel.use { channel ->
+                        channel.map(
+                            FileChannel.MapMode.READ_ONLY,
+                            descriptor.startOffset,
+                            descriptor.length,
+                        )
+                    }
+                }.order(ByteOrder.LITTLE_ENDIAN)
+            }.getOrNull()
+            if (mapped != null && mapped.isDirect) {
+                val h = DrDucNativeBridge.qtOpenPackFromDirectBuffer(mapped, metaBytes)
+                if (h > 0L) return h to mapped
+            }
+        }
+        val emptyBaseHandle = DrDucNativeBridge.qtOpenPackFromDirectBuffer(null, metaBytes)
+        return emptyBaseHandle to null
+    }
+
+    private fun rustOverlayFor(
+        packHandle: Long,
+        projectTerms: List<DictPair>,
+        customPhonetics: List<DictPair>,
+    ): Long {
+        if (packHandle <= 0L || (projectTerms.isEmpty() && customPhonetics.isEmpty())) {
+            return 0L
+        }
+        val fp = projectTerms.projectFingerprint() * 31L + customPhonetics.projectFingerprint()
+        synchronized(rustOverlayCacheLock) {
+            rustOverlayCache[fp]?.let { cached ->
+                if (cached.packHandle == packHandle && cached.overlayHandle > 0L) {
+                    return cached.overlayHandle
+                }
+                if (cached.overlayHandle > 0L) {
+                    DrDucNativeBridge.qtFreeProjectOverlay(cached.overlayHandle)
+                }
+                rustOverlayCache.remove(fp)
+            }
+            val termsTsv = serializeProjectTermsTsv(projectTerms)
+            val phoneticsTsv = serializeCustomPhoneticsTsv(customPhonetics)
+            val handle = DrDucNativeBridge.qtCompileProjectOverlay(packHandle, termsTsv, phoneticsTsv)
+            if (handle > 0L) {
+                rustOverlayCache[fp] = RustOverlayCacheEntry(packHandle, handle)
+            }
+            return handle
+        }
+    }
+
+    private fun escapeTsvField(value: String): String = buildString(value.length) {
+        value.forEach { ch ->
+            when (ch) {
+                '\\' -> append("\\\\")
+                '\t' -> append("\\t")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                else -> append(ch)
+            }
+        }
+    }
+
+    private fun serializePackMetadataTsv(
+        phonetics: Map<String, String>,
+        qt2025Rules: List<Pair<String, String>>,
+        qt2020Templates: List<Pair<String, String>>,
+        surnames: List<Pair<String, String>>,
+        suffixes: List<Pair<String, String>>,
+    ): ByteArray {
+        val sb = StringBuilder(4096)
+        phonetics.forEach { (k, v) ->
+            sb.append("P\t").append(escapeTsvField(k)).append('\t').append(escapeTsvField(v)).append('\n')
+        }
+        qt2025Rules.forEach { (k, v) ->
+            sb.append("R\t").append(escapeTsvField(k)).append('\t').append(escapeTsvField(v)).append('\n')
+        }
+        qt2020Templates.forEach { (k, v) ->
+            sb.append("Q\t").append(escapeTsvField(k)).append('\t').append(escapeTsvField(v)).append('\n')
+        }
+        surnames.forEach { (k, v) ->
+            sb.append("N\t").append(escapeTsvField(k)).append('\t').append(escapeTsvField(v)).append('\n')
+        }
+        suffixes.forEach { (k, v) ->
+            sb.append("S\t").append(escapeTsvField(k)).append('\t').append(escapeTsvField(v)).append('\n')
+        }
+        return sb.toString().toByteArray(Charsets.UTF_8)
+    }
+
+    private fun serializeProjectTermsTsv(terms: List<DictPair>): ByteArray {
+        if (terms.isEmpty()) return ByteArray(0)
+        val sb = StringBuilder(terms.size * 24)
+        terms.forEach { pair ->
+            sb.append(escapeTsvField(pair.original))
+                .append('\t')
+                .append(escapeTsvField(pair.translation))
+                .append('\t')
+                .append(pair.type.name)
+                .append('\n')
+        }
+        return sb.toString().toByteArray(Charsets.UTF_8)
+    }
+
+    private fun serializeCustomPhoneticsTsv(phonetics: List<DictPair>): ByteArray {
+        if (phonetics.isEmpty()) return ByteArray(0)
+        val sb = StringBuilder(phonetics.size * 16)
+        phonetics.forEach { pair ->
+            sb.append(escapeTsvField(pair.original))
+                .append('\t')
+                .append(escapeTsvField(pair.translation))
+                .append('\n')
+        }
+        return sb.toString().toByteArray(Charsets.UTF_8)
     }
 
     private fun parseAssetTermType(
@@ -3259,6 +3524,8 @@ class QuickTranslationRepository(
         val postRules: List<PostRule>,
         val qt2025Runtime: Qt2025Runtime?,
         val versionToken: String = "",
+        val rustPackHandle: Long = 0L,
+        val rustMappedBuffer: ByteBuffer? = null,
     ) {
         fun indexedTemplatesAt(text: String, offset: Int): List<SourceTemplate> {
             if (offset >= text.length) return emptyList()

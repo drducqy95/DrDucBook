@@ -1,6 +1,6 @@
 # Phase 03: Audio DSP, PCM Encoder & NLP/TTS Tokenizers
 
-- **Trạng thái:** ⏸️ Kotlin Bridge & 27 JVM Parity Tests PASS — Chờ kiểm chứng Rust `cargo test -p audio-nlp` trên CI Linux / Windows SDK
+- **Trạng thái:** ✅ Done (`DrDucBook v1.0.47` — CI Run `48054387302`, Rust 2/2 `audio-nlp` + 6/6 `ffi-android` + 27/27 JVM tests PASS)
 - **Phụ thuộc:** [Phase 01](phase-01-unified-rust-foundation-ci-16kb.md)
 - **Mức độ rủi ro:** Trung bình (Cần khớp sai số dấu phẩy động `< 1e-4` cho Mel-Spectrogram và khớp token ID 100% cho BPE/WordPiece)
 
@@ -43,7 +43,7 @@ Tối ưu hóa toàn bộ chuỗi tiền xử lý/hậu xử lý âm thanh và n
 
 ## 5. Tiêu Chí Kiểm Thử (Test Criteria)
 - [x] Toàn bộ 27/27 tests thuộc `AudioDspAndTokenizerParityTest`, `BertWordPieceTokenizerTest`, `DrDucNerEngineTest`, `VieNeuVoiceClonerTest`, `VieNeuPhonemizerTest` pass 100% trên JVM.
-- [ ] `cargo test -p audio-nlp` & `cargo ndk` kiểm chứng nhánh Rust thực tế qua JNI trên CI Linux hoặc máy có Windows SDK.
+- [x] `cargo test -p audio-nlp` & `cargo ndk` kiểm chứng nhánh Rust trên CI Linux (Run `48054387302`: 2 passed `audio-nlp`, 6 passed `ffi-android`, 0 warnings, 3 ABI built & 16KB aligned).
 
 ---
 Next Phase: [Phase 04: Engine QuickTranslator Zero-Heap, T2S & Hậu Xử Lý DFA](phase-04-quick-translator-rust-engine.md)
