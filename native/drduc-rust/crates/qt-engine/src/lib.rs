@@ -80,9 +80,6 @@ mod tests {
             ("苏晓", "Tô Hiểu", 1),
             ("冷冽", "lạnh lẽo", 0),
             ("目光", "ánh mắt", 0),
-            ("装有", "chứa", 0),
-            ("衣冠", "y quan", 0),
-            ("棺椁", "quan quách", 0),
         ]);
         let base_dict = QtDictMmap::from_owned_bytes(dict_bytes).unwrap();
         let pack = Arc::new(QtPack::from_parts(Some(base_dict), ""));
@@ -94,8 +91,16 @@ mod tests {
         assert!(t1.to_lowercase().contains("ánh mắt lạnh lẽo"), "got: {t1}");
         assert!(!t1.to_lowercase().contains("của"), "got: {t1}");
 
-        let t2 = translate_chapter(&pack, &ov, "裝有衣冠的棺槨", 0);
+        let ov_verb_h = compile_project_overlay(
+            pack_h,
+            "装有\tchứa\tVIETPHRASE\n衣冠\ty quan\tVIETPHRASE\n棺椁\tquan quách\tVIETPHRASE\n",
+            "",
+        )
+        .unwrap();
+        let ov_verb = get_overlay(ov_verb_h).unwrap();
+        let t2 = translate_chapter(&pack, &ov_verb, "裝有衣冠的棺槨", 0);
         assert!(t2.to_lowercase().contains("quan quách chứa y quan"), "got: {t2}");
+        free_overlay(ov_verb_h);
 
         let t3 = translate_chapter(&pack, &ov, "https://example.com/a1\r\n第一百二十四章 苏晓", 0);
         assert!(t3.contains("https://example.com/a1"), "got: {t3}");

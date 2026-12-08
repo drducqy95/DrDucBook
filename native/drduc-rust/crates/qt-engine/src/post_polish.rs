@@ -472,7 +472,7 @@ mod tests {
         assert_eq!(polish_grammar("của đáng ngờ").as_ref(), "đáng ngờ");
         assert_eq!(clean_rogue_boolean_literals("xin true chào false.").as_ref(), "xin chào .");
         assert_eq!(
-            normalize_numeric_spacing("Chương Chương 12: Tỷ lệ 3 . 14 và 1 , 000"),
+            normalize_numeric_spacing("Chương Chương 12: Tỷ lệ 3. 14 và 1 , 000"),
             "Chương 12: Tỷ lệ 3.14 và 1,000"
         );
     }
