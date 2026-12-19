@@ -1722,6 +1722,75 @@ fn match_dynamic_attributive_de<'a>(
             }
         }
     }
+    // Also match V + Obj + 的 + Head (e.g. 装有衣冠的棺椁 -> quan quách chứa y quan)
+    for verb in matches
+        .terms_at(offset)
+        .iter()
+        .filter(|m| !m.target.trim().is_empty() && is_verb_or_action(m, m.target.as_ref()))
+        .take(MAX_SLOT_CANDIDATES)
+    {
+        if verb.end_exclusive >= search_limit || text.u16s.get(verb.end_exclusive) == Some(&de_u16) {
+            continue;
+        }
+        for obj in matches
+            .terms_at(verb.end_exclusive)
+            .iter()
+            .filter(|m| {
+                !m.target.trim().is_empty()
+                    && !matches.splits_project_term(m.start, m.end_exclusive)
+                    && is_noun_compatible_pos(pos_of(m))
+                    && !is_verb_or_action(m, m.target.as_ref())
+            })
+            .take(MAX_SLOT_CANDIDATES)
+        {
+            let particle_start = obj.end_exclusive;
+            if text.u16s.get(particle_start) != Some(&de_u16) {
+                continue;
+            }
+            let head_start = particle_start + 1;
+            for head in matches
+                .terms_at(head_start)
+                .iter()
+                .filter(|m| {
+                    !m.target.trim().is_empty()
+                        && (is_noun_compatible_pos(pos_of(m)) || is_person_head(m))
+                        && !is_verb_or_action(m, m.target.as_ref())
+                        && !matches!(
+                            m.source.as_ref(),
+                            "同时"
+                                | "时候"
+                                | "之际"
+                                | "之中"
+                                | "之内"
+                                | "之间"
+                                | "之一"
+                                | "之上"
+                                | "之下"
+                                | "之外"
+                        )
+                })
+                .take(MAX_SLOT_CANDIDATES)
+            {
+                let tr = join_by_word([
+                    head.target.as_ref(),
+                    verb.target.as_ref(),
+                    obj.target.as_ref(),
+                ]);
+                let cand = StructuredMatch {
+                    end_exclusive: head.end_exclusive,
+                    translation: tr,
+                    priority: TRUSTED_GRAMMAR_PRIORITY + 25,
+                    is_person: false,
+                };
+                if best.as_ref().is_none_or(|cur| {
+                    cand.end_exclusive > cur.end_exclusive
+                        || (cand.end_exclusive == cur.end_exclusive && cand.priority > cur.priority)
+                }) {
+                    best = Some(cand);
+                }
+            }
+        }
+    }
     best
 }
 
