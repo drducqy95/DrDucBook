@@ -62,7 +62,7 @@ data class MappedDisplayText(
             if (segment.exactCharacterMapping && sourceLength == displayLength) {
                 sourceStart = segment.sourceStart + (start - segment.displayStart).coerceAtLeast(0)
                 sourceEnd = segment.sourceStart + (end - segment.displayStart).coerceAtMost(displayLength)
-            } else if (sourceLength > 0 && displayLength > 0) {
+            } else if (sourceLength >= 200 && displayLength > 0) {
                 val relStart = (start - segment.displayStart).coerceIn(0, displayLength).toDouble() / displayLength
                 val relEnd = (end - segment.displayStart).coerceIn(0, displayLength).toDouble() / displayLength
                 val mappedStart = segment.sourceStart + (relStart * sourceLength).toInt()
