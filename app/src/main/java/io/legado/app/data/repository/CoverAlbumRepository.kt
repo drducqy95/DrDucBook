@@ -52,37 +52,33 @@ class CoverAlbumRepository(
     )
     private val indexFile = File(rootDir, INDEX_FILE_NAME)
 
-    private val initialSelection = runBlocking {
-        InitialSelection(
-            albumId = preferences.getPreference(
-                LocalPreferencesKeys.SELECTED_COVER_ALBUM_ID,
-                "",
-            ).first().ifBlank { null },
-            lightAlbumId = preferences.getPreference(
-                LocalPreferencesKeys.SELECTED_LIGHT_COVER_ALBUM_ID,
-                "",
-            ).first().ifBlank { null },
-            darkAlbumId = preferences.getPreference(
-                LocalPreferencesKeys.SELECTED_DARK_COVER_ALBUM_ID,
-                "",
-            ).first().ifBlank { null },
-        )
-    }
+    private val initialSelection = InitialSelection(null, null, null)
 
-    private val _albums = MutableStateFlow(loadAlbums(initialSelection))
+    private val _albums = MutableStateFlow(emptyList<CoverAlbum>())
     override val albums: StateFlow<List<CoverAlbum>> = _albums.asStateFlow()
 
-    private val _selection = MutableStateFlow(
-        CoverAlbumSelection(
-            albumId = initialSelection.albumId
-                ?: initialSelection.lightAlbumId
-                ?: initialSelection.darkAlbumId,
-        )
-    )
+    private val _selection = MutableStateFlow(CoverAlbumSelection(albumId = null))
     override val selection: StateFlow<CoverAlbumSelection> = _selection.asStateFlow()
 
     init {
         scope.launch {
+            val loadedSelection = InitialSelection(
+                albumId = runCatching {
+                    preferences.getPreference(LocalPreferencesKeys.SELECTED_COVER_ALBUM_ID, "").first().ifBlank { null }
+                }.getOrNull(),
+                lightAlbumId = runCatching {
+                    preferences.getPreference(LocalPreferencesKeys.SELECTED_LIGHT_COVER_ALBUM_ID, "").first().ifBlank { null }
+                }.getOrNull(),
+                darkAlbumId = runCatching {
+                    preferences.getPreference(LocalPreferencesKeys.SELECTED_DARK_COVER_ALBUM_ID, "").first().ifBlank { null }
+                }.getOrNull(),
+            )
+            _albums.value = loadAlbums(loadedSelection)
+            _selection.value = CoverAlbumSelection(
+                albumId = loadedSelection.albumId
+                    ?: loadedSelection.lightAlbumId
+                    ?: loadedSelection.darkAlbumId,
+            )
             migrateLegacyCoversIfNeeded()
         }
     }

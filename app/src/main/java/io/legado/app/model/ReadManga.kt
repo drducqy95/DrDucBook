@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 @Suppress("MemberVisibilityCanBePrivate")
@@ -63,12 +64,12 @@ object ReadManga : CoroutineScope by MainScope() , KoinComponent{
     var bookSource: BookSource? = null
     var readStartTime: Long = System.currentTimeMillis()
     private val readRecord = ReadRecord()
-    private val loadingChapters = arrayListOf<Int>()
+    private val loadingChapters: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     var simulatedChapterSize = 0
     var mCallback: Callback? = null
     var preDownloadTask: Job? = null
-    val downloadedChapters = hashSetOf<Int>()
-    val downloadFailChapters = hashMapOf<Int, Int>()
+    val downloadedChapters: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    val downloadFailChapters: MutableMap<Int, Int> = ConcurrentHashMap()
     val downloadScope = CoroutineScope(SupervisorJob() + IO)
     val preDownloadSemaphore = Semaphore(2)
     var rateLimiter = ConcurrentRateLimiter(null)

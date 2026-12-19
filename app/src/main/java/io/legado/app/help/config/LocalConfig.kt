@@ -10,8 +10,7 @@ import io.legado.app.utils.putBoolean
 import io.legado.app.utils.putLong
 import io.legado.app.utils.putString
 import io.legado.app.utils.remove
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.koin.java.KoinJavaComponent.get
 import splitties.init.appCtx
 
@@ -28,38 +27,39 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
      * 本地密码,用来对需要备份的敏感信息加密,如 webdav 配置等
      */
     var password: String?
-        get() = runBlocking {
-            localPreferencesRepository.getPreference(LocalPreferencesKeys.PASSWORD, "").first()
-                .ifEmpty { null }
-        }
+        get() = getString(LocalPreferencesKeys.PASSWORD.name, null)?.ifEmpty { null }
         set(value) {
-            runBlocking {
-                localPreferencesRepository.updatePreference(
-                    LocalPreferencesKeys.PASSWORD, value ?: ""
-                )
+            putString(LocalPreferencesKeys.PASSWORD.name, value ?: "")
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching {
+                    localPreferencesRepository.updatePreference(
+                        LocalPreferencesKeys.PASSWORD, value ?: ""
+                    )
+                }
             }
         }
 
     var lastBackup: Long
-        get() = runBlocking {
-            localPreferencesRepository.getPreference(LocalPreferencesKeys.LAST_BACKUP, 0L).first()
-        }
+        get() = getLong(LocalPreferencesKeys.LAST_BACKUP.name, 0L)
         set(value) {
-            runBlocking {
-                localPreferencesRepository.updatePreference(LocalPreferencesKeys.LAST_BACKUP, value)
+            putLong(LocalPreferencesKeys.LAST_BACKUP.name, value)
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching {
+                    localPreferencesRepository.updatePreference(LocalPreferencesKeys.LAST_BACKUP, value)
+                }
             }
         }
 
     var privacyPolicyOk: Boolean
-        get() = runBlocking {
-            localPreferencesRepository.getPreference(LocalPreferencesKeys.PRIVACY_POLICY_OK, false)
-                .first()
-        }
+        get() = getBoolean(LocalPreferencesKeys.PRIVACY_POLICY_OK.name, false)
         set(value) {
-            runBlocking {
-                localPreferencesRepository.updatePreference(
-                    LocalPreferencesKeys.PRIVACY_POLICY_OK, value
-                )
+            putBoolean(LocalPreferencesKeys.PRIVACY_POLICY_OK.name, value)
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching {
+                    localPreferencesRepository.updatePreference(
+                        LocalPreferencesKeys.PRIVACY_POLICY_OK, value
+                    )
+                }
             }
         }
 

@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.manage
 
 import android.app.Application
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
 import io.legado.app.base.BaseViewModel
@@ -69,6 +70,7 @@ data class BookshelfManageScreenExportConfig(
         get() = enableCustomExport && exportType == 1
 }
 
+@Stable
 data class BookshelfManageScreenUiState(
     val groupId: Long = -1,
     val groupName: String? = null,

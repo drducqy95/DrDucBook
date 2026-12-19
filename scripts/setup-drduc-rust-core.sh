@@ -40,47 +40,28 @@ echo "Running Rust workspace unit tests..."
 cargo test --manifest-path "$RUST_ROOT/Cargo.toml" --workspace
 
 mkdir -p "$JNI_LIBS_DEST"
-echo "Building libdrduc_native.so for arm64-v8a, armeabi-v7a, x86_64..."
+echo "Building host libdrduc_native.so for JVM parity unit tests..."
+cargo build --manifest-path "$RUST_ROOT/Cargo.toml" --release -p drduc_native
+
+echo "Building libdrduc_native.so for arm64-v8a, x86_64 (64-bit only, 16KB align)..."
 (
   cd "$RUST_ROOT"
   cargo ndk --platform 26 \
     --target arm64-v8a \
-    --target armeabi-v7a \
     --target x86_64 \
     -o "$JNI_LIBS_DEST" \
     build --release -p drduc_native
 )
 
-READELF_BIN=""
-for candidate in \
-  "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" \
-  "$(command -v llvm-readelf || true)" \
-  "$(command -v readelf || true)"
-do
-  if [[ -n "$candidate" && -x "$candidate" ]]; then
-    READELF_BIN="$candidate"
-    break
-  fi
-done
-
-for abi in arm64-v8a armeabi-v7a x86_64; do
+for abi in arm64-v8a x86_64; do
   so_path="$JNI_LIBS_DEST/$abi/libdrduc_native.so"
   if [[ ! -f "$so_path" ]]; then
     echo "ERROR: Missing generated $so_path" >&2
     exit 1
   fi
   ls -lh "$so_path"
-  if [[ -n "$READELF_BIN" && "$abi" != "armeabi-v7a" ]]; then
-    # Android 15+ 16 KB page alignment check on 64-bit ABIs (every PT_LOAD Align >= 0x4000)
-    LOAD_LINES="$("$READELF_BIN" -l -W "$so_path" | grep -E "LOAD" || true)"
-    echo "$LOAD_LINES"
-    if [[ -z "$LOAD_LINES" ]] || echo "$LOAD_LINES" | grep -qvE "(0x4000|0x10000)[[:space:]]*$"; then
-      echo "ERROR: $so_path has a LOAD segment NOT aligned to 16 KB (0x4000)!" >&2
-      "$READELF_BIN" -l -W "$so_path" >&2
-      exit 1
-    fi
-    echo "Verified 16 KB ELF LOAD alignment (0x4000) for $so_path"
-  fi
 done
 
-echo "DrDuc Rust native core (libdrduc_native.so) built and verified across all 3 ABIs."
+python3 "$PROJECT_ROOT/scripts/verify-apk-16kb-alignment.py" "$JNI_LIBS_DEST"
+
+echo "DrDuc Rust native core (libdrduc_native.so) built and verified across all 64-bit ABIs."

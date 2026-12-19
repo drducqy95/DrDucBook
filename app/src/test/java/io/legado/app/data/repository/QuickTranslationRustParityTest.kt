@@ -41,6 +41,14 @@ class QuickTranslationRustParityTest {
 
     @Test
     fun nativeBridgeFailsSafeWhenNativeBinaryUnavailableOnJvm() {
+        val requireNative = System.getProperty("drduc.requireNativeParity") == "true"
+        if (requireNative) {
+            assertTrue(
+                "Host drduc_native library must be loaded when -PrequireNativeParity=true",
+                DrDucNativeBridge.isAvailable,
+            )
+            assertTrue(FeatureFlags.isRustQuickTranslatorActive())
+        }
         if (!DrDucNativeBridge.isAvailable) {
             assertFalse(FeatureFlags.isRustQuickTranslatorActive())
             assertEquals(0L, DrDucNativeBridge.qtOpenPackFromFile(null, ByteArray(0)))

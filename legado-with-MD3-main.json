@@ -7,22 +7,23 @@
     "root_path": "."
   },
   "tech_stack": {
-    "language": "Kotlin",
-    "version": "JVM toolchain 21; CI JDK 17",
-    "dependency": "Gradle version catalog, Koin, OkHttp/Cronet, Media3, ONNX Runtime, ML Kit",
-    "framework": "Android Jetpack Compose Material 3 + legacy Views, Navigation 3, WorkManager",
-    "database": "SQLite, Room schema version 105",
+    "language": "Kotlin + Rust (libdrduc_native.so) + C++ (llama.cpp/audio.cpp)",
+    "version": "JVM toolchain 21; NDK 27.0.12077973; targetSdk 37",
+    "dependency": "Gradle version catalog, Koin, OkHttp/Cronet, Media3, ONNX Runtime, ML Kit, Supabase",
+    "framework": "Android Jetpack Compose Material 3 + Miuix + legacy Views, Navigation 3, WorkManager",
+    "database": "SQLite, Room schema version 115 (63 entities, 45 DAOs)",
     "orm": "AndroidX Room",
-    "test_runner": "JUnit 4, Robolectric, AndroidJUnit4, Room MigrationTestHelper"
+    "test_runner": "JUnit 4, Robolectric, AndroidJUnit4, Room MigrationTestHelper, Cargo Test"
   },
   "architecture_rules": {
     "pattern": "Clean Architecture with MVI/UDF Compose screens",
-    "layers": ["data", "domain", "ui", "help", "service"],
-    "banned_modules": ["new XML/View screens", "plaintext AI credentials"]
+    "layers": ["data", "domain", "ui", "help", "service", "native-core"],
+    "banned_modules": ["new XML/View screens", "plaintext AI/HF credentials", "32-bit armeabi-v7a ABI"]
   },
   "environment_context": {
     "sandbox_mode": "local",
-    "android_debug_device": "LDPlayer 127.0.0.1:5555",
-    "application_id_debug": "io.legato.kazusa.debug"
+    "android_debug_device": "HONOR LLY-LX2 / LDPlayer 127.0.0.1:5555",
+    "application_id": "com.drducbook.app",
+    "application_id_debug": "com.drducbook.app.debug"
   }
 }

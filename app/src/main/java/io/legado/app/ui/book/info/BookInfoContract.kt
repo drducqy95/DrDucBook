@@ -20,6 +20,7 @@ data class HighlightedTag(
     val title: String?,
 )
 
+@Stable
 data class BookInfoUiState(
     val book: BookInfoBookUi? = null,
     val hasChapters: Boolean = false,

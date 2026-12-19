@@ -2,6 +2,7 @@ package io.legado.app.ui.rss.source.manage
 
 import android.app.Application
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
 import io.legado.app.base.BaseRuleViewModel
@@ -44,6 +45,7 @@ data class RssSourceItemUi(
     val source: RssSource
 ) : SelectableItem<String>
 
+@Stable
 data class RssSourceUiState(
     override val items: List<RssSourceItemUi> = emptyList(),
     override val selectedIds: Set<String> = emptySet(),

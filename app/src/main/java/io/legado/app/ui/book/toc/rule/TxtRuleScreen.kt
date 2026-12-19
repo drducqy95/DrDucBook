@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.toc.rule
 
+import kotlinx.coroutines.launch
 import android.content.ClipData
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -144,12 +145,17 @@ fun TxtRuleScreen(
         }
     }
 
+    val importScope = androidx.compose.runtime.rememberCoroutineScope()
     val importDoc = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
         onResult = { uri ->
             uri?.let {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                    val text = stream.reader().readText()
+                importScope.launch {
+                    val text = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(it)?.use { stream ->
+                            stream.reader().readText()
+                        }
+                    } ?: return@launch
                     onIntent(TxtTocRuleIntent.ImportSource(text))
                 }
             }

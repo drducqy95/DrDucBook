@@ -143,12 +143,17 @@ fun ReplaceRuleScreen(
         state.sortMode == "asc" || state.sortMode == "desc"
     }
 
+    val importScope = rememberCoroutineScope()
     val importDoc = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
         onResult = { uri ->
             uri?.let {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                    val text = stream.reader().readText()
+                importScope.launch {
+                    val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(it)?.use { stream ->
+                            stream.reader().readText()
+                        }
+                    } ?: return@launch
                     onIntent(ReplaceRuleIntent.ImportSource(text))
                 }
             }

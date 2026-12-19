@@ -17,14 +17,29 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
+data class BookSourceContextRow(
+    val bookSourceUrl: String,
+    val bookSourceName: String,
+    val bookSourceGroup: String?,
+    val loginUrl: String?,
+    val exploreUrl: String?,
+    val searchUrl: String?,
+    val enabled: Boolean,
+    val customOrder: Int,
+)
+
 @Dao
 interface BookSourceDao {
 
     @Query("select * from book_sources_part order by customOrder asc")
     fun flowAll(): Flow<List<BookSourcePart>>
 
-    @Query("select * from book_sources order by customOrder asc")
-    fun flowSourceContextCandidates(): Flow<List<BookSource>>
+    @Query(
+        """select bookSourceUrl, bookSourceName, bookSourceGroup, loginUrl, exploreUrl, searchUrl, enabled, customOrder
+        from book_sources
+        order by customOrder asc"""
+    )
+    fun flowSourceContextCandidates(): Flow<List<BookSourceContextRow>>
 
     @Query(
         """select bp.*

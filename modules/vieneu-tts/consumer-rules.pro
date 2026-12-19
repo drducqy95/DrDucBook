@@ -1,1 +1,2 @@
 -keep class io.legado.app.model.tts.VieNeuAudioCppNative { *; }
+-keep class io.legado.app.model.tts.SeaG2PNative { *; }

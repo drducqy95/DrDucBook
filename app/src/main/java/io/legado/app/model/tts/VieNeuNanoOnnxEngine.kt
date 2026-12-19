@@ -38,7 +38,7 @@ class VieNeuNanoOnnxEngine(
 
     private val appContext = context.applicationContext
     private val mutex = Mutex()
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
     private var idleUnloadJob: Job? = null
     private var ortEnv: OrtEnvironment? = null
 

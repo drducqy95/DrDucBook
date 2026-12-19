@@ -78,8 +78,8 @@ This is a Material Design 3 fork of [Legado](https://github.com/gedoor/legado). 
 
 | Layer | Package | Role |
 |---|---|---|
-| Data | `data/` | Room DB (`AppDatabase`, version 85, ~22 DAOs, ~25 entities), repository implementations |
-| Domain | `domain/` | Gateway interfaces, use cases (14), domain models — no framework dependencies |
+| Data | `data/` | Room DB (`AppDatabase`, version 114, 63 entities, 45 DAOs incl. `RemoteBookCacheDatabase`), repository implementations |
+| Domain | `domain/` | Gateway interfaces, use cases, domain models — keep free of Android/UI/Room Entity dependencies |
 | UI | `ui/` | Jetpack Compose screens, Navigation 3 routes, ViewModels |
 
 Additional top-level packages:
@@ -91,7 +91,7 @@ Additional top-level packages:
 - **`base/`** — Abstract Activity/Fragment/ViewModel base classes
 - **`utils/`** — Extension functions and utility classes (~70 files)
 
-Modules: `:app`, `:modules:book` (epub/TXT parsing, namespace `me.ag2s`), `:modules:rhino` (Rhino JS wrapper, namespace `com.script`). There is also a Vue 3 web frontend in `modules/web/` (pnpm, separate from the Android build).
+Modules: `:app`, `:modules:book` (epub/TXT parsing, namespace `me.ag2s`), `:modules:rhino` (Rhino JS wrapper, namespace `com.script`), `:modules:vieneu-tts` (C++/audio.cpp + SEA-G2P TTS), `:modules:native-core` (unified Rust JNI `libdrduc_native.so`), `:baselineprofile`. There is also a Vue 3 web frontend in `modules/web/` (pnpm, separate from the Android build).
 
 ## Dependency Injection (Koin)
 
@@ -121,7 +121,7 @@ private data object MainRouteHome : MainRoute
 private data class MainRouteCache(val groupId: Long) : MainRoute
 ```
 
-`MainActivity` holds a single `NavDisplay` with `entryProvider { ... }` defining all composable entries. `Launcher0` through `LauncherW` extend `MainActivity` to provide multiple launcher icon alias entries. Separate activities handle the reader (`ReadBookActivity` — still View-based), book info, source management, replace rules, file manager, QR scanner, etc.
+`MainActivity` holds a single `NavDisplay` with `entryProvider { ... }` defining all composable entries (including `ReadBookRouteScreen` — `ReadBookActivity` no longer exists, though its core page engine `ReadView` remains custom View/Canvas). `Launcher0` through `LauncherW` extend `MainActivity` to provide multiple launcher icon alias entries. Remaining View-based activities handle manga (`ReadMangaActivity`), audio (`AudioPlayActivity`), source management/editing, file manager, QR scanner, etc.
 
 ## Theme System
 
@@ -368,11 +368,12 @@ Book sources, RSS sources, and HTTP TTS use JavaScript rules. `initRhino()` in `
 ## Important Constraints
 
 - **Do not update jsoup** beyond 1.16.2 — a breaking change in newer versions (see [jsoup#2017](https://github.com/jhy/jsoup/pull/2017)) affects `AnalyzeByJSoup.kt` and the JsoupXpath library
-- **Do not update hutool** beyond 5.8.22 — pinned in `libs.versions.toml:42`
-- Package name discrepancy: code namespace is `io.legado.app` but `applicationId` is `io.legato.kazusa`
-- Min SDK 26, target SDK 37, compile SDK 37
+- **Do not update hutool** beyond 5.8.22 — pinned in `libs.versions.toml:33`
+- Package name discrepancy: Kotlin code namespace is `io.legado.app` while `namespace` and `applicationId` are `com.drducbook.app` (debug: `com.drducbook.app.debug`)
+- Min SDK 26, target SDK 37, compile SDK 37 (64-bit ABIs only: `arm64-v8a`, `x86_64`; 16KB ELF page alignment required)
 - Release builds enable R8 minification + resource shrinking; `noR8` variant disables both for crash debugging
-- APK is split by ABI (`armeabi-v7a`, `arm64-v8a`, plus universal)
+- Never compile private API keys or tokens into `BuildConfig`; `AppConfig.temporaryAuthBypass` is strictly gated by `BuildConfig.DEBUG`
+- APK is split by 64-bit ABI (`arm64-v8a`, `x86_64`, plus `universal`)
 - Supabase Auth/Postgrest/Storage/Functions are configured through public build variables; Google Drive backup remains a separate optional authorization flow
 
 ## Web Frontend

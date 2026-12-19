@@ -180,7 +180,8 @@ fun MediaPlayerRouteScreen(
                 is MediaPlayerEffect.ShowMessage -> context.toastOnUi(effect.message)
                 is MediaPlayerEffect.OpenExternal -> onOpenExternal(effect.url)
                 is MediaPlayerEffect.SetFullscreen -> activity?.let { host ->
-                    WindowCompat.setDecorFitsSystemWindows(host.window, !effect.enabled)
+                    // Keep edge-to-edge invariant (targetSdk = 37); toggle visibility via InsetsController only.
+                    WindowCompat.setDecorFitsSystemWindows(host.window, false)
                     WindowCompat.getInsetsController(host.window, host.window.decorView).run {
                         if (effect.enabled) {
                             hide(WindowInsetsCompat.Type.systemBars())

@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.cache.manage
 
 import android.app.Application
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
 import io.legado.app.base.BaseViewModel
@@ -39,6 +40,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
+@Stable
 data class BookCacheManageUiState(
     val isLoading: Boolean = true,
     val shelfBooks: List<BookCacheBookItem> = emptyList(),

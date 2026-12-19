@@ -28,6 +28,11 @@ else()
     set(GGML_CPU_KLEIDIAI OFF CACHE BOOL "" FORCE)
 endif()
 
+if(ANDROID)
+    # Enforce 16 KB ELF PT_LOAD alignment for Android 15-17 (targetSdk = 37)
+    add_link_options("-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
+endif()
+
 add_subdirectory("${LLAMA_SRC}" llama-build)
 
 add_library(legado_local_ai SHARED local_ai.cpp)

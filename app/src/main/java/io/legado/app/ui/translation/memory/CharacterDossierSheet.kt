@@ -34,8 +34,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -188,9 +191,15 @@ private fun CharacterHeaderSection(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Portrait Avatar
-            if (!record.imagePath.isNullOrBlank() && File(record.imagePath).exists()) {
+            val imagePath = record.imagePath
+            val portraitExists by produceState(initialValue = false, imagePath) {
+                value = withContext(Dispatchers.IO) {
+                    !imagePath.isNullOrBlank() && File(imagePath).exists()
+                }
+            }
+            if (portraitExists && !imagePath.isNullOrBlank()) {
                 AsyncImage(
-                    model = File(record.imagePath),
+                    model = File(imagePath),
                     contentDescription = record.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

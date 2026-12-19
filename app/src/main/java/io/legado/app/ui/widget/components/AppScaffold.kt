@@ -12,8 +12,8 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -54,16 +54,17 @@ fun AppScaffold(
     snackbarHost: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
-    contentColor: Color = contentColorFor(MiuixTheme.colorScheme.surface),
+    contentColor: Color = Color.Unspecified,
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
     alwaysDrawBehindBars: Boolean = false,
     disableHazeSource: Boolean = false,
+    hasFloatingBottomBar: Boolean = false,
     appearanceTarget: AppearanceTarget = LocalAppearanceTarget.current,
     content: @Composable (PaddingValues) -> Unit
 ) {
     val isDark = LegadoTheme.isDark
     val appearanceGateway = koinInject<AppearanceGateway>()
-    val appearanceState by appearanceGateway.state.collectAsState()
+    val appearanceState by appearanceGateway.state.collectAsStateWithLifecycle()
     val wallpaper = appearanceState.activeProfile.wallpaperFor(appearanceTarget, isDark)
     val appearanceImagePath = wallpaper?.let {
         appearanceGateway.resolveAsset(it.assetId, it.legacyLocation)
@@ -121,7 +122,7 @@ fun AppScaffold(
                         containerColor = miuixContainerColor,
                         contentWindowInsets = contentWindowInsets
                     ) { paddingValues ->
-                        val scaffoldPadding = if (ThemeConfig.useFloatingBottomBar) {
+                        val scaffoldPadding = if (hasFloatingBottomBar && ThemeConfig.useFloatingBottomBar) {
                             PaddingValues(top = paddingValues.calculateTopPadding())
                         } else {
                             paddingValues
@@ -148,6 +149,11 @@ fun AppScaffold(
             }
 
             else -> {
+                val resolvedContentColor = if (contentColor != Color.Unspecified) {
+                    contentColor
+                } else {
+                    LegadoTheme.colorScheme.onBackground
+                }
                 Box(modifier = modifier.fillMaxSize()) {
                     BackgroundImageContent(
                         imagePath = imagePath,
@@ -169,10 +175,10 @@ fun AppScaffold(
                         floatingActionButton = floatingActionButton,
                         floatingActionButtonPosition = floatingActionButtonPosition,
                         containerColor = containerColor,
-                        contentColor = contentColor,
+                        contentColor = resolvedContentColor,
                         contentWindowInsets = contentWindowInsets
                     ) { paddingValues ->
-                        val scaffoldPadding = if (ThemeConfig.useFloatingBottomBar) {
+                        val scaffoldPadding = if (hasFloatingBottomBar && ThemeConfig.useFloatingBottomBar) {
                             PaddingValues(top = paddingValues.calculateTopPadding())
                         } else {
                             paddingValues

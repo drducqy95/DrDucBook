@@ -1,21 +1,22 @@
 {
   "session_info": {
     "started_at": "2026-07-19T20:52:14.907682",
-    "last_active": "2026-12-08T20:46:00+07:00",
-    "saved_at": "2026-12-08T20:46:00+07:00",
-    "resumed_at": "2026-12-08T16:35:00+07:00"
+    "last_active": "2026-12-19T10:33:00+07:00",
+    "saved_at": "2026-12-19T10:33:00+07:00",
+    "resumed_at": "2026-12-19T06:47:14+07:00"
   },
   "working_on": {
-    "milestone": "P204",
-    "feature": "Chuyển Hóa Rust Native Core (libdrduc_native.so) & Tái Cấu Trúc Tối Ưu Toàn Diện DrDucBook",
-    "current_plan_path": "plans/261208-1635-rust-native-core-and-kotlin-architecture-optimization/plan.md",
-    "current_phase": "PHASE 2: EXECUTION",
-    "status": "PHASE_04_QT_ENGINE_IMPLEMENTED_AND_JVM_VERIFIED"
+    "milestone": "P205",
+    "feature": "Tái Cấu Trúc Toàn Diện Hệ Thống DrDucBook (Security, 64-Bit 16KB Native/Rust, Cold-Start/Room DB, Clean Architecture & Compose MVI)",
+    "current_plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
+    "current_phase": "batch-02-verified",
+    "status": "partial_done_ci_gated"
   },
   "pending_tasks": [
-    "T204.4: Phase 04 CI verification (cargo test -p qt-engine & 3-ABI cargo-ndk)",
-    "T204.5: Phase 05 - Giải Nén DictZip Zero-Alloc & Lọc Replace Rules Đa Mẫu",
-    "T204.6: Phase 06 - Tái Cấu Trúc God Classes Kotlin & Benchmark Toàn Diện"
+    "Linux CI: cargo test --workspace + host Rust JNI parity (-PrequireNativeParity=true) + assembleAppRelease R8 & APK 16KB check",
+    "Upstream 16KB binaries: x86_64/libcloudflared.so & onnxruntime-extensions-android (>0.13.0)",
+    "Security manual action: rotate previously exposed private tokens if any",
+    "Follow-up batch: God-class decomposition, domain->ui (40) / data->ui (7) further reduction, remaining DAO projections & MigrationTestHelper androidTest, BaseViewModel/ImmutableList/BaseComposeActivity consolidation"
   ],
   "recent_changes": [
     {
@@ -796,22 +797,22 @@
   "context_notes": [
     "Huawei EMUI 12 device tested - DNS fallback 1.1.1.1:53 active when Private DNS returns empty linkProperties"
   ],
-  "active_milestone": "P200",
-  "title": "EPUB Studio Pre-Export Content Customizer & Dialogue Styling",
-  "current_phase": "PHASE 3: REFLECTION",
-  "status": "COMPLETED",
-  "plan_file": "plans/261102-0115-manga-bubble-clamping-and-collision-fix/plan.md",
-  "current_milestone": "P203",
-  "plan_path": "plans/261102-0115-manga-bubble-clamping-and-collision-fix/plan.md",
-  "last_action": "Hoàn thành tái cấu trúc EPUB Studio, bổ sung thanh công cụ biên tập trực tiếp (tách dòng, in đậm, nhạt, màu, nghiêng), tự động in nghiêng câu thoại, test 108/108 PASS",
-  "active_task": null,
-  "last_milestone": "P156",
-  "current_task": "Milestone P169 Completed: Fix NMT Prefix Hijacking, Tail Echo Duplication & Preserve 1-to-1 Paragraphs",
-  "updated_at": "2026-11-10T15:45:23.549553",
-  "last_checkpoint": "2026-11-03T20:25:00+07:00",
-  "description": "Hoàn thành trọn vẹn Milestone P184: 1) Universal Bilingual Reading Engine đa ngữ theo cặp L_src -> L_tgt, không khóa cứng Hán - Việt; 2) Universal Tokenizer không look-behind an toàn 100% Android ICU; 3) 5 phong cách trình bày song ngữ (Ruby Cụm, Ruby Dòng, Đối chiếu 2 Khối, Khối Thẻ, Thuần Dịch); 4) Cơ chế Fallback đa tầng (Quick Translator offline ~15-40ms khi thiếu bản dịch, safe raw fallback tránh màn hình trắng); 5) UI điều khiển Material 3 Expressive trong TranslationProgressSheet; 6) 100% unit tests pass, APK build và kiểm thử trực tiếp trên LDPlayer hoàn hảo.",
-  "current_plan_path": "plans/261106-1420-bilingual-ruby-presentation/plan.md",
-  "last_updated": "2026-11-10T17:22:45.880427+00:00",
+  "active_milestone": "P205",
+  "title": "Tái Cấu Trúc Toàn Diện Hệ Thống DrDucBook (Milestone P205)",
+  "current_phase": "PHASE 1: PLANNING (/plan)",
+  "status": "PLANNING_COMPLETE",
+  "plan_file": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
+  "current_milestone": "P205",
+  "plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
+  "last_action": "Hoàn tất kiểm định kiến trúc toàn diện (P0-P3) và khởi tạo Master Plan Refactor 8 Phases (Milestone P205, hợp nhất phần còn lại P204)",
+  "active_task": "T205.1",
+  "last_milestone": "P204",
+  "current_task": "T205.1: Phase 01 - Khóa Bảo Mật, Vệ Sinh Repo & Chuẩn Hóa Build/CI",
+  "updated_at": "2026-12-19T06:48:00+07:00",
+  "last_checkpoint": "2026-12-19T06:48:00+07:00",
+  "description": "Khởi tạo Master Plan P205 (8 Phases / 75 tasks): Khóa bảo mật BuildConfig & KtorServer, thuần 64-bit (arm64-v8a + x86_64) đạt chuẩn 16KB Page Size (targetSdk 37), khép kín Rust Native Core Zero-Heap & Host JNI Parity, giải phóng Cold-Start Main Thread & PrefDelegate Demux (459 -> 1 Scope) + Room v115, vá P0/P1 UI Edge-to-Edge & xóa 116 XML mồ côi + 4 dead deps, giải phẫu God Classes & cắt 58 import ngược Clean Architecture + Modular Koin DI, chuẩn hóa Compose MVI/@Stable & hợp nhất 12 BaseComposeActivity.",
+  "current_plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
+  "last_updated": "2026-12-19T06:48:00+07:00",
   "active_training": {
     "model": "XHToken/Spark-X2.6-1.7B",
     "job_id": "20261108-104226-e7f26d",

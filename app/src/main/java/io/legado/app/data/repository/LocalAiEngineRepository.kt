@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.net.Uri
+import androidx.annotation.Keep
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.domain.gateway.AiStreamEvent
 import io.legado.app.domain.gateway.LocalAiCorruptedModelException
@@ -421,6 +422,7 @@ class LocalAiEngineRepository(
     }
 }
 
+@Keep
 internal object LocalAiNativeBridge {
     val loadErrorMessage: String
     val isAvailable: Boolean
@@ -439,6 +441,7 @@ internal object LocalAiNativeBridge {
         }
     }
 
+    @Keep
     interface Callback {
         fun onToken(text: String)
         fun isCancelled(): Boolean

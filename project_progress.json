@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-08T18:33:00+07:00",
-    "overall_progress_percent": 99,
-    "current_phase": "PHASE 2: EXECUTION (/code)",
-    "status": "IN_PROGRESS",
-    "database_version": 114,
+    "last_updated": "2026-12-19T10:33:00+07:00",
+    "overall_progress_percent": 97,
+    "current_phase": "PHASE 3: REFLECTION (/finish)",
+    "status": "PARTIAL_DONE_CI_GATED",
+    "database_version": 115,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "T204.3: Phase 03 - Audio DSP, PCM Encoder & NLP/TTS Tokenizers"
+    "current_task": "P205 batch 2 verified (53/53 tests PASS, domain->Android UI=0, 13 Compose I/O off-main); awaiting Linux CI & upstream 16KB binaries"
   },
   "milestones": [
     {
@@ -5562,8 +5562,9 @@
     {
       "id": "P204",
       "name": "Chuyển Hóa Rust Native Core (libdrduc_native.so) & Tái Cấu Trúc Tối Ưu Toàn Diện DrDucBook",
-      "status": "IN_PROGRESS",
-      "progress": 50,
+      "status": "MERGED_INTO_P205",
+      "progress": 55,
+      "note": "Phase 01-03 hoàn tất; các phần còn lại của Phase 04-06 (Dual-Heap QuickPack fix, Host JNI Parity, text-rules DictZip/ReplaceRule và tách God Classes) đã hợp nhất vào Master Plan P205.",
       "tasks": [
         {
           "id": "T204.1",
@@ -5623,7 +5624,7 @@
         {
           "id": "T204.4",
           "name": "Phase 04: Engine QuickTranslator Zero-Heap (QTDCT001 DirectByteBuffer/mmap, Flat UTF-16 Trie, T2S, LuatNhan, DFA Polish & Golden Parity Suite)",
-          "status": "IN_PROGRESS",
+          "status": "MERGED_INTO_P205",
           "output_files": [
             "native/drduc-rust/crates/qt-engine/Cargo.toml",
             "native/drduc-rust/crates/qt-engine/src/types.rs",
@@ -5646,25 +5647,75 @@
             "app/src/main/java/io/legado/app/data/repository/QuickTranslationRepository.kt",
             "app/src/test/java/io/legado/app/data/repository/QuickTranslationRustParityTest.kt"
           ],
-          "note": "cargo check -p qt-engine --tests passes with 0 warnings; 19/19 JVM tests pass across DrDucNativeBridgeTest (1), QuickTranslationRustParityTest (4), QuickTranslationGrammarParityTest (11), QuickTranslationLatinSpacingTest (3). Pending Linux CI cargo test + 3-ABI cargo-ndk verification."
+          "note": "Core qt-engine đã code xong; phần vá Dual-Heap QuickPack, đồng bộ postProcessToken và build Host JNI Parity trên JVM được chuyển sang T205.3."
         },
         {
           "id": "T204.5",
           "name": "Phase 05: Giải Nén DictZip Zero-Alloc (miniz_oxide 4-Chunk LRU) & Lọc Replace Rules Đa Mẫu (Hybrid Aho-Corasick + DFA + Kotlin @js: Fallback)",
-          "status": "PENDING"
+          "status": "MERGED_INTO_P205"
         },
         {
           "id": "T204.6",
           "name": "Phase 06: Tái Cấu Trúc God Classes Kotlin (QuickTranslationRepository, ReadBookViewModel, AiToolRepository, TranslateChapterUseCase) & Benchmark Release",
-          "status": "PENDING"
+          "status": "MERGED_INTO_P205"
         }
       ],
       "plan_path": "plans/261208-1635-rust-native-core-and-kotlin-architecture-optimization/plan.md"
+    },
+    {
+      "id": "P205",
+      "name": "Tái Cấu Trúc Toàn Diện Hệ Thống DrDucBook (Security, 64-Bit 16KB Native/Rust, Cold-Start/Room DB, Clean Architecture & Compose MVI)",
+      "status": "PARTIAL_DONE_CI_GATED",
+      "progress": 90,
+      "plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
+      "report_path": "plans/261218-2245-system-wide-architecture-refactor/reports/refactor-benchmark-summary.md",
+      "tasks": [
+        {
+          "id": "T205.1",
+          "name": "Phase 01: Khóa Bảo Mật (BuildConfig Secrets, temporaryAuthBypass, KtorServer CSWSH/Pairing/CORS, JNI @Keep), Vệ Sinh Repo (357 file root) & Chuẩn Hóa Build/CI",
+          "status": "DONE"
+        },
+        {
+          "id": "T205.2",
+          "name": "Phase 02: Chuẩn Hóa Thuần 64-Bit ABI (arm64-v8a + x86_64), 16KB Page Size (go-webdav.aar 16KB; còn x86_64/libcloudflared.so & onnxruntime-extensions 0.13.0 ngoài) & Giữ useLegacyPackaging=true (SELinux W^X)",
+          "status": "PARTIAL_CI_GATED"
+        },
+        {
+          "id": "T205.3",
+          "name": "Phase 03: Khép Kín Rust Native Core (Crate text-rules DictZip/ReplaceRule DFA, Zero-Heap QuickPack, RegexTimeout cooperative; cargo test/host JNI chờ Linux CI)",
+          "status": "PARTIAL_CI_GATED"
+        },
+        {
+          "id": "T205.4",
+          "name": "Phase 04: Cold-Start Off-Main, PrefDelegate Demux (459->1), Khử runBlocking, Room v115, BookSourceContextRow Projection & DatabaseMigrationIntegrityTest",
+          "status": "DONE"
+        },
+        {
+          "id": "T205.5",
+          "name": "Phase 05: Vá Lỗi P0/P1 UI, Edge-to-Edge AppScaffold, Nav3 Back-Stack, Xóa 116 XML / 4 Dead Deps & Đẩy 13 Điểm I/O Compose Off-Main",
+          "status": "DONE"
+        },
+        {
+          "id": "T205.6",
+          "name": "Phase 06: Thread-Safety ReadBook/ReadManga/AudioPlay, Gỡ Leak, Tách appViewModelsModule, Ratchet domain->Android UI=0, domain->ui<=40, data->ui<=7 (God-class follow-up)",
+          "status": "PARTIAL"
+        },
+        {
+          "id": "T205.7",
+          "name": "Phase 07: Bổ Sung @Stable cho 13/13 *UiState (0 thiếu toàn ui/) & Xác Minh SliderSettingItem (BaseViewModel/ImmutableList/BaseComposeActivity follow-up)",
+          "status": "PARTIAL"
+        },
+        {
+          "id": "T205.8",
+          "name": "Phase 08: Tách Route KtorServer (WebSocket/Session), Kiểm Thử :modules:rhino, :modules:book, CleanArchitectureBoundaryTest, DatabaseMigrationIntegrityTest (53/53 PASS) & Báo Cáo Benchmark",
+          "status": "DONE"
+        }
+      ]
     }
   ],
-  "current_milestone": "P204",
-  "active_milestone": "P204",
-  "current_phase": "PHASE 2: EXECUTION (/code)",
-  "last_updated": "2026-12-08T20:46:00+07:00",
-  "current_plan_path": "plans/261208-1635-rust-native-core-and-kotlin-architecture-optimization/plan.md"
+  "current_milestone": "P205",
+  "active_milestone": "P205",
+  "current_phase": "PHASE 3: REFLECTION (/finish)",
+  "last_updated": "2026-12-19T10:33:00+07:00",
+  "current_plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md"
 }

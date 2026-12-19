@@ -280,6 +280,9 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback {
         }
 
         SharedTransitionLayout {
+            BackHandler(enabled = !AppConfig.isPredictiveBackEnabled) {
+                MainNavigator.navigateBack(this@MainActivity, backStack)
+            }
             NavDisplay(
                 backStack = backStack,
                 entryDecorators = listOf(
@@ -348,9 +351,6 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback {
                     onRegisterVariableSetter = { setter -> bookInfoVariableSetter = setter }
                 )
             )
-            BackHandler(enabled = !AppConfig.isPredictiveBackEnabled) {
-                MainNavigator.navigateBack(this@MainActivity, backStack)
-            }
         }
     }
 

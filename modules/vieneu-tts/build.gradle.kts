@@ -18,6 +18,10 @@ android {
         externalNativeBuild {
             cmake {
                 targets += listOf("legado_vieneu_tts")
+                arguments += listOf(
+                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384",
+                )
             }
         }
     }

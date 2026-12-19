@@ -86,8 +86,21 @@ class OnLineImportActivity :
                 "/theme" -> showDialogFragment(
                     ImportThemeDialog(url, true)
                 )
-                "/readConfig" -> viewModel.getBytes(url) { bytes ->
-                    viewModel.importReadConfig(bytes, this::finallyDialog)
+                "/readConfig" -> alert(
+                    title = getString(R.string.import_on_line),
+                    message = "${getString(R.string.read_config)}:\n$url",
+                ) {
+                    okButton {
+                        viewModel.getBytes(url) { bytes ->
+                            viewModel.importReadConfig(bytes, this@OnLineImportActivity::finallyDialog)
+                        }
+                    }
+                    noButton {
+                        finish()
+                    }
+                    onCancelled {
+                        finish()
+                    }
                 }
                 "/addToBookshelf" -> showDialogFragment(
                     AddToBookshelfDialog(url, true)

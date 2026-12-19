@@ -27,6 +27,11 @@ set(ENGINE_BUILD_EXTENDED_TESTS OFF CACHE BOOL "" FORCE)
 set(ENGINE_BUILD_MODEL_TESTS OFF CACHE BOOL "" FORCE)
 set(ENGINE_BUILD_WARMBENCH OFF CACHE BOOL "" FORCE)
 
+if(ANDROID)
+    # Enforce 16 KB ELF PT_LOAD alignment for Android 15-17 (targetSdk = 37)
+    add_link_options("-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
+endif()
+
 add_subdirectory("${AUDIOCPP_SRC}" audio-cpp)
 
 add_library(legado_vieneu_tts SHARED vieneu_tts_jni.cpp)

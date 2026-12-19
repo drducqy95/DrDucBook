@@ -1,19 +1,19 @@
 # 📚 Trinity Wiki Index
 
-_Auto-generated at 2026-12-08T19:30:49. Do not edit manually._
+_Auto-generated at 2026-12-19T06:49:23. Do not edit manually._
 
-**Total Pages:** 106
+**Total Pages:** 110
 
 ## Categories
 
 | Category | Pages | Description |
 |---|---|---|
-| entities | 23 | Modules, services, components |
-| decisions | 40 | Architecture decision records |
+| entities | 24 | Modules, services, components |
+| decisions | 43 | Architecture decision records |
 | patterns | 27 | Reusable code/design patterns |
 | insights | 16 | Lessons learned, tips, gotchas |
 
-## Entities (23)
+## Entities (24)
 
 | Page | Status | Updated | Tags |
 |---|---|---|---|
@@ -29,6 +29,7 @@ _Auto-generated at 2026-12-08T19:30:49. Do not edit manually._
 | [Manga Translation Bubble Engine](.brain\wiki\entities\manga-translation-bubble-engine.md) | active | 2026-11-02 | manga, translation, bubble-engine, auto |
 | [Milestone P185 DrDucBook MiniRBT NER and Relationship Graph](.brain\wiki\entities\milestone-p185-drducbook-minirbt-ner-and-relationship-graph.md) | active | 2026-11-06 | p185, ner, minirbt, story-memory, auto |
 | [Milestone P204: DrDucBook Rust Native Core & Kotlin Modularization](.brain\wiki\entities\milestone-p204-drducbook-rust-native-core-kotlin-modularization.md) | active | 2026-12-08 | p204, phase-01-done, drducbook, ci-verified, refactor, native-core, rust, v1.0.46 |
+| [Milestone P205: System-Wide Architecture Refactor](.brain\wiki\entities\milestone-p205-system-wide-architecture-refactor.md) | active | 2026-12-19 | p205, refactor, auto |
 | [Milestone P79 - Quick Translator Quality and Speed Optimization for First 10 Chapters](.brain\wiki\entities\milestone-p79-quick-translator-quality-and-speed-optimization-for-first-10-chapters.md) | active | 2026-10-14 | p79, quick-translator, optimization, xianxia |
 | [Milestone P80 QuickTranslator Optimization, Mojibake Fix, Compact UI & Source Health Consistency](.brain\wiki\entities\milestone-p80-quicktranslator-optimization-mojibake-fix-compact-ui-source-health-consistency.md) | active | 2026-10-14 | milestone, p80, auto |
 | [Milestone P81 Multilingual TTS and Explore UI](.brain\wiki\entities\milestone-p81-multilingual-tts-and-explore-ui.md) | active | 2026-10-16 | p81, tts, explore-ui, vbook, qt, auto |
@@ -41,7 +42,7 @@ _Auto-generated at 2026-12-08T19:30:49. Do not edit manually._
 | [Qwen 2.5 0.5B Story MNN Engine](.brain\wiki\entities\qwen-25-05b-story-mnn-engine.md) | active | 2026-11-07 | qwen, story-memory, translation, auto |
 | [Universal Dataset Authoring Studio Suite](.brain\wiki\entities\universal-dataset-authoring-studio-suite.md) | active | 2026-11-09 | dataset-authoring, studio, qt2025, epub3, m193 |
 
-## Decisions (40)
+## Decisions (43)
 
 | Page | Status | Updated | Tags |
 |---|---|---|---|
@@ -72,6 +73,9 @@ _Auto-generated at 2026-12-08T19:30:49. Do not edit manually._
 | [Optimize QT Quality & Speed (6 Chapters), Fix Mojibake, Compact Blocks & Source Health Accuracy](.brain\wiki\decisions\optimize-qt-speed-fix-mojibake-compact-blocks-source-health-accuracy.md) | active | 2026-10-14 | qt, i18n, ui, sourcehealth, architecture, xianxia |
 | [P197-Dataset-NER-LuatNhan-Skill](.brain\wiki\decisions\p197-dataset-ner-luatnhan-skill.md) | active | 2026-11-10 | dataset, ner, luatnhan, skill, auto |
 | [P198-Studio-HuggingFace-Space-Owner-Guest-Mobile-QuickNER-QuickREL](.brain\wiki\decisions\p198-studio-mobile-cloud-quickner-quickrel.md) | active | 2026-11-10 | studio, huggingface, owner-guest, auth, mobile, ner, rel, dataset-sync |
+| [P205 Decision: PrefDelegate Single Shared Scope & Zero Main-Thread Cold-Start](.brain\wiki\decisions\p205-decision-prefdelegate-single-shared-scope-zero-main-thread-cold-start.md) | active | 2026-12-19 | p205, concurrency, performance, architecture, auto |
+| [P205 Decision: Pure 64-Bit ABI (arm64-v8a + x86_64) & 100% 16KB ELF Alignment](.brain\wiki\decisions\p205-decision-pure-64-bit-abi-arm64-v8a-x86-64-100-16kb-elf-alignment.md) | active | 2026-12-19 | p205, architecture, native, 16kb, auto |
+| [P205 Decision: Zero Client Secret Leak & Mandatory KtorServer Pairing/Same-Origin](.brain\wiki\decisions\p205-decision-zero-client-secret-leak-mandatory-ktorserver-pairingsame-origin.md) | active | 2026-12-19 | p205, security, architecture, auto |
 | [Pure ONNX Piper Engine with Phonetic Harmonization](.brain\wiki\decisions\pure-onnx-piper-engine-with-phonetic-harmonization.md) | active | 2026-10-16 | tts, piper, onnx, harmonization, architecture, auto |
 | [QT Quality and Speed Optimization Across 10 Chapters](.brain\wiki\decisions\qt-quality-and-speed-optimization-across-10-chapters.md) | active | 2026-10-14 | quick-translator, quality, benchmark, xianxia |
 | [QT2025 Tripartite Convert and Zero-Pollution SFT Isolation](.brain\wiki\decisions\qt2025-tripartite-convert-and-zero-pollution-sft-isolation.md) | active | 2026-11-09 | dataset, qt2025, zero-pollution, sft, m193 |

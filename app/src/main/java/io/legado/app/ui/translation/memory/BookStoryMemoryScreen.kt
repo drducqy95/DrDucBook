@@ -1,5 +1,6 @@
 package io.legado.app.ui.translation.memory
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -96,31 +97,40 @@ fun BookStoryMemoryRouteScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingExport by remember { mutableStateOf<String?>(null) }
+    val docIoScope = androidx.compose.runtime.rememberCoroutineScope()
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         val content = pendingExport
         pendingExport = null
         if (uri != null && content != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
-                    writer.write(content)
-                } ?: error("Cannot open export document")
-            }.onSuccess {
-                context.toastOnUi(R.string.story_memory_exported)
-            }.onFailure { context.toastOnUi(it.localizedMessage) }
+            docIoScope.launch {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                            writer.write(content)
+                        } ?: error("Cannot open export document")
+                    }
+                }.onSuccess {
+                    context.toastOnUi(R.string.story_memory_exported)
+                }.onFailure { context.toastOnUi(it.localizedMessage) }
+            }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Cannot read import document")
-            }.onSuccess { content ->
-                viewModel.onIntent(BookStoryMemoryIntent.ImportJson(content))
-            }.onFailure { context.toastOnUi(it.localizedMessage) }
+            docIoScope.launch {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Cannot read import document")
+                    }
+                }.onSuccess { content ->
+                    viewModel.onIntent(BookStoryMemoryIntent.ImportJson(content))
+                }.onFailure { context.toastOnUi(it.localizedMessage) }
+            }
         }
     }
     LaunchedEffect(viewModel) {

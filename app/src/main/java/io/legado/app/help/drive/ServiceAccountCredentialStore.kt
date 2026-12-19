@@ -63,9 +63,11 @@ object ServiceAccountCredentialStore {
             System.arraycopy(iv, 0, combined, 0, iv.size)
             System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
             "enc_v1:" + Base64.encodeToString(combined, Base64.NO_WRAP)
-        } catch (_: Throwable) {
-            // Fallback for JVM tests or environments without Keystore
-            "b64:" + Base64.encodeToString(trimmed.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        } catch (e: Throwable) {
+            throw IllegalStateException(
+                "Android KeyStore encryption is unavailable; refusing to persist Service Account credentials in plaintext.",
+                e,
+            )
         }
     }
 

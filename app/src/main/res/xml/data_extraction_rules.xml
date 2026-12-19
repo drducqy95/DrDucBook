@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="ai_router_secrets.xml" />
+        <exclude domain="sharedpref" path="service_account_credentials.xml" />
+        <exclude domain="file" path="cloudflared-tunnel-token" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="ai_router_secrets.xml" />
+        <exclude domain="sharedpref" path="service_account_credentials.xml" />
+        <exclude domain="file" path="cloudflared-tunnel-token" />
+    </device-transfer>
+</data-extraction-rules>

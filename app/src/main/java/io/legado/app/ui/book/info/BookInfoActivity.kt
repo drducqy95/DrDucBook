@@ -20,6 +20,10 @@ class BookInfoActivity : BaseComposeActivity(), VariableDialog.Callback {
     override fun Content() {
         BookInfoRouteScreen(
             bookUrl = intent.getStringExtra("bookUrl").orEmpty(),
+            name = intent.getStringExtra("name"),
+            author = intent.getStringExtra("author"),
+            origin = intent.getStringExtra("origin"),
+            coverPath = intent.getStringExtra("coverPath"),
             viewModel = viewModel,
             onBack = { finishAfterTransition() },
             onFinish = { resultCode, afterTransition ->
@@ -36,6 +40,15 @@ class BookInfoActivity : BaseComposeActivity(), VariableDialog.Callback {
                         bookUrl = bookUrl,
                         inBookshelf = inBookshelf,
                         chapterChanged = chapterChanged,
+                    )
+                )
+            },
+            onOpenMediaPlayer = { bookUrl, chapterIndex ->
+                startActivity(
+                    MainActivity.createMediaPlayerIntent(
+                        context = this,
+                        bookUrl = bookUrl,
+                        chapterIndex = chapterIndex,
                     )
                 )
             },

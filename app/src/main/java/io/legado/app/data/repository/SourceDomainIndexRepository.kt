@@ -1,8 +1,8 @@
 package io.legado.app.data.repository
 
+import io.legado.app.data.dao.BookSourceContextRow
 import io.legado.app.data.dao.BookSourceDao
 import io.legado.app.data.dao.RssSourceDao
-import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.RssSource
 import io.legado.app.domain.gateway.SourceDomainIndexGateway
 import io.legado.app.domain.model.SourceDomainEntry
@@ -29,7 +29,7 @@ class SourceDomainIndexRepository(
         )
     }.flowOn(Dispatchers.IO)
 
-    private fun bookEntry(source: BookSource): SourceDomainEntry {
+    private fun bookEntry(source: BookSourceContextRow): SourceDomainEntry {
         val matchUrls = listOfNotNull(
             source.loginUrl,
             source.exploreUrl,

@@ -2,6 +2,7 @@ package io.legado.app.ui.book.toc.rule
 
 import android.net.Uri
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import io.legado.app.data.entities.TxtTocRule
 import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.list.InteractionState
@@ -17,6 +18,7 @@ data class TxtTocRuleItemUi(
     val example: String = ""
 ) : SelectableItem<Long>
 
+@Stable
 data class TxtTocRuleUiState(
     override val items: List<TxtTocRuleItemUi> = emptyList(),
     override val selectedIds: Set<Long> = emptySet(),

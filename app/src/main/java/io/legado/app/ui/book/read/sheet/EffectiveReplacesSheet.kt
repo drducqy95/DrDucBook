@@ -164,9 +164,11 @@ fun EffectiveReplacesSheet(
                                         }
 
                                         CHINESE_CONVERT_ID -> ReadConfig.chineseConverterType = 0
-                                        else -> scope.launch {
-                                            rule.isEnabled = false
-                                            appDb.replaceRuleDao.insert(rule)
+                                        else -> {
+                                            val updatedRule = rule.copy(isEnabled = false)
+                                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                appDb.replaceRuleDao.insert(updatedRule)
+                                            }
                                         }
                                     }
                                 },

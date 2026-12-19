@@ -106,7 +106,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     private val translationCacheGateway: TranslationCacheGateway by inject()
     private val dictionaryGateway: DictionaryGateway by inject()
     private var lastReadLength: Long = 0
-    private val loadingChapters = arrayListOf<Int>()
+    private val loadingChapters: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     private val readRecord = ReadRecord()
     private val chapterLoadingJobs = ConcurrentHashMap<Int, Coroutine<*>>()
     private val translationObserverJobs = ConcurrentHashMap<Int, Job>()
@@ -131,8 +131,8 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     var webBookProgress: BookProgress? = null
 
     var preDownloadTask: Job? = null
-    val downloadedChapters = hashSetOf<Int>()
-    val downloadFailChapters = hashMapOf<Int, Int>()
+    val downloadedChapters: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    val downloadFailChapters: MutableMap<Int, Int> = ConcurrentHashMap()
     var contentProcessor: ContentProcessor? = null
     val downloadScope = CoroutineScope(SupervisorJob() + IO)
     val preDownloadSemaphore = Semaphore(2)
@@ -1295,9 +1295,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
 
     @Synchronized
     private fun addLoading(index: Int): Boolean {
-        if (loadingChapters.contains(index)) return false
-        loadingChapters.add(index)
-        return true
+        return loadingChapters.add(index)
     }
 
     @Synchronized

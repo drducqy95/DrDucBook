@@ -61,9 +61,8 @@ import io.legado.app.service.CloudflareTunnelManager
 import io.legado.app.utils.GSON
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.stackTraceStr
-import io.legado.app.web.socket.BookSearchWebSocket
-import io.legado.app.web.socket.BookSourceDebugWebSocket
-import io.legado.app.web.socket.RssSourceDebugWebSocket
+import io.legado.app.web.routes.installLegacyWebSocketRoutes
+import io.legado.app.web.routes.installSessionAndPolicyRoutes
 import io.legado.app.web.utils.AssetsWeb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -108,7 +107,12 @@ class KtorServer(
             }
             install(WebSockets)
             install(CORS) {
-                anyHost()
+                allowOrigins { origin ->
+                    WebServiceOriginPolicy.isAllowedCorsOrigin(
+                        origin = origin,
+                        trustedExternalUrl = CloudflareTunnelManager.publicUrl,
+                    )
+                }
                 allowHeader(HttpHeaders.ContentType)
                 allowHeader(HttpHeaders.Authorization)
                 allowHeader(HttpHeaders.IfMatch)
@@ -121,11 +125,13 @@ class KtorServer(
                 allowMethod(HttpMethod.Delete)
                 allowMethod(HttpMethod.Put)
                 allowNonSimpleContentTypes = true
-                allowCredentials = true
             }
 
             routing {
-                installLegacyWebSocketRoutes()
+                installLegacyWebSocketRoutes(
+                    publicUrlProvider = { CloudflareTunnelManager.publicUrl },
+                    requiresPairing = { it.call.requiresPairing() },
+                )
                 installV2Routes()
 
                 post(WebServiceLegacyContract.Http.SAVE_BOOK_SOURCE) { handlePost { BookSourceController.saveSource(it) } }
@@ -251,27 +257,15 @@ class KtorServer(
         val createdServer = embeddedServer(CIO, host = "0.0.0.0", port = wsPort) {
             install(WebSockets)
             routing {
-                installLegacyWebSocketRoutes()
+                installLegacyWebSocketRoutes(
+                    publicUrlProvider = { CloudflareTunnelManager.publicUrl },
+                    requiresPairing = { it.call.requiresPairing() },
+                )
             }
         }
         wsServer = createdServer
         createdServer.start(wait = false)
         createdServer.engine.resolvedConnectors()
-    }
-
-    private fun Route.installLegacyWebSocketRoutes() {
-        webSocket(WebServiceLegacyContract.WebSocket.BOOK_SOURCE_DEBUG) {
-            if (!requireWebSocketAccess()) return@webSocket
-            BookSourceDebugWebSocket(this).handle()
-        }
-        webSocket(WebServiceLegacyContract.WebSocket.RSS_SOURCE_DEBUG) {
-            if (!requireWebSocketAccess()) return@webSocket
-            RssSourceDebugWebSocket(this).handle()
-        }
-        webSocket(WebServiceLegacyContract.WebSocket.SEARCH_BOOK) {
-            if (!requireWebSocketAccess()) return@webSocket
-            BookSearchWebSocket(this).handle()
-        }
     }
 
     fun stop() {
@@ -634,125 +628,12 @@ class KtorServer(
             }
         }
 
-        post("/api/v2/session") {
-            WebService.serve()
-            if (!call.requireSameOrigin()) return@post
-            val request = runCatching {
-                call.receive<WebServicePairingExchangeRequest>()
-            }.getOrNull()
-            when (val result = WebServicePairingCenter.exchange(request?.code ?: request?.pairingCode)) {
-                is WebServicePairingExchangeResult.Success -> {
-                    CloudflareTunnelManager.onPairingConsumed()
-                    call.respond(
-                        WebServicePairingExchangeResponse(
-                            sessionToken = result.session.token,
-                            expiresAt = result.session.expiresAt,
-                        )
-                    )
-                }
-
-                WebServicePairingExchangeResult.MissingCode -> call.respond(
-                    HttpStatusCode.BadRequest,
-                    WebServiceErrorResponse("PAIRING_CODE_REQUIRED"),
-                )
-
-                WebServicePairingExchangeResult.InvalidCode -> call.respond(
-                    HttpStatusCode.Unauthorized,
-                    WebServiceErrorResponse("PAIRING_CODE_INVALID"),
-                )
-
-                WebServicePairingExchangeResult.Expired -> call.respond(
-                    HttpStatusCode.Gone,
-                    WebServiceErrorResponse("PAIRING_CODE_EXPIRED"),
-                )
-            }
-        }
-
-        get("/api/v2/session") {
-            WebService.serve()
-            if (!call.requireSameOrigin()) return@get
-            val session = WebServicePairingCenter.sessionFromAuthorization(authorizationHeader())
-            if (session == null) {
-                call.respond(
-                    HttpStatusCode.Unauthorized,
-                    WebServiceErrorResponse("SESSION_REQUIRED"),
-                )
-            } else {
-                call.respond(
-                    WebServiceSessionStatusResponse(
-                        active = true,
-                        expiresAt = session.expiresAt,
-                    )
-                )
-            }
-        }
-
-        post("/api/v2/session/revoke") {
-            WebService.serve()
-            if (!call.requireSameOrigin()) return@post
-            if (WebServicePairingCenter.revoke(authorizationHeader())) {
-                call.respond(HttpStatusCode.NoContent)
-            } else {
-                call.respond(
-                    HttpStatusCode.Unauthorized,
-                    WebServiceErrorResponse("SESSION_REQUIRED"),
-                )
-            }
-        }
-
-        get("/api/v2/policy") {
-            WebService.serve()
-            if (!requireWebAccess()) return@get
-            respondPolicy(WebServicePolicyStore.read(appCtx))
-        }
-
-        patch("/api/v2/policy") {
-            WebService.serve()
-            if (!requireWebAccess()) return@patch
-            val request = runCatching {
-                call.receive<WebServicePolicyPatchRequest>()
-            }.getOrNull() ?: WebServicePolicyPatchRequest()
-            val previousPolicy = WebServicePolicyStore.read(appCtx)
-            when (val result = WebServicePolicyStore.patch(
-                context = appCtx,
-                request = request,
-                ifMatch = call.request.headers[HttpHeaders.IfMatch],
-            )) {
-                is WebServicePolicyPatchResult.Success -> {
-                    if (previousPolicy.autoTranslationEnabled && !result.policy.autoTranslationEnabled) {
-                        WebServiceTranslationJobController.cancelAll()
-                    }
-                    respondPolicy(result.policy)
-                }
-
-                is WebServicePolicyPatchResult.Conflict -> {
-                    call.response.header(HttpHeaders.ETag, result.current.etag)
-                    call.respond(
-                        HttpStatusCode.Conflict,
-                        result.current.toResponse(),
-                    )
-                }
-
-                WebServicePolicyPatchResult.PreconditionRequired -> call.respond(
-                    HttpStatusCode(428, "Precondition Required"),
-                    WebServiceErrorResponse("IF_MATCH_REQUIRED"),
-                )
-            }
-        }
-
-        post("/api/v2/policy/reset") {
-            WebService.serve()
-            if (!requireWebAccess()) return@post
-            val previousPolicy = WebServicePolicyStore.read(appCtx)
-            val policy = WebServicePolicyStore.reset(appCtx)
-            if (previousPolicy.backgroundAssetId != null) {
-                WebServiceBackgroundStore.delete(appCtx, previousPolicy.backgroundAssetId)
-            }
-            if (previousPolicy.autoTranslationEnabled && !policy.autoTranslationEnabled) {
-                WebServiceTranslationJobController.cancelAll()
-            }
-            respondPolicy(policy)
-        }
+        installSessionAndPolicyRoutes(
+            requireSameOrigin = { requireSameOrigin() },
+            requireWebAccess = { requireWebAccess() },
+            authorizationHeader = { authorizationHeader() },
+            respondPolicy = { respondPolicy(it) },
+        )
 
         post("/api/v2/background") {
             WebService.serve()
@@ -1066,17 +947,6 @@ class KtorServer(
         return false
     }
 
-    private suspend fun DefaultWebSocketServerSession.requireWebSocketAccess(): Boolean {
-        if (!call.requiresPairing()) return true
-        val token = call.request.queryParameters["access_token"]
-        val session = token?.let {
-            WebServicePairingCenter.sessionFromAuthorization("Bearer $it")
-        }
-        if (session != null) return true
-        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "SESSION_REQUIRED"))
-        return false
-    }
-
     private fun safeUploadName(rawName: String): String {
         val baseName = rawName
             .substringAfterLast('/')
@@ -1135,6 +1005,7 @@ class KtorServer(
             cloudflareRay = request.headers["CF-Ray"],
             cloudflareConnectingIp = request.headers["CF-Connecting-IP"],
             publicUrl = CloudflareTunnelManager.publicUrl,
+            requireLanPairing = true,
         )
 
     private suspend fun RoutingContext.respondPolicy(policy: io.legado.app.domain.webservice.WebServicePolicy) {

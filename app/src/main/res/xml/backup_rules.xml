@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="ai_router_secrets.xml" />
+    <exclude domain="sharedpref" path="service_account_credentials.xml" />
+    <exclude domain="database" path="webview.db" />
+    <exclude domain="file" path="cloudflared-tunnel-token" />
+</full-backup-content>

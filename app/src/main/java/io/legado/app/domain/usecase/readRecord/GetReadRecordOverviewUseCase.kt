@@ -3,9 +3,9 @@ package io.legado.app.domain.usecase.readRecord
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordDetail
-import io.legado.app.ui.book.readRecord.ReadBookRanking
-import io.legado.app.ui.book.readRecord.ReadPeriod
-import io.legado.app.ui.book.readRecord.ReadRecordOverviewUiState
+import io.legado.app.domain.model.ReadBookRanking
+import io.legado.app.domain.model.ReadPeriod
+import io.legado.app.domain.model.ReadRecordOverviewData
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -19,7 +19,7 @@ class GetReadRecordOverviewUseCase {
         details: List<ReadRecordDetail>,
         latestRecords: List<ReadRecord>,
         allBooks: List<Book>
-    ): ReadRecordOverviewUiState {
+    ): ReadRecordOverviewData {
         val (startDate, endDate) = getPeriodRange(period, refDate)
 
         val filteredDetails = if (period == ReadPeriod.ALL) {
@@ -131,7 +131,7 @@ class GetReadRecordOverviewUseCase {
             .filterKeys { it != LocalDate.MIN }
             .mapValues { it.value.size }
 
-        return ReadRecordOverviewUiState(
+        return ReadRecordOverviewData(
             period = period,
             referenceDate = refDate,
             totalTime = totalTime,

@@ -2,7 +2,6 @@ package io.legado.app.data.entities
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import io.legado.app.ui.widget.components.list.SelectableItem
 
 @Entity(tableName = "tag_group_rules")
 data class TagGroupRule(

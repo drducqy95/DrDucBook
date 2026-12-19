@@ -2,6 +2,7 @@ package io.legado.app.ui.ai.router
 
 
 
+import kotlinx.coroutines.launch
 import android.net.Uri
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1590,6 +1591,7 @@ private fun CredentialEditor(
 
     val context = LocalContext.current
 
+    val ioScope = androidx.compose.runtime.rememberCoroutineScope()
     val jsonCookiePickerLauncher = rememberLauncherForActivityResult(
 
         contract = ActivityResultContracts.GetContent()
@@ -1598,32 +1600,36 @@ private fun CredentialEditor(
 
         if (uri != null) {
 
-            runCatching {
+            ioScope.launch {
+                runCatching {
 
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }
 
-                val resolved = CookieJsonParser.resolveCredentialForProtocol(editor.providerId, text)
+                    val resolved = CookieJsonParser.resolveCredentialForProtocol(editor.providerId, text)
 
-                val parsed = CookieJsonParser.parse(text)
+                    val parsed = CookieJsonParser.parse(text)
 
-                if (!resolved.isNullOrBlank()) {
+                    if (!resolved.isNullOrBlank()) {
 
-                    onChange(editor.copy(secret = resolved))
+                        onChange(editor.copy(secret = resolved))
 
-                    val count = parsed?.count ?: 1
+                        val count = parsed?.count ?: 1
 
-                    context.toastOnUi("Đã nạp thành công $count cookies/token từ file JSON")
+                        context.toastOnUi("Đã nạp thành công $count cookies/token từ file JSON")
 
-                } else {
+                    } else {
 
-                    context.toastOnUi("Không tìm thấy cookies hoặc token hợp lệ trong file JSON đã chọn")
+                        context.toastOnUi("Không tìm thấy cookies hoặc token hợp lệ trong file JSON đã chọn")
+
+                    }
+
+                }.onFailure {
+
+                    context.toastOnUi("Lỗi đọc file: ${it.localizedMessage}")
 
                 }
-
-            }.onFailure {
-
-                context.toastOnUi("Lỗi đọc file: ${it.localizedMessage}")
-
             }
 
         }

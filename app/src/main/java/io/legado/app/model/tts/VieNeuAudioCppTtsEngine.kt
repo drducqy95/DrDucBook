@@ -1,6 +1,7 @@
 package io.legado.app.model.tts
 
 import android.content.Context
+import androidx.annotation.Keep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -100,6 +101,7 @@ internal class VieNeuAudioCppTtsEngine(
     }
 }
 
+@Keep
 private object VieNeuAudioCppNative {
     @Volatile
     private var loaded = false

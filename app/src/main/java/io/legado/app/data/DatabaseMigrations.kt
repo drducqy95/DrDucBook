@@ -24,8 +24,21 @@ object DatabaseMigrations {
             migration_102_103, migration_103_104, migration_104_105,
             migration_105_106, migration_106_107, migration_107_108,
             migration_108_109, migration_109_110, migration_110_111, migration_111_112,
-            migration_112_113, migration_113_114,
+            migration_112_113, migration_113_114, migration_114_115,
         )
+    }
+
+    /**
+     * P205 Phase 04: Moves legacy one-time full-table cleanup UPDATEs out of
+     * AppDatabase.dbCallback.onOpen() so every cold start avoids scanning book_sources/rssSources/httpTTS.
+     */
+    private val migration_114_115 = object : Migration(114, 115) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("update book_sources set loginUi = null where loginUi = 'null'")
+            db.execSQL("update rssSources set loginUi = null where loginUi = 'null'")
+            db.execSQL("update httpTTS set loginUi = null where loginUi = 'null'")
+            db.execSQL("update httpTTS set concurrentRate = '0' where concurrentRate is null")
+        }
     }
 
     private val migration_113_114 = object : Migration(113, 114) {

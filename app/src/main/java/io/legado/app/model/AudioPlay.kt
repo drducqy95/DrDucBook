@@ -1,9 +1,10 @@
 package io.legado.app.model
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import com.drducbook.app.R
+import java.lang.ref.WeakReference
+import java.util.Collections
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.IntentAction
@@ -29,7 +30,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancelChildren
 import splitties.init.appCtx
 
-@SuppressLint("StaticFieldLeak")
 @Suppress("unused")
 object AudioPlay : CoroutineScope by MainScope() {
 
@@ -49,10 +49,14 @@ object AudioPlay : CoroutineScope by MainScope() {
 
     var playMode = PlayMode.LIST_END_STOP
     var status = Status.STOP
-    private var activityContext: Context? = null
-    private var serviceContext: Context? = null
-    private val context: Context get() = activityContext ?: serviceContext ?: appCtx
-    var callback: CallBack? = null
+    private var registeredActivityRef: WeakReference<Context>? = null
+    private var callbackRef: WeakReference<CallBack>? = null
+    private val context: Context get() = appCtx
+    var callback: CallBack?
+        get() = callbackRef?.get()
+        set(value) {
+            callbackRef = value?.let(::WeakReference)
+        }
     var book: Book? = null
     var chapterSize = 0
     var simulatedChapterSize = 0
@@ -64,7 +68,7 @@ object AudioPlay : CoroutineScope by MainScope() {
     var durAudioSize = 0
     var inBookshelf = false
     var bookSource: BookSource? = null
-    val loadingChapters = arrayListOf<Int>()
+    val loadingChapters: MutableList<Int> = Collections.synchronizedList(arrayListOf())
 
     fun changePlayMode() {
         playMode = playMode.next()
@@ -410,26 +414,26 @@ object AudioPlay : CoroutineScope by MainScope() {
     }
 
     fun register(context: Context) {
-        activityContext = context
+        registeredActivityRef = WeakReference(context)
         callback = context as CallBack
         // 主动更新歌词状态，确保重新进入时歌词控件能正确显示
         callback?.upLyric(durLyric)
     }
 
     fun unregister(context: Context) {
-        if (activityContext === context) {
-            activityContext = null
-            callback = null
+        if (registeredActivityRef?.get() === context) {
+            registeredActivityRef = null
+            callbackRef = null
         }
         coroutineContext.cancelChildren()
     }
 
-    fun registerService(context: Context) {
-        serviceContext = context
+    fun registerService(@Suppress("UNUSED_PARAMETER") context: Context) {
+        // Application context is always used for startService to avoid static Context leaks.
     }
 
     fun unregisterService() {
-        serviceContext = null
+        // No service Context reference is retained.
     }
 
     interface CallBack {

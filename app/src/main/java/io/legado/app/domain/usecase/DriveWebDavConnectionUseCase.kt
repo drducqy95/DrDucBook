@@ -1,7 +1,6 @@
 package io.legado.app.domain.usecase
 
 import android.content.Context
-import com.drducbook.app.BuildConfig
 import io.legado.app.data.repository.ManagedSourceRegistry
 import io.legado.app.domain.model.DriveConnectionStatus
 import io.legado.app.domain.model.DriveSourceType
@@ -44,10 +43,6 @@ class DriveWebDavConnectionUseCase(
                 configMap["public_resource_url"] = source.publicUrl
                 if (source.rootFolderId.isNotBlank()) {
                     configMap["root_folder_id"] = source.rootFolderId
-                }
-                val apiKey = BuildConfig.GOOGLE_DRIVE_API_KEY.trim()
-                if (apiKey.isNotBlank()) {
-                    configMap["google_drive_api_key"] = apiKey
                 }
             }
             DriveSourceType.GOOGLE_DRIVE_SERVICE_ACCOUNT -> {

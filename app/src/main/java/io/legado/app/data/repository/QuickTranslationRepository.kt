@@ -3099,6 +3099,33 @@ class QuickTranslationRepository(
         val qt2025SuffixList = readEqualsFileOrAsset(externalQt2025Suffix, QT2025_SUFFIX_ASSET)
         val qt2020TemplateList = readEqualsAsset(QT2020_TEMPLATE_ASSET)
 
+        val (rustPackHandle, rustMappedBuffer) = openRustPackHandleIfEnabled(
+            externalQt2025Terms = externalQt2025Terms,
+            phonetics = phonetics,
+            qt2025Rules = qt2025RuleList,
+            qt2020Templates = qt2020TemplateList,
+            surnames = qt2025SurnameList,
+            suffixes = qt2025SuffixList,
+        )
+
+        // Zero-Heap optimization (P205 Phase 03): When the Rust mmap qt-engine pack is active,
+        // skip allocating the duplicate JVM MappedTermLookup, SourceTemplate list, and Qt2025Runtime.
+        if (rustPackHandle > 0L) {
+            return QuickPack(
+                version = if (externalQt2025Terms != null) QT2025_PACK_VERSION else QT2020_PACK_VERSION,
+                baseTrie = FastTermMapLookup(emptyList()),
+                phonetics = emptyMap(),
+                templates = emptyList(),
+                templatesByFirstChar = emptyMap(),
+                leadingSlotTemplateIndex = emptyList<SourceTemplate>().indexLeadingSlotTemplates(),
+                postRules = emptyList(),
+                qt2025Runtime = null,
+                versionToken = currentToken,
+                rustPackHandle = rustPackHandle,
+                rustMappedBuffer = rustMappedBuffer,
+            )
+        }
+
         val templates = mutableListOf<SourceTemplate>()
         val postRules = emptyList<PostRule>()
         val qt2025Runtime = Qt2025Runtime.create(
@@ -3177,15 +3204,6 @@ class QuickTranslationRepository(
             (it.parts.firstOrNull() as? TemplatePart.Literal)?.value.isNullOrEmpty()
         }.indexLeadingSlotTemplates()
 
-        val (rustPackHandle, rustMappedBuffer) = openRustPackHandleIfEnabled(
-            externalQt2025Terms = externalQt2025Terms,
-            phonetics = phonetics,
-            qt2025Rules = qt2025RuleList,
-            qt2020Templates = qt2020TemplateList,
-            surnames = qt2025SurnameList,
-            suffixes = qt2025SuffixList,
-        )
-
         return QuickPack(
             version = if (qt2025Lookup != null) QT2025_PACK_VERSION else QT2020_PACK_VERSION,
             baseTrie = compatibilityLookup,
@@ -3196,8 +3214,8 @@ class QuickTranslationRepository(
             postRules = postRules,
             qt2025Runtime = qt2025Runtime,
             versionToken = currentToken,
-            rustPackHandle = rustPackHandle,
-            rustMappedBuffer = rustMappedBuffer,
+            rustPackHandle = 0L,
+            rustMappedBuffer = null,
         )
     }
 

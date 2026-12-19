@@ -163,3 +163,7 @@ _Append-only operation history._
 - `2026-12-08T16:48:45` — CREATE [entity] Milestone P204: DrDucBook Rust Native Core & Kotlin Modularization → .brain\wiki\entities\milestone-p204-drducbook-rust-native-core-kotlin-modularization.md
 - `2026-12-08T17:57:56` — UPDATE [entity] milestone-p204-drducbook-rust-native-core-kotlin-modularization
 - `2026-12-08T19:30:49` — UPDATE [entity] milestone-p204-drducbook-rust-native-core-kotlin-modularization
+- `2026-12-19T06:49:21` — CREATE [decision] P205 Decision: Pure 64-Bit ABI (arm64-v8a + x86_64) & 100% 16KB ELF Alignment → .brain\wiki\decisions\p205-decision-pure-64-bit-abi-arm64-v8a-x86-64-100-16kb-elf-alignment.md
+- `2026-12-19T06:49:22` — CREATE [decision] P205 Decision: Zero Client Secret Leak & Mandatory KtorServer Pairing/Same-Origin → .brain\wiki\decisions\p205-decision-zero-client-secret-leak-mandatory-ktorserver-pairingsame-origin.md
+- `2026-12-19T06:49:23` — CREATE [decision] P205 Decision: PrefDelegate Single Shared Scope & Zero Main-Thread Cold-Start → .brain\wiki\decisions\p205-decision-prefdelegate-single-shared-scope-zero-main-thread-cold-start.md
+- `2026-12-19T06:49:23` — CREATE [entity] Milestone P205: System-Wide Architecture Refactor → .brain\wiki\entities\milestone-p205-system-wide-architecture-refactor.md

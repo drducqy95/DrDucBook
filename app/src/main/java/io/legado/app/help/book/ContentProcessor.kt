@@ -233,7 +233,14 @@ class ContentProcessor private constructor(
 
                 // 2. Áp dụng Replace Rules lên các dòng text thuần trong mContent
                 mContent = mContent.lines().joinToString("\n") { it.trim() }
-                rules.forEach { item ->
+                val rustBatchResult = if (rules.isNotEmpty() && io.legado.app.nativecore.DrDucNativeBridge.isAvailable) {
+                    val payload = encodeReplaceRulesBinary(rules)
+                    if (payload != null) {
+                        io.legado.app.nativecore.DrDucNativeBridge.applyReplaceRulesBatch(mContent, payload)
+                    } else null
+                } else null
+                if (rustBatchResult == null || rustBatchResult != mContent) {
+                    rules.forEach { item ->
                     if (item.pattern.isEmpty()) {
                         return@forEach
                     }
@@ -263,6 +270,7 @@ class ContentProcessor private constructor(
                         appCtx.toastOnUi(
                             appCtx.getString(R.string.replace_rule_failed, item.name)
                         )
+                    }
                     }
                 }
             } else if (useHtmlMap.isNotEmpty()) {
@@ -597,4 +605,34 @@ class ContentProcessor private constructor(
         }
         return htmlBlock
     }
+}
+
+/**
+ * Encodes a batch of [ReplaceRule]s into the little-endian binary format consumed by
+ * `DrDucNativeBridge.nativeApplyReplaceRulesBatch`:
+ * `[i32 count]` followed by `[i32 flags][i32 patLen][patUtf8][i32 repLen][repUtf8]`.
+ * Returns `null` if any rule uses `@js:` so callers cleanly stay on Kotlin/Rhino.
+ */
+internal fun encodeReplaceRulesBinary(rules: List<ReplaceRule>): ByteArray? {
+    val active = rules.filter { it.pattern.isNotEmpty() }
+    if (active.isEmpty()) return null
+    val bos = java.io.ByteArrayOutputStream(active.size * 32 + 4)
+    fun writeLe32(v: Int) {
+        bos.write(v and 0xFF)
+        bos.write((v ushr 8) and 0xFF)
+        bos.write((v ushr 16) and 0xFF)
+        bos.write((v ushr 24) and 0xFF)
+    }
+    writeLe32(active.size)
+    for (rule in active) {
+        if (rule.replacement.startsWith("@js:")) return null
+        val patBytes = rule.pattern.toByteArray(Charsets.UTF_8)
+        val repBytes = rule.replacement.toByteArray(Charsets.UTF_8)
+        writeLe32(if (rule.isRegex) 1 else 0)
+        writeLe32(patBytes.size)
+        bos.write(patBytes)
+        writeLe32(repBytes.size)
+        bos.write(repBytes)
+    }
+    return bos.toByteArray()
 }

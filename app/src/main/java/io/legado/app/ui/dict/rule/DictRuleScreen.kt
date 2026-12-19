@@ -1,5 +1,6 @@
 package io.legado.app.ui.dict.rule
 
+import kotlinx.coroutines.launch
 import android.content.ClipData
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -133,12 +134,17 @@ fun DictRuleScreen(
         }
     }
 
+    val importScope = androidx.compose.runtime.rememberCoroutineScope()
     val importDoc = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
         onResult = { uri ->
             uri?.let {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                    val text = stream.reader().readText()
+                importScope.launch {
+                    val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(it)?.use { stream ->
+                            stream.reader().readText()
+                        }
+                    } ?: return@launch
                     onIntent(DictRuleIntent.ImportSource(text))
                 }
             }

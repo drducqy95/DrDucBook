@@ -1,11 +1,13 @@
 package io.legado.app.model.tts
 
+import androidx.annotation.Keep
 import java.io.File
 
 /**
  * Direct JNI bridge to original Sea-G2P Rust native engine (libsea_g2p_rs.so).
  * Reads the official 62.8MB sea_g2p.bin dictionary for 100% native G2P conversion.
  */
+@Keep
 object SeaG2PNative {
 
     @Volatile

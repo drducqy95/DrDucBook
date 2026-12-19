@@ -2,7 +2,6 @@ package io.legado.app.ui.widget.components.card
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
@@ -18,7 +17,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 
 // import top.yukonga.miuix.kmp.basic.theme.LocalColors as MiuixLocalColors
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun SettingCard(
     modifier: Modifier = Modifier,

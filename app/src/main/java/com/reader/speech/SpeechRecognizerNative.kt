@@ -1,6 +1,6 @@
 package com.reader.speech
 
-import android.os.Build
+import androidx.annotation.Keep
 import io.legado.app.constant.AppLog
 
 /**
@@ -9,6 +9,7 @@ import io.legado.app.constant.AppLog
  * Package name 'com.reader.speech' matches the native JNI exported symbol table
  * in libspeechasr.so (Java_com_reader_speech_SpeechRecognizerNative_*).
  */
+@Keep
 class SpeechRecognizerNative {
 
     companion object {

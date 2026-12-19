@@ -293,6 +293,7 @@ class WebService : BaseService() {
                 })
                 hostAddress = notificationList.first()
                 isRun = true
+                CloudflareTunnelManager.ensureLanPairingChallenge()
                 upTile(true)
                 postEvent(EventBus.WEB_SERVICE, hostAddress)
                 FlowEventBus.post(EventBus.WEB_SERVICE, hostAddress)

@@ -237,6 +237,34 @@ object DrDucNativeBridge {
         }.getOrNull()
     }
 
+    fun dictZipOpen(path: String): Long {
+        if (path.isBlank() || !ensureLoaded()) return 0L
+        return runCatching { nativeDictZipOpen(path) }.getOrDefault(0L)
+    }
+
+    fun dictZipRead(handle: Long, offset: Long, length: Int): ByteArray? {
+        if (handle <= 0L || offset < 0L || length <= 0 || !ensureLoaded()) return null
+        return runCatching { nativeDictZipRead(handle, offset, length) }.getOrNull()
+    }
+
+    fun dictZipClose(handle: Long) {
+        if (handle <= 0L || !ensureLoaded()) return
+        runCatching { nativeDictZipClose(handle) }
+    }
+
+    /**
+     * Executes a binary-encoded batch of ReplaceRules using Rust Aho-Corasick + linear-time DFA.
+     * Returns `null` when native is unavailable or any rule requires Java `Pattern` / Rhino `@js:`.
+     */
+    fun applyReplaceRulesBatch(input: String, rulesBinary: ByteArray): String? {
+        if (input.isEmpty() || rulesBinary.isEmpty() || !ensureLoaded()) return null
+        return runCatching {
+            val out = nativeApplyReplaceRulesBatch(input.toByteArray(Charsets.UTF_8), rulesBinary)
+                ?: return@runCatching null
+            String(out, Charsets.UTF_8)
+        }.getOrNull()
+    }
+
     @Keep
     @JvmStatic
     external fun nativePingVersion(): String?
@@ -351,4 +379,23 @@ object DrDucNativeBridge {
     @Keep
     @JvmStatic
     external fun nativeQtNormalizeRawChinese(rawTextUtf8: ByteArray): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeDictZipOpen(path: String): Long
+
+    @Keep
+    @JvmStatic
+    external fun nativeDictZipRead(handle: Long, offset: Long, length: Int): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeDictZipClose(handle: Long)
+
+    @Keep
+    @JvmStatic
+    external fun nativeApplyReplaceRulesBatch(
+        inputUtf8: ByteArray,
+        rulesBinary: ByteArray,
+    ): ByteArray?
 }

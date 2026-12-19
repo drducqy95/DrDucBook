@@ -175,10 +175,7 @@ jobs:
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       GOOGLE_AUTH_CLIENT_ID: ${{ secrets.GOOGLE_AUTH_CLIENT_ID }}
       GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
-      GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
-      GOOGLE_TRANSLATE_WEB_KEYS: ${{ secrets.GOOGLE_TRANSLATE_WEB_KEYS }}
       DRDUC_UPDATE_REPOSITORY: ${{ secrets.DRDUC_UPDATE_REPOSITORY }}
-      HF_DATASET_TOKEN: ${{ secrets.HF_DATASET_TOKEN }}
 
     steps:
       - uses: actions/checkout@v5
@@ -220,7 +217,7 @@ jobs:
       - name: Set up Rust toolchain (SEA-G2P & DrDuc Native Core)
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android,x86_64-linux-android
 
       - name: Cache cargo-ndk binary
         uses: actions/cache@v4
@@ -274,13 +271,18 @@ jobs:
           if [[ -n "${SIGNING_KEY:-}" ]]; then
             echo "$SIGNING_KEY" | base64 -d > "$GITHUB_WORKSPACE/app/my-release-key.jks"
             {
-              echo ""
-              echo "RELEASE_STORE_FILE=my-release-key.jks"
-              echo "RELEASE_STORE_PASSWORD=${KEYSTORE_PASSWORD}"
-              echo "RELEASE_KEY_ALIAS=${KEY_ALIAS}"
-              echo "RELEASE_KEY_PASSWORD=${KEY_PASSWORD}"
-            } >> "$GITHUB_WORKSPACE/gradle.properties"
-            echo "Release signing configured from GitHub Secrets."
+              echo "ORG_GRADLE_PROJECT_RELEASE_STORE_FILE=my-release-key.jks"
+              echo "ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD<<__EOF__"
+              echo "${KEYSTORE_PASSWORD}"
+              echo "__EOF__"
+              echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS<<__EOF__"
+              echo "${KEY_ALIAS}"
+              echo "__EOF__"
+              echo "ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD<<__EOF__"
+              echo "${KEY_PASSWORD}"
+              echo "__EOF__"
+            } >> "$GITHUB_ENV"
+            echo "Release signing configured via environment variables."
           else
             echo "SIGNING_KEY secret not set; falling back to debug keystore signing."
           fi
@@ -291,18 +293,20 @@ jobs:
       - name: Remove Aliyun mirrors (unreliable in CI)
         run: sed -i '/maven.aliyun.com/d' settings.gradle
 
+      - name: Run Secret Scan
+        run: python3 scripts/security/scan-secrets.py
+
       - name: Run Native Core Unit Tests
         if: ${{ needs.prepare.outputs.should_run_tests == 'true' }}
         run: |
           chmod +x gradlew
-          ./gradlew :modules:native-core:testDebugUnitTest --no-configuration-cache --no-daemon
+          ./gradlew :modules:native-core:testDebugUnitTest -PrequireNativeParity=true --no-configuration-cache --no-daemon
 
       - name: Run Unit Tests
         if: ${{ needs.prepare.outputs.should_run_tests == 'true' }}
-        continue-on-error: true
         run: |
           chmod +x gradlew
-          ./gradlew :app:testAppDebugUnitTest --no-configuration-cache --no-daemon
+          ./gradlew :app:testAppDebugUnitTest -PrequireNativeParity=true --no-configuration-cache --no-daemon
 
       - name: Upload Unit Test Report
         if: ${{ always() && needs.prepare.outputs.should_run_tests == 'true' }}
@@ -322,7 +326,7 @@ jobs:
           COMMIT_NUMBER: ${{ env.COMMIT_NUMBER_VAL }}
           APP_VERSION_NAME: ${{ env.VERSIONL }}
 
-      - name: Check Build Output
+      - name: Check Build Output & 16 KB ELF Alignment
         run: |
           APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}"
           echo "Checking APK output directory: $APK_PATH"
@@ -331,6 +335,7 @@ jobs:
             echo "ERROR: No APK files generated!" >&2
             exit 1
           fi
+          python3 scripts/verify-apk-16kb-alignment.py "$APK_PATH"/*.apk
 
       - name: Move Mapping Files
         if: matrix.type == 'release'
@@ -353,13 +358,6 @@ jobs:
           name: arm64-v8a-apk-${{ matrix.type }}
           if-no-files-found: error
           path: app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}/*arm64-v8a*.apk
-
-      - name: Upload armeabi-v7a APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: armeabi-v7a-apk-${{ matrix.type }}
-          if-no-files-found: error
-          path: app/build/outputs/apk/${{ env.product }}/${{ matrix.type }}/*armeabi-v7a*.apk
 
       - name: Upload x86_64 APK
         uses: actions/upload-artifact@v4
@@ -413,8 +411,6 @@ jobs:
             out="drducbook-${VERSIONL}"
             if [[ "$f" == *arm64-v8a* ]]; then
               out="${out}-arm64-v8a"
-            elif [[ "$f" == *armeabi-v7a* ]]; then
-              out="${out}-armeabi-v7a"
             elif [[ "$f" == *x86_64* ]]; then
               out="${out}-x86_64"
             else
@@ -461,6 +457,5 @@ jobs:
           fail_on_unmatched_files: false
           files: |
             artifacts/drducbook-${{ needs.prepare.outputs.versionL }}*.apk
-            artifacts/mapping.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

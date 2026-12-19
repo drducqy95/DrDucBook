@@ -13,7 +13,7 @@ import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.BookSource
 import io.legado.app.domain.model.CacheableBook
 import io.legado.app.help.book.isNotShelf
-import io.legado.app.ui.main.bookshelf.BookShelfItem
+import io.legado.app.domain.model.BookShelfItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 

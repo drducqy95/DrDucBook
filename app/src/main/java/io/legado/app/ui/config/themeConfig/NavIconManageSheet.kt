@@ -1,5 +1,6 @@
 package io.legado.app.ui.config.themeConfig
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -67,23 +68,29 @@ fun NavIconManageSheet(
         NavIconDestination("my", R.string.my, ThemeConfig.navIconMy) { ThemeConfig.navIconMy = it },
     )
 
+    val ioScope = androidx.compose.runtime.rememberCoroutineScope()
     val selectImage = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         val dest = activeDest ?: return@rememberLauncherForActivityResult
-        uri?.let {
-            val inputStream = context.contentResolver.openInputStream(it)
-            val iconDir = File(context.filesDir, "nav_icons")
-            iconDir.mkdirs()
-            val destFile = File(iconDir, "$dest.png")
-            inputStream?.use { input ->
-                destFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-            destinations.firstOrNull { it.key == dest }?.onSetPath?.invoke(destFile.absolutePath)
-        }
         activeDest = null
+        uri?.let {
+            ioScope.launch {
+                val savedPath = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val inputStream = context.contentResolver.openInputStream(it) ?: return@withContext null
+                    val iconDir = File(context.filesDir, "nav_icons")
+                    iconDir.mkdirs()
+                    val destFile = File(iconDir, "$dest.png")
+                    inputStream.use { input ->
+                        destFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    destFile.absolutePath
+                } ?: return@launch
+                destinations.firstOrNull { d -> d.key == dest }?.onSetPath?.invoke(savedPath)
+            }
+        }
     }
 
     AppModalBottomSheet(

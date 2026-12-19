@@ -899,20 +899,26 @@ fun WebLoginScreen(
                         }
                     }
 
+                    val filePickerIoScope = androidx.compose.runtime.rememberCoroutineScope()
                     val jsonFilePickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
                         contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
                     ) { uri ->
                         if (uri != null) {
-                            runCatching {
-                                context.contentResolver.openInputStream(uri)?.use { stream ->
-                                    val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                                    if (text.isNotBlank()) {
+                            filePickerIoScope.launch {
+                                runCatching {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                                            stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                        }
+                                    }
+                                }.onSuccess { text ->
+                                    if (!text.isNullOrBlank()) {
                                         manualCookieText = text.trim()
                                         tokenTestResult = "Đã nạp file thành công (${text.length} ký tự)"
                                     }
+                                }.onFailure { err ->
+                                    tokenTestResult = "Lỗi đọc file: ${err.localizedMessage}"
                                 }
-                            }.onFailure { err ->
-                                tokenTestResult = "Lỗi đọc file: ${err.localizedMessage}"
                             }
                         }
                     }

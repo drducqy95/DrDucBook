@@ -1,6 +1,5 @@
 package io.legado.app.domain.usecase
 
-import androidx.appcompat.app.AppCompatActivity
 import com.script.rhino.runScriptWithContext
 import io.legado.app.constant.AppLog
 import io.legado.app.data.dao.BookSourceDao
@@ -8,14 +7,18 @@ import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.help.source.getExploreInfoMap
-import io.legado.app.ui.login.SourceLoginJsExtensions
 import io.legado.app.utils.InfoMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
+fun interface ExploreKindJsExtensionsFactory {
+    fun create(activity: Any?, source: BookSource, onRefreshKinds: () -> Unit): Any
+}
+
 class ExploreKindUiUseCase(
-    private val bookSourceDao: BookSourceDao
+    private val bookSourceDao: BookSourceDao,
+    private val jsExtensionsFactory: ExploreKindJsExtensionsFactory,
 ) {
 
     private val sourceCache: ConcurrentHashMap<String, BookSource?> = ConcurrentHashMap()
@@ -48,7 +51,7 @@ class ExploreKindUiUseCase(
         action: String?,
         title: String,
         sourceUrl: String?,
-        activity: AppCompatActivity?,
+        activity: Any?,
         onRefreshKinds: () -> Unit
     ) {
         val effectiveSourceUrl = sourceUrl ?: return
@@ -61,20 +64,17 @@ class ExploreKindUiUseCase(
         title: String,
         sourceUrl: String?,
         infoMap: InfoMap?,
-        activity: AppCompatActivity?,
+        activity: Any?,
         onRefreshKinds: () -> Unit
     ) {
         val actionText = action?.takeIf { it.isNotBlank() } ?: return
         val effectiveSourceUrl = sourceUrl ?: return
         val effectiveInfoMap = infoMap ?: return
         val source = getOrLoadBookSource(effectiveSourceUrl) ?: return
-        val sourceJsExtensions = SourceLoginJsExtensions(
+        val sourceJsExtensions = jsExtensionsFactory.create(
             activity = activity,
             source = source,
-            callback = object : SourceLoginJsExtensions.Callback {
-                override fun upUiData(data: Map<String, Any?>?) = Unit
-                override fun reUiView(deltaUp: Boolean) = onRefreshKinds()
-            }
+            onRefreshKinds = onRefreshKinds,
         )
         withContext(Dispatchers.IO) {
             evalButtonClick(actionText, source, effectiveInfoMap, title, sourceJsExtensions)
@@ -114,7 +114,7 @@ class ExploreKindUiUseCase(
         source: BaseSource?,
         infoMap: InfoMap,
         name: String,
-        java: SourceLoginJsExtensions
+        java: Any
     ) {
         val source = source ?: return
         try {

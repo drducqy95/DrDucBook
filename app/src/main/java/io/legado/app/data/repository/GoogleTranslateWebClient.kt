@@ -1,6 +1,5 @@
 package io.legado.app.data.repository
 
-import com.drducbook.app.BuildConfig
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import io.legado.app.data.repository.ai.AiAccountPoolManager
@@ -36,17 +35,11 @@ object GoogleTranslateWebClient {
 
     private val coalescer = AiSingleflightCoalescer()
 
-    private val DEFAULT_WEB_KEYS: List<String> by lazy {
-        val configuredKeys = BuildConfig.GOOGLE_TRANSLATE_WEB_KEYS
-            .split(',', ';', '\n')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        configuredKeys + listOf(
-            "client:dict-chrome-ex@clients5.google.com",
-            "client:gtx@translate.googleapis.com",
-            "client:tw-ob@translate.googleapis.com",
-        )
-    }
+    private val DEFAULT_WEB_KEYS: List<String> = listOf(
+        "client:dict-chrome-ex@clients5.google.com",
+        "client:gtx@translate.googleapis.com",
+        "client:tw-ob@translate.googleapis.com",
+    )
 
     private val userKeys = mutableListOf<String>()
 

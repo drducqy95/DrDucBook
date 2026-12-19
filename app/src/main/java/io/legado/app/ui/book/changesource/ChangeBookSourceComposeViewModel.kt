@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.changesource
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
@@ -52,6 +53,7 @@ class ChangeBookSourceComposeViewModel(
 
     private val searchScope = SearchScope(ChangeSourceConfig.searchScope)
 
+    @Stable
     data class ScopeUiState(
         val isAll: Boolean,
         val isSource: Boolean,

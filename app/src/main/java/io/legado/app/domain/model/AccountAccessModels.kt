@@ -62,7 +62,7 @@ data class AccountAccess(
     val lastSignInAtEpochMillis: Long? = null,
 ) {
     fun effectiveRole(nowEpochMillis: Long = System.currentTimeMillis()): AccountRole {
-        if (io.legado.app.help.config.AppConfig.temporaryAuthBypass && (userId == ANONYMOUS_USER_ID || role == AccountRole.FREE)) {
+        if (AccountDebugBypass.isEnabled() && (userId == ANONYMOUS_USER_ID || role == AccountRole.FREE)) {
             return AccountRole.PREMIUM
         }
         val hasStarted = roleStartsAtEpochMillis?.let { nowEpochMillis >= it } ?: true
@@ -86,7 +86,7 @@ data class AccountAccess(
             permissions = AccountRole.FREE.defaultPermissions,
         )
 
-        fun anonymous(): AccountAccess = if (io.legado.app.help.config.AppConfig.temporaryAuthBypass) {
+        fun anonymous(): AccountAccess = if (AccountDebugBypass.isEnabled()) {
             AccountAccess(
                 userId = ANONYMOUS_USER_ID,
                 email = "guest@drducbook.local",
@@ -151,3 +151,18 @@ data class CloudBackupReceipt(
     val sha256: String,
     val completedAtEpochMillis: Long,
 )
+
+/**
+ * Pure-Kotlin bridge so domain models never depend on Android SharedPreferences/AppConfig.
+ * Wired by App.onCreate() strictly when BuildConfig.DEBUG is true; defaults to false.
+ */
+object AccountDebugBypass {
+    @Volatile
+    private var provider: () -> Boolean = { false }
+
+    fun configure(provider: () -> Boolean) {
+        this.provider = provider
+    }
+
+    fun isEnabled(): Boolean = runCatching { provider() }.getOrDefault(false)
+}

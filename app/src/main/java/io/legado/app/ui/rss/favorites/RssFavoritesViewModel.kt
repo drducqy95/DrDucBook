@@ -1,6 +1,7 @@
 package io.legado.app.ui.rss.favorites
 
 import android.app.Application
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
@@ -166,6 +167,7 @@ class RssFavoritesViewModel(application: Application) : BaseViewModel(applicatio
         }
     }
 
+    @Stable
     data class RssFavoritesUiState(
         override val items: List<RssStar> = emptyList(),
         override val selectedIds: Set<String> = emptySet(),

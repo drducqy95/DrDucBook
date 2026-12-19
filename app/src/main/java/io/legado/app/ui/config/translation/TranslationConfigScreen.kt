@@ -160,18 +160,20 @@ fun TranslationConfigScreen(
                 installedLocalAiModels = models
             }
         }
-        val candidatePath = if (localAiModelPath.isNotBlank() && java.io.File(localAiModelPath).exists()) {
-            localAiModelPath
-        } else {
-            val candidateDirs = listOfNotNull(
-                context.getExternalFilesDir(null)?.let { java.io.File(it, "local-ai/models") },
-                java.io.File(context.filesDir, "local-ai/models"),
-                context.getExternalFilesDir(null)?.let { java.io.File(it, "asset_delivery/local_ai") },
-                java.io.File(context.filesDir, "asset_delivery/local_ai"),
-            )
-            candidateDirs.firstNotNullOfOrNull { dir ->
-                dir.takeIf { it.exists() }?.listFiles()?.firstOrNull { it.isFile && it.extension.equals("gguf", ignoreCase = true) }?.absolutePath
-            }.orEmpty()
+        val candidatePath = withContext(Dispatchers.IO) {
+            if (localAiModelPath.isNotBlank() && java.io.File(localAiModelPath).exists()) {
+                localAiModelPath
+            } else {
+                val candidateDirs = listOfNotNull(
+                    context.getExternalFilesDir(null)?.let { java.io.File(it, "local-ai/models") },
+                    java.io.File(context.filesDir, "local-ai/models"),
+                    context.getExternalFilesDir(null)?.let { java.io.File(it, "asset_delivery/local_ai") },
+                    java.io.File(context.filesDir, "asset_delivery/local_ai"),
+                )
+                candidateDirs.firstNotNullOfOrNull { dir ->
+                    dir.takeIf { it.exists() }?.listFiles()?.firstOrNull { it.isFile && it.extension.equals("gguf", ignoreCase = true) }?.absolutePath
+                }.orEmpty()
+            }
         }
         if (candidatePath.isNotBlank()) {
             if (TranslationConfig.localAiModelPath != candidatePath) {

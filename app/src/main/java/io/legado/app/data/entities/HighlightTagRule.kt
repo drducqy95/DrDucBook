@@ -2,7 +2,6 @@ package io.legado.app.data.entities
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import io.legado.app.ui.widget.components.list.SelectableItem
 
 @Entity(tableName = "highlight_tag_rules")
 data class HighlightTagRule(

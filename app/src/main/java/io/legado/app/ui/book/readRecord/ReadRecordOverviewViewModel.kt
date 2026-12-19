@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.readRecord
 
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.data.repository.BookRepository
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 
+@Stable
 data class ReadRecordOverviewUiState(
     val period: ReadPeriod = ReadPeriod.DAY,
     val referenceDate: LocalDate = LocalDate.now(),
@@ -28,16 +30,24 @@ data class ReadRecordOverviewUiState(
     val allReadCounts: Map<LocalDate, Int> = emptyMap()
 )
 
-data class ReadBookRanking(
-    val bookName: String,
-    val bookAuthor: String,
-    val readTime: Long,
-    var coverPath: String? = null
-)
+typealias ReadBookRanking = io.legado.app.domain.model.ReadBookRanking
+typealias ReadPeriod = io.legado.app.domain.model.ReadPeriod
 
-enum class ReadPeriod {
-    DAY, WEEK, MONTH, YEAR, ALL
-}
+private fun io.legado.app.domain.model.ReadRecordOverviewData.toUiState() = ReadRecordOverviewUiState(
+    period = period,
+    referenceDate = referenceDate,
+    totalTime = totalTime,
+    readingDays = readingDays,
+    totalBooks = totalBooks,
+    finishedBooks = finishedBooks,
+    readingBooks = readingBooks,
+    totalWords = totalWords,
+    dailyTimeData = dailyTimeData,
+    topBooks = topBooks,
+    dailyTopBook = dailyTopBook,
+    allReadTimes = allReadTimes,
+    allReadCounts = allReadCounts,
+)
 
 class ReadRecordOverviewViewModel(
     private val repository: ReadRecordRepository,
@@ -55,7 +65,7 @@ class ReadRecordOverviewViewModel(
         repository.getLatestReadRecords(""),
         bookRepository.getAllBooks()
     ) { period, refDate, details, latestRecords, allBooks ->
-        getReadRecordOverviewUseCase(period, refDate, details, latestRecords, allBooks)
+        getReadRecordOverviewUseCase(period, refDate, details, latestRecords, allBooks).toUiState()
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

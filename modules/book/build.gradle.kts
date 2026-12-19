@@ -27,9 +27,11 @@ android {
     }
     testOptions {
         targetSdk = 37
+        unitTests.isReturnDefaultValues = true
     }
 }
 
 dependencies {
     implementation(libs.androidx.annotation)
+    testImplementation(libs.junit)
 }

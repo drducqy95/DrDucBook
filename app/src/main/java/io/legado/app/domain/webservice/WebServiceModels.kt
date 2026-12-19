@@ -905,6 +905,20 @@ object WebServiceOriginPolicy {
             ?.hostAndPort == originAuthority.hostAndPort
     }
 
+    fun isAllowedCorsOrigin(
+        origin: String,
+        trustedExternalUrl: String? = null,
+    ): Boolean {
+        val originAuthority = urlAuthority(origin) ?: return false
+        val host = originAuthority.hostAndPort.host
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1") {
+            return true
+        }
+        return trustedExternalUrl
+            ?.let(::urlAuthority)
+            ?.hostAndPort == originAuthority.hostAndPort
+    }
+
     fun isExternalRequest(
         origin: String?,
         hostHeader: String?,
@@ -967,7 +981,9 @@ object WebServiceRequestPolicy {
         cloudflareRay: String?,
         cloudflareConnectingIp: String?,
         publicUrl: String?,
+        requireLanPairing: Boolean = true,
     ): Boolean {
+        if (requireLanPairing) return true
         if (!tunnelRequiresPairing) return false
         if (!cloudflareRay.isNullOrBlank() || !cloudflareConnectingIp.isNullOrBlank()) {
             return true
@@ -985,6 +1001,7 @@ sealed interface WebServicePairingExchangeResult {
     data object MissingCode : WebServicePairingExchangeResult
     data object InvalidCode : WebServicePairingExchangeResult
     data object Expired : WebServicePairingExchangeResult
+    data class LockedOut(val retryAfterMillis: Long) : WebServicePairingExchangeResult
 }
 
 class WebServicePairingBroker(
@@ -993,14 +1010,22 @@ class WebServicePairingBroker(
     private val tokenGenerator: () -> String = ::generateSessionToken,
     private val challengeTtlMillis: Long = DEFAULT_CHALLENGE_TTL_MILLIS,
     private val sessionTtlMillis: Long = DEFAULT_SESSION_TTL_MILLIS,
+    private val maxFailedAttempts: Int = DEFAULT_MAX_FAILED_ATTEMPTS,
+    private val lockoutDurationMillis: Long = DEFAULT_LOCKOUT_DURATION_MILLIS,
 ) {
     private var challenge: WebServicePairingChallenge? = null
+    private var failedAttempts: Int = 0
+    private var lockedUntilMillis: Long = 0L
     private val sessions = linkedMapOf<String, WebServiceSession>()
 
     @Synchronized
     fun createChallenge(): WebServicePairingChallenge {
         currentChallenge()?.let { return it }
         val createdAt = now()
+        if (createdAt >= lockedUntilMillis) {
+            failedAttempts = 0
+            lockedUntilMillis = 0L
+        }
         return WebServicePairingChallenge(
             code = normalizeCode(codeGenerator()) ?: generatePairingCode(),
             expiresAt = createdAt + challengeTtlMillis,
@@ -1020,25 +1045,54 @@ class WebServicePairingBroker(
 
     @Synchronized
     fun exchange(code: String?): WebServicePairingExchangeResult {
+        val timestamp = now()
+        if (timestamp < lockedUntilMillis) {
+            return WebServicePairingExchangeResult.LockedOut(lockedUntilMillis - timestamp)
+        }
+        if (lockedUntilMillis > 0L && timestamp >= lockedUntilMillis) {
+            failedAttempts = 0
+            lockedUntilMillis = 0L
+        }
         val normalized = normalizeCode(code) ?: return WebServicePairingExchangeResult.MissingCode
-        val current = challenge ?: return WebServicePairingExchangeResult.InvalidCode
-        if (current.expiresAt <= now()) {
+        val current = challenge ?: return recordFailedAttempt(timestamp)
+        if (current.expiresAt <= timestamp) {
             challenge = null
             return WebServicePairingExchangeResult.Expired
         }
-        if (current.code != normalized) {
-            return WebServicePairingExchangeResult.InvalidCode
+        if (!constantTimeEquals(current.code, normalized)) {
+            return recordFailedAttempt(timestamp)
         }
         challenge = null
+        failedAttempts = 0
+        lockedUntilMillis = 0L
         pruneExpiredSessions()
-        val createdAt = now()
         val session = WebServiceSession(
             token = tokenGenerator(),
-            createdAt = createdAt,
-            expiresAt = createdAt + sessionTtlMillis,
+            createdAt = timestamp,
+            expiresAt = timestamp + sessionTtlMillis,
         )
         sessions[session.token] = session
         return WebServicePairingExchangeResult.Success(session)
+    }
+
+    private fun recordFailedAttempt(timestamp: Long): WebServicePairingExchangeResult {
+        failedAttempts += 1
+        return if (failedAttempts >= maxFailedAttempts) {
+            challenge = null
+            lockedUntilMillis = timestamp + lockoutDurationMillis
+            WebServicePairingExchangeResult.LockedOut(lockoutDurationMillis)
+        } else {
+            WebServicePairingExchangeResult.InvalidCode
+        }
+    }
+
+    private fun constantTimeEquals(expected: String, actual: String): Boolean {
+        if (expected.length != actual.length) return false
+        var diff = 0
+        for (i in expected.indices) {
+            diff = diff or (expected[i].code xor actual[i].code)
+        }
+        return diff == 0
     }
 
     @Synchronized
@@ -1057,6 +1111,8 @@ class WebServicePairingBroker(
     @Synchronized
     fun revokeAll() {
         challenge = null
+        failedAttempts = 0
+        lockedUntilMillis = 0L
         sessions.clear()
     }
 
@@ -1080,6 +1136,8 @@ class WebServicePairingBroker(
         const val AUTH_SCHEME = "Bearer"
         const val DEFAULT_CHALLENGE_TTL_MILLIS = 5L * 60L * 1000L
         const val DEFAULT_SESSION_TTL_MILLIS = 12L * 60L * 60L * 1000L
+        const val DEFAULT_MAX_FAILED_ATTEMPTS = 5
+        const val DEFAULT_LOCKOUT_DURATION_MILLIS = 15L * 60L * 1000L
         private const val PAIRING_CODE_LENGTH = 6
         private val random = SecureRandom()
 

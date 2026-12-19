@@ -1,6 +1,7 @@
 package io.legado.app.ui.rss.subscription
 
 import android.app.Application
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
 import io.legado.app.base.BaseViewModel
@@ -126,6 +127,7 @@ class RuleSubViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
+    @Stable
     data class RuleSubUiState(
         override val items: List<RuleSub> = emptyList(),
         override val selectedIds: Set<Long> = emptySet(),

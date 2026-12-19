@@ -41,7 +41,7 @@ $env:ANDROID_NDK_HOME = $NdkDir
 $env:ANDROID_NDK_ROOT = $NdkDir
 
 $installedTargets = (& rustup target list --installed) 2>$null
-$requiredTargets = @("aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android")
+$requiredTargets = @("aarch64-linux-android", "x86_64-linux-android")
 $missingTargets = @($requiredTargets | Where-Object { $installedTargets -notcontains $_ })
 if ($missingTargets.Count -gt 0) {
     Write-Host "Installing missing Rust Android targets: $($missingTargets -join ', ')"
@@ -83,7 +83,7 @@ New-Item -ItemType Directory -Force -Path $JniLibsDest | Out-Null
 
 Push-Location $RustRoot
 try {
-    & cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 -o $JniLibsDest build --release -p drduc_native
+    & cargo ndk --platform 26 -t arm64-v8a -t x86_64 -o $JniLibsDest build --release -p drduc_native
     if ($LASTEXITCODE -ne 0) {
         throw "cargo ndk build failed."
     }
@@ -91,19 +91,17 @@ try {
     Pop-Location
 }
 
-$readelf = Join-Path $NdkDir "toolchains\llvm\prebuilt\windows-x86_64\bin\llvm-readelf.exe"
-foreach ($abi in @("arm64-v8a", "armeabi-v7a", "x86_64")) {
+$verifyScript = Join-Path $ProjectRoot "scripts\verify-apk-16kb-alignment.py"
+foreach ($abi in @("arm64-v8a", "x86_64")) {
     $so = Join-Path $JniLibsDest "$abi\libdrduc_native.so"
     if (-not (Test-Path $so)) {
         throw "Missing generated native library: $so"
     }
     $lenKb = [math]::Round((Get-Item $so).Length / 1KB, 1)
     Write-Host "Built $abi/libdrduc_native.so ($lenKb KB)"
-    if ((Test-Path $readelf) -and ($abi -ne "armeabi-v7a")) {
-        $phdrs = & $readelf -l $so | Select-String "LOAD"
-        if (-not ($phdrs -match "0x4000|0x10000")) {
-            throw "$so failed 16 KB ELF LOAD page alignment check!"
-        }
-        Write-Host "Verified 16 KB ELF LOAD alignment (0x4000) for $abi"
-    }
+}
+# Strict check: EVERY PT_LOAD segment of EVERY 64-bit .so must have p_align >= 0x4000
+python $verifyScript $JniLibsDest
+if ($LASTEXITCODE -ne 0) {
+    throw "16 KB ELF LOAD alignment check failed for $JniLibsDest!"
 }

@@ -103,23 +103,8 @@ android {
         )
         buildConfigField(
             "String",
-            "GOOGLE_DRIVE_API_KEY",
-            quotedBuildValue(publicBuildValue("GOOGLE_DRIVE_API_KEY"))
-        )
-        buildConfigField(
-            "String",
-            "GOOGLE_TRANSLATE_WEB_KEYS",
-            quotedBuildValue(publicBuildValue("GOOGLE_TRANSLATE_WEB_KEYS"))
-        )
-        buildConfigField(
-            "String",
             "DRDUC_UPDATE_REPOSITORY",
             quotedBuildValue(publicBuildValue("DRDUC_UPDATE_REPOSITORY"))
-        )
-        buildConfigField(
-            "String",
-            "HF_DATASET_TOKEN",
-            quotedBuildValue(publicBuildValue("HF_DATASET_TOKEN"))
         )
 
         if (buildLocalAiRuntime) {
@@ -131,6 +116,8 @@ android {
                     arguments += listOf(
                         "-DCMAKE_BUILD_TYPE=Release",
                         "-DANDROID_STL=c++_shared",
+                        "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384",
                     )
                 }
             }
@@ -219,7 +206,7 @@ android {
         abi {
             isEnable = !disableAbiSplits
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            include("arm64-v8a", "x86_64")
             isUniversalApk = true
         }
     }
@@ -240,6 +227,9 @@ android {
 
     packaging {
         resources.excludes.add("META-INF/*")
+        // Required so Android 10+ (SELinux W^X) permits execve() on libcloudflared.so inside
+        // nativeLibraryDir and dlopen() by path for libsea_g2p_rs.so. All 64-bit .so binaries
+        // must still pass 16 KB PT_LOAD alignment (scripts/verify-apk-16kb-alignment.py).
         jniLibs.useLegacyPackaging = true
         jniLibs.keepDebugSymbols.add("**/libcloudflared.so")
     }
@@ -272,6 +262,16 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    val hostReleaseDir = rootProject.file("native/drduc-rust/target/release")
+    if (hostReleaseDir.isDirectory) {
+        systemProperty("java.library.path", hostReleaseDir.absolutePath)
+    }
+    if (project.findProperty("requireNativeParity") == "true") {
+        systemProperty("drduc.requireNativeParity", "true")
     }
 }
 
@@ -402,21 +402,16 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
     implementation(libs.coil.svg)
-    implementation(libs.accompanist.webview)
-    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.constraintlayout.compose)
-    implementation(libs.androidx.compose.ui.viewbinding)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.compose.adaptive)
     implementation(libs.androidx.compose.adaptive.layout)
     implementation(libs.androidx.compose.adaptive.navigation)
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.compose.material)
     implementation(libs.compose.materialIcons)
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.core)

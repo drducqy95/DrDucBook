@@ -113,8 +113,16 @@ object CloudflareTunnelManager {
         )
     }
 
+    fun ensureLanPairingChallenge() {
+        val challenge = WebServicePairingCenter.createChallenge()
+        _state.value = _state.value.copy(
+            pairingCode = challenge.code,
+            pairingExpiresAt = challenge.expiresAt,
+        )
+    }
+
     fun refreshPairingCode() {
-        if (!requiresPairing) return
+        if (!requiresPairing && !WebService.isRun) return
         val challenge = WebServicePairingCenter.createChallenge()
         _state.value = _state.value.copy(
             pairingCode = challenge.code,

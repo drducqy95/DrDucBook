@@ -415,7 +415,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                     null
                 } else {
                     kotlin.runCatching {
-                        runBlocking(lifecycleScope.coroutineContext[Job]!!) {
+                        runBlocking(lifecycleScope.coroutineContext[Job] ?: kotlin.coroutines.EmptyCoroutineContext) {
                             getSpeakStream(httpTts, speakText)
                         }
                     }.onFailure {

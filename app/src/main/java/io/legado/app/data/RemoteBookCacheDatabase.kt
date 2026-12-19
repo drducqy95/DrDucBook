@@ -10,7 +10,7 @@ import splitties.init.appCtx
 @Database(
     entities = [RemoteBookMetadata::class],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class RemoteBookCacheDatabase : RoomDatabase() {
     abstract val remoteBookMetadataDao: RemoteBookMetadataDao

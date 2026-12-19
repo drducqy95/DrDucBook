@@ -1,6 +1,7 @@
 package io.legado.app.help.dict
 
 import io.legado.app.constant.AppLog
+import io.legado.app.nativecore.DrDucNativeBridge
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.zip.Inflater
@@ -13,6 +14,7 @@ import java.util.zip.Inflater
 class DictZipReader(val file: File) : AutoCloseable {
 
     private val raf: RandomAccessFile = RandomAccessFile(file, "r")
+    private val rustHandle: Long = DrDucNativeBridge.dictZipOpen(file.absolutePath)
     val chlen: Int
     val chcnt: Int
     private val chunkOffsets: LongArray
@@ -95,6 +97,9 @@ class DictZipReader(val file: File) : AutoCloseable {
     @Synchronized
     fun read(offset: Long, length: Int): ByteArray {
         if (length <= 0) return ByteArray(0)
+        if (rustHandle > 0L) {
+            DrDucNativeBridge.dictZipRead(rustHandle, offset, length)?.let { return it }
+        }
 
         var firstChunk = (offset / chlen).toInt()
         var offsetInChunk = (offset % chlen).toInt()
@@ -147,6 +152,9 @@ class DictZipReader(val file: File) : AutoCloseable {
     }
 
     override fun close() {
+        if (rustHandle > 0L) {
+            DrDucNativeBridge.dictZipClose(rustHandle)
+        }
         runCatching { raf.close() }
     }
 

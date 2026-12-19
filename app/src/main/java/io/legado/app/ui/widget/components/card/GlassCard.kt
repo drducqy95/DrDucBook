@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun BaseCard(
     modifier: Modifier = Modifier,
@@ -115,7 +113,6 @@ private fun BaseCard(
     }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -144,7 +141,6 @@ fun GlassCard(
     )
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun NormalCard(
     modifier: Modifier = Modifier,

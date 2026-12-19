@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.group
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -117,22 +118,28 @@ fun GroupEditContent(
     }
     val canSetPrivate = group == null || group.groupId > 0
 
+    val ioScope = androidx.compose.runtime.rememberCoroutineScope()
     val selectImage = rememberLauncherForActivityResult(SelectImageContract()) { result ->
         result.uri?.let { uri ->
-            try {
-                val inputStream = context.contentResolver.openInputStream(uri)
-                    ?: return@rememberLauncherForActivityResult
-                inputStream.use { input ->
-                    val fileName = MD5Utils.md5Encode(input) + ".png"
-                    val file =
-                        FileUtils.createFileIfNotExist(context.externalFiles, "covers", fileName)
-                    FileOutputStream(file).use { output ->
-                        context.contentResolver.openInputStream(uri)?.use { it.copyTo(output) }
-                    }
-                    onCoverPathChange(file.absolutePath)
+            ioScope.launch {
+                try {
+                    val savedPath = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val inputStream = context.contentResolver.openInputStream(uri)
+                            ?: return@withContext null
+                        inputStream.use { input ->
+                            val fileName = MD5Utils.md5Encode(input) + ".png"
+                            val file =
+                                FileUtils.createFileIfNotExist(context.externalFiles, "covers", fileName)
+                            FileOutputStream(file).use { output ->
+                                context.contentResolver.openInputStream(uri)?.use { it.copyTo(output) }
+                            }
+                            file.absolutePath
+                        }
+                    } ?: return@launch
+                    onCoverPathChange(savedPath)
+                } catch (e: Exception) {
+                    appCtx.toastOnUi(e.localizedMessage)
                 }
-            } catch (e: Exception) {
-                appCtx.toastOnUi(e.localizedMessage)
             }
         }
     }

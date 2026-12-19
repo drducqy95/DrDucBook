@@ -225,3 +225,8 @@ cn.hutool.core.util.**{*;}
 -keep class io.legado.app.nativecore.** { *; }
 -keep interface io.legado.app.nativecore.** { *; }
 
+# Additional JNI Bridges (PaddleOCR, SenseVoice SpeechASR, Sea-G2P - ref: ERR_0006)
+-keep class com.paddle.ocr.PaddleOcrNative { *; }
+-keep class com.reader.speech.SpeechRecognizerNative { *; }
+-keep class io.legado.app.model.tts.SeaG2PNative { *; }
+

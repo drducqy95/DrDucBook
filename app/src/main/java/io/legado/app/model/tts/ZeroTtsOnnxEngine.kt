@@ -32,7 +32,7 @@ class ZeroTtsOnnxEngine(private val model: LocalTtsModel) : LocalTtsSynthesisEng
     private val mutex = Mutex()
     private var sessions: Sessions? = null
     private var idleUnloadJob: Job? = null
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
 
     private fun scheduleIdleUnload() {
         idleUnloadJob?.cancel()

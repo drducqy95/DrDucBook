@@ -28,8 +28,7 @@ import io.legado.app.utils.putPrefLong
 import io.legado.app.utils.putPrefString
 import io.legado.app.utils.sysConfiguration
 import io.legado.app.utils.toastOnUi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.koin.java.KoinJavaComponent.get
 import splitties.init.appCtx
 
@@ -300,20 +299,22 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var bookExportFileName: String?
-        get() = runBlocking {
-            settingsRepository.getString(PreferKey.bookExportFileName).first().ifEmpty { null }
-        }
+        get() = appCtx.getPrefString(PreferKey.bookExportFileName, "")?.ifEmpty { null }
         set(value) {
-            runBlocking { DsSync.putString(PreferKey.bookExportFileName, value) }
+            appCtx.putPrefString(PreferKey.bookExportFileName, value)
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching { DsSync.putString(PreferKey.bookExportFileName, value) }
+            }
         }
 
     // 保存 自定义导出章节模式 文件名js表达式
     var episodeExportFileName: String?
-        get() = runBlocking {
-            settingsRepository.getString(PreferKey.episodeExportFileName).first()
-        }
+        get() = appCtx.getPrefString(PreferKey.episodeExportFileName, "")
         set(value) {
-            runBlocking { DsSync.putString(PreferKey.episodeExportFileName, value) }
+            appCtx.putPrefString(PreferKey.episodeExportFileName, value)
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching { DsSync.putString(PreferKey.episodeExportFileName, value) }
+            }
         }
 
     var bookImportFileName: String?
@@ -525,15 +526,28 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var importKeepName: Boolean
-        get() = runBlocking { settingsRepository.getBoolean(PreferKey.importKeepName).first() }
-        set(value) { runBlocking { DsSync.putBoolean(PreferKey.importKeepName, value) } }
-    var importKeepGroup: Boolean
-        get() = runBlocking { settingsRepository.getBoolean(PreferKey.importKeepGroup).first() }
-        set(value) { runBlocking { DsSync.putBoolean(PreferKey.importKeepGroup, value) } }
-    var importKeepEnable: Boolean
-        get() = runBlocking { settingsRepository.getBoolean(PreferKey.importKeepEnable).first() }
+        get() = appCtx.getPrefBoolean(PreferKey.importKeepName, false)
         set(value) {
-            runBlocking { DsSync.putBoolean(PreferKey.importKeepEnable, value) }
+            appCtx.putPrefBoolean(PreferKey.importKeepName, value)
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching { DsSync.putBoolean(PreferKey.importKeepName, value) }
+            }
+        }
+    var importKeepGroup: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.importKeepGroup, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.importKeepGroup, value)
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching { DsSync.putBoolean(PreferKey.importKeepGroup, value) }
+            }
+        }
+    var importKeepEnable: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.importKeepEnable, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.importKeepEnable, value)
+            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+                runCatching { DsSync.putBoolean(PreferKey.importKeepEnable, value) }
+            }
         }
 
     var previewImageByClick: Boolean
@@ -916,10 +930,14 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefLong(PreferKey.modelDiscoveryIntervalHours, value)
         }
 
+    private const val HF_DATASET_TOKEN_SECRET_REF = "hf_dataset_token_v1"
+
     var temporaryAuthBypass: Boolean
-        get() = appCtx.getPrefBoolean("temporary_auth_bypass", true)
+        get() = BuildConfig.DEBUG && appCtx.getPrefBoolean("temporary_auth_bypass", false)
         set(value) {
-            appCtx.putPrefBoolean("temporary_auth_bypass", value)
+            if (BuildConfig.DEBUG) {
+                appCtx.putPrefBoolean("temporary_auth_bypass", value)
+            }
         }
 
     var hfDatasetRepo: String
@@ -930,12 +948,38 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     var hfDatasetToken: String
         get() {
-            val userToken = appCtx.getPrefString(PreferKey.hfDatasetToken, "")?.trim() ?: ""
-            if (userToken.isNotBlank()) return userToken
-            return com.drducbook.app.BuildConfig.HF_DATASET_TOKEN.trim()
+            val secretStore = runCatching { io.legado.app.data.repository.AndroidAiSecretStore(appCtx) }.getOrNull()
+            val storedEncrypted = secretStore?.let { store ->
+                runCatching { store.get(HF_DATASET_TOKEN_SECRET_REF) }.getOrNull()
+            }?.trim().orEmpty()
+            if (storedEncrypted.isNotBlank()) return storedEncrypted
+            // One-time migration from legacy plaintext SharedPreferences
+            val legacyPlaintext = runCatching {
+                appCtx.getPrefString(PreferKey.hfDatasetToken, "")?.trim().orEmpty()
+            }.getOrDefault("")
+            if (legacyPlaintext.isNotBlank() && secretStore != null) {
+                val migrated = runCatching {
+                    secretStore.put(legacyPlaintext, HF_DATASET_TOKEN_SECRET_REF)
+                    appCtx.putPrefString(PreferKey.hfDatasetToken, "")
+                }.isSuccess
+                if (migrated) return legacyPlaintext
+            }
+            return ""
         }
         set(value) {
-            appCtx.putPrefString(PreferKey.hfDatasetToken, value.trim())
+            val trimmed = value.trim()
+            val secretStore = runCatching { io.legado.app.data.repository.AndroidAiSecretStore(appCtx) }.getOrNull()
+            if (secretStore != null) {
+                runCatching {
+                    if (trimmed.isBlank()) {
+                        secretStore.delete(HF_DATASET_TOKEN_SECRET_REF)
+                    } else {
+                        secretStore.put(trimmed, HF_DATASET_TOKEN_SECRET_REF)
+                    }
+                }
+            }
+            // Never retain plaintext HF token in default SharedPreferences
+            runCatching { appCtx.putPrefString(PreferKey.hfDatasetToken, "") }
         }
 
     var hfAutoDownloadWifi: Boolean

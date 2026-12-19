@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.searchContent
 
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.data.appDb
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Stable
 data class SearchUiState(
     val isSearching: Boolean = false,
     val searchResults: List<SearchResult> = emptyList(),

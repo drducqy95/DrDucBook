@@ -25,11 +25,16 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import io.legado.app.ui.widget.components.AppScaffold
+import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
+import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
+import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -52,6 +57,7 @@ import io.legado.app.ui.widget.components.card.NormalCard
 import io.legado.app.ui.widget.components.text.AppText
 import org.koin.androidx.compose.koinViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadCenterScreen(
     onOpenDownloadSettings: () -> Unit,
@@ -61,7 +67,20 @@ fun DownloadCenterScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    AppScaffold(
+        topBar = {
+            GlassMediumFlexibleTopAppBar(
+                title = stringResource(R.string.download),
+                scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior(),
+                navigationIcon = { TopBarNavigationButton(onBack) },
+            )
+        },
+    ) { contentPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+    ) {
         NormalCard(
             modifier = Modifier
                 .fillMaxWidth()
@@ -180,6 +199,7 @@ fun DownloadCenterScreen(
                 }
             }
         }
+    }
     }
 }
 

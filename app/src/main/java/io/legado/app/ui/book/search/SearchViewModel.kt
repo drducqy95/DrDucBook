@@ -330,6 +330,8 @@ class SearchViewModel(
 
     override fun onCleared() {
         stopSearch(manualStop = false)
+        preferenceWriteScope.coroutineContext[Job]?.cancel()
+        super.onCleared()
     }
 
     private fun initialize(key: String?, scopeRaw: String?) {

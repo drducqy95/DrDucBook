@@ -48,6 +48,7 @@ import io.legado.app.domain.gateway.SourceCookieGateway
 import io.legado.app.domain.usecase.AppStartupMaintenanceUseCase
 import io.legado.app.di.appDatabaseModule
 import io.legado.app.di.appModule
+import io.legado.app.di.appViewModelsModule
 import io.legado.app.help.AppFreezeMonitor
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.CrashHandler
@@ -152,16 +153,21 @@ open class App : Application(), ImageLoaderFactory {
                 }
             }
             ReadBookConfig.ensureSnapshotStateInitialized()
-            io.legado.app.help.text.TtsWordProcessor.ensureInitialized()
+            Coroutine.async {
+                runCatching { io.legado.app.help.text.TtsWordProcessor.ensureInitialized() }
+            }
             return
         }
         if (org.koin.core.context.GlobalContext.getOrNull() == null) {
             startKoin {
                 androidContext(this@App)
-                modules(appDatabaseModule, appModule)
+                modules(appDatabaseModule, appModule, appViewModelsModule)
             }
         }
-        io.legado.app.help.text.TtsWordProcessor.ensureInitialized()
+        // Defer 17,719-row CSV parse + DB rules read off the cold-start main thread (P205 Phase 04)
+        Coroutine.async {
+            runCatching { io.legado.app.help.text.TtsWordProcessor.ensureInitialized() }
+        }
         // Pref delegates own Compose snapshot state. Build the reader config on the main thread
         // before an Activity can start a composition while background startup is still running.
         ReadBookConfig.ensureSnapshotStateInitialized()
@@ -173,21 +179,21 @@ open class App : Application(), ImageLoaderFactory {
 
             val colorImagePath = getPrefString(PreferKey.colorImage)
             if (!colorImagePath.isNullOrBlank()) {
-                val file = File(colorImagePath)
-                if (file.exists()) {
-                    val bitmap = BitmapFactory.decodeFile(file.absolutePath)
-                    if (bitmap != null) {
-                        val colorAccuracy = true
-                        val targetWidth = if (colorAccuracy) (bitmap.width / 4).coerceAtMost(256) else 16
-                        val targetHeight = if (colorAccuracy) (bitmap.height / 4).coerceAtMost(256) else 16
-                        val scaledBitmap = bitmap.scale(targetWidth, targetHeight, false)
-
-                        val options = DynamicColorsOptions.Builder()
-                            .setContentBasedSource(scaledBitmap)
-                            .build()
-
-                        DynamicColors.applyToActivitiesIfAvailable(this, options)
-                        bitmap.recycle()
+                Coroutine.async {
+                    val file = File(colorImagePath)
+                    if (file.exists()) {
+                        val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                        val bitmap = BitmapFactory.decodeFile(file.absolutePath, opts)
+                        if (bitmap != null) {
+                            val targetWidth = bitmap.width.coerceIn(1, 256)
+                            val targetHeight = bitmap.height.coerceIn(1, 256)
+                            val scaledBitmap = bitmap.scale(targetWidth, targetHeight, false)
+                            val options = DynamicColorsOptions.Builder()
+                                .setContentBasedSource(scaledBitmap)
+                                .build()
+                            DynamicColors.applyToActivitiesIfAvailable(this@App, options)
+                            bitmap.recycle()
+                        }
                     }
                 }
             }else{
@@ -200,6 +206,9 @@ open class App : Application(), ImageLoaderFactory {
             }
         }
         super.onCreate()
+        io.legado.app.domain.model.AccountDebugBypass.configure {
+            BuildConfig.DEBUG && AppConfig.temporaryAuthBypass
+        }
         authBootstrapScope.launch {
             get<AccountAuthUseCase>().observeSession().collectLatest { session ->
                 if (session != null) QuickDictionaryBootstrapWorker.schedule(this@App)

@@ -1,5 +1,6 @@
 package com.paddle.ocr
 
+import androidx.annotation.Keep
 import io.legado.app.constant.AppLog
 
 /**
@@ -12,6 +13,7 @@ import io.legado.app.constant.AppLog
  * - Java_com_paddle_ocr_PaddleOcrNative_nativeIsLoaded
  * - Java_com_paddle_ocr_PaddleOcrNative_nativeSetOptions
  */
+@Keep
 class PaddleOcrNative {
 
     companion object {

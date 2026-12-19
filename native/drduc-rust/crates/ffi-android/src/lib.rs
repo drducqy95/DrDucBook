@@ -1,5 +1,6 @@
 mod audio_nlp_jni;
 mod qt_jni;
+mod text_rules_jni;
 
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;

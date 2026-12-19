@@ -14,11 +14,12 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.utils.LogUtils
+import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.putPrefBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import org.koin.java.KoinJavaComponent.get
 import kotlin.coroutines.CoroutineContext
@@ -44,17 +45,16 @@ abstract class BaseService : LifecycleService() {
         startForegroundNotification()
         isForeground = true
         LifecycleHelp.onServiceCreate(this)
-        val localPreferencesRepository: LocalPreferencesRepository = get(LocalPreferencesRepository::class.java)
-        val checked: Boolean = runBlocking {
-            localPreferencesRepository.getPreference(
-                LocalPreferencesKeys.PERMISSION_CHECKED, false
-            ).first()
-        }
+        val checked = getPrefBoolean(LocalPreferencesKeys.PERMISSION_CHECKED.name, false)
         if (!checked) {
-            runBlocking {
-                localPreferencesRepository.updatePreference(
-                    LocalPreferencesKeys.PERMISSION_CHECKED, true
-                )
+            putPrefBoolean(LocalPreferencesKeys.PERMISSION_CHECKED.name, true)
+            val localPreferencesRepository: LocalPreferencesRepository = get(LocalPreferencesRepository::class.java)
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching {
+                    localPreferencesRepository.updatePreference(
+                        LocalPreferencesKeys.PERMISSION_CHECKED, true
+                    )
+                }
             }
             checkPermission()
         }

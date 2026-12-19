@@ -94,10 +94,10 @@ object MainNavigator {
             MainRouteSettingsMlKitModels,
             MainRouteVbookImport,
             is MainRouteSourceHealth -> {
-                backStack.clear()
-                backStack.add(MainRouteHome)
-                backStack.add(MainRouteSettings)
-                backStack.add(route)
+                // Preserve deep back stack (e.g. ReadBook / BookInfo / AiChat -> Settings) instead of clearing history
+                if (currentRoute != route) {
+                    backStack.add(route)
+                }
             }
 
             MainRouteImportLocal,

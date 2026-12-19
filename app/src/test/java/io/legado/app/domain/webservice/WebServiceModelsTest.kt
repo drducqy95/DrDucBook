@@ -309,9 +309,32 @@ class WebServiceModelsTest {
     }
 
     @Test
-    fun pairingIsRequiredOnlyForRequestsArrivingThroughCloudflare() {
+    fun pairingIsRequiredByDefaultOnLanAndCloudflare() {
         val publicUrl = "https://reader.example.com"
 
+        // Secure default: LAN and loopback require pairing
+        assertTrue(
+            WebServiceRequestPolicy.requiresPairing(
+                tunnelRequiresPairing = false,
+                origin = "http://127.0.0.1:1124",
+                hostHeader = "127.0.0.1:1124",
+                cloudflareRay = null,
+                cloudflareConnectingIp = null,
+                publicUrl = null,
+            )
+        )
+        assertTrue(
+            WebServiceRequestPolicy.requiresPairing(
+                tunnelRequiresPairing = false,
+                origin = "http://192.168.1.2:1124",
+                hostHeader = "192.168.1.2:1124",
+                cloudflareRay = null,
+                cloudflareConnectingIp = null,
+                publicUrl = null,
+            )
+        )
+
+        // Legacy explicit LAN opt-out still enforces pairing for Cloudflare requests
         assertFalse(
             WebServiceRequestPolicy.requiresPairing(
                 tunnelRequiresPairing = true,
@@ -320,6 +343,7 @@ class WebServiceModelsTest {
                 cloudflareRay = null,
                 cloudflareConnectingIp = null,
                 publicUrl = publicUrl,
+                requireLanPairing = false,
             )
         )
         assertTrue(
@@ -330,6 +354,7 @@ class WebServiceModelsTest {
                 cloudflareRay = "test-ray-SIN",
                 cloudflareConnectingIp = "203.0.113.10",
                 publicUrl = publicUrl,
+                requireLanPairing = false,
             )
         )
         assertTrue(
@@ -340,6 +365,7 @@ class WebServiceModelsTest {
                 cloudflareRay = null,
                 cloudflareConnectingIp = null,
                 publicUrl = publicUrl,
+                requireLanPairing = false,
             )
         )
         assertFalse(
@@ -350,6 +376,7 @@ class WebServiceModelsTest {
                 cloudflareRay = "test-ray-SIN",
                 cloudflareConnectingIp = "203.0.113.10",
                 publicUrl = publicUrl,
+                requireLanPairing = false,
             )
         )
     }

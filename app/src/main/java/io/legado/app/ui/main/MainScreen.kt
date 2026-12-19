@@ -461,6 +461,7 @@ fun MainScreen(
 
         AppScaffold(
             modifier = Modifier.weight(1f),
+            hasFloatingBottomBar = true,
             bottomBar = {
                 if (!useRail && mainUiState.showBottomView && !useFloatingBottomBar) {
                     AppNavigationBar(

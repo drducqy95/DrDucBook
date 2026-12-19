@@ -1,5 +1,6 @@
 package com.reader.crypto
 
+import androidx.annotation.Keep
 import io.legado.app.constant.AppLog
 
 /**
@@ -8,6 +9,7 @@ import io.legado.app.constant.AppLog
  * Package name and class name must strictly match `com.reader.crypto.SourceCryptoNative`
  * for the native symbols to resolve correctly.
  */
+@Keep
 class SourceCryptoNative {
 
     companion object {
