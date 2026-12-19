@@ -154,32 +154,6 @@ object ExternalAssetCatalog {
             sizeBytes = 900_891_772L,
             sha256 = "5a8bf449ec301147e6626c7d11e6efaa52e336cfa3636c52cdb8c25f9c17cfa4",
             category = "llm",
-            sourceFiles = listOf(
-                ExternalAssetSourceFile(
-                    fileName = "llm.mnn",
-                    downloadUrl = "",
-                    sizeBytes = 5_600_312L,
-                    sha256 = "",
-                ),
-                ExternalAssetSourceFile(
-                    fileName = "llm.mnn.weight",
-                    downloadUrl = "",
-                    sizeBytes = 1_027_576_666L,
-                    sha256 = "",
-                ),
-                ExternalAssetSourceFile(
-                    fileName = "config.json",
-                    downloadUrl = "",
-                    sizeBytes = 642L,
-                    sha256 = "",
-                ),
-                ExternalAssetSourceFile(
-                    fileName = "tokenizer.mtok",
-                    downloadUrl = "",
-                    sizeBytes = 3_666_869L,
-                    sha256 = "",
-                ),
-            ),
         ),
         ExternalPackageAsset(
             id = llmQwen2505bStoryMnnAssetId,
@@ -189,32 +163,6 @@ object ExternalAssetCatalog {
             sizeBytes = 261_359_999L,
             sha256 = "c43525def45993a06240cb53905d023a8587f474958ebac5dc0a8a2403bea502",
             category = "llm",
-            sourceFiles = listOf(
-                ExternalAssetSourceFile(
-                    fileName = "llm.mnn",
-                    downloadUrl = "",
-                    sizeBytes = 678_400L,
-                    sha256 = "",
-                ),
-                ExternalAssetSourceFile(
-                    fileName = "llm.mnn.weight",
-                    downloadUrl = "",
-                    sizeBytes = 278_321_152L,
-                    sha256 = "",
-                ),
-                ExternalAssetSourceFile(
-                    fileName = "config.json",
-                    downloadUrl = "",
-                    sizeBytes = 1_283L,
-                    sha256 = "",
-                ),
-                ExternalAssetSourceFile(
-                    fileName = "tokenizer.json",
-                    downloadUrl = "",
-                    sizeBytes = 11_421_892L,
-                    sha256 = "",
-                ),
-            ),
         ),
         ExternalPackageAsset(
             id = llmQwen2505bAssetId,

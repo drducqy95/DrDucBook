@@ -151,10 +151,11 @@ class QuickDictionaryPackStoreTest {
             File("src/debug/assets/offline/qt2020/VietPhrase.txt"),
             File("app/src/debug/assets/offline/qt2020/VietPhrase.txt"),
         ).firstOrNull(File::isFile)
-        requireNotNull(source) { "QT2020 VietPhrase debug source is missing" }
+        assumeTrue("Skipping: local QT2020 VietPhrase debug source not present in CI", source != null)
+        val packSource = requireNotNull(source)
 
         val result = store.importPack(
-            sourceFile = source,
+            sourceFile = packSource,
             displayName = "QT2020 VietPhrase",
             type = QuickDictionaryType.VIETPHRASE,
             scope = QuickDictionaryScope.GLOBAL,

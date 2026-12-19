@@ -86,18 +86,21 @@ class EastBreakthroughEngineTest {
     @Test
     fun testEastRealms_completeHierarchyAcrossBranches() {
         val qiRealms = EastRealm.getRealmsForBranch(EastBranch.IMMORTAL_QI)
-        assertEquals(6, qiRealms.size)
+        assertEquals(14, qiRealms.size)
         assertEquals("Luyện Khí Kỳ", qiRealms[0].realmName)
-        assertEquals("Chân Tiên / Địa Tiên", qiRealms[5].realmName)
+        assertEquals("Độ Kiếp Chân Tiên", qiRealms[8].realmName)
+        assertEquals("ĐẠO TỔ (Hợp Đạo Khởi Nguyên)", qiRealms[13].realmName)
 
         val martialRealms = EastRealm.getRealmsForBranch(EastBranch.MARTIAL_BODY)
-        assertEquals(6, martialRealms.size)
-        assertEquals("Võ Đạo Hậu Thiên", martialRealms[0].realmName)
-        assertEquals("Bất Hủ Võ Thần", martialRealms[5].realmName)
+        assertEquals(9, martialRealms.size)
+        assertEquals("Luyện Bì Đoán Cốt", martialRealms[0].realmName)
+        assertEquals("Phá Hư Võ Tiên (Thể Phách Động Thiên)", martialRealms[5].realmName)
+        assertEquals("VÔ THƯỢNG VÕ TỔ (Lực Lượng Khởi Nguyên)", martialRealms[8].realmName)
 
         val divineRealms = EastRealm.getRealmsForBranch(EastBranch.DIVINE_INCENSE)
-        assertEquals(6, divineRealms.size)
-        assertEquals("Thổ Địa / Du Thần", divineRealms[0].realmName)
-        assertEquals("Thiên Đình Chân Thần", divineRealms[5].realmName)
+        assertEquals(9, divineRealms.size)
+        assertEquals("Cửu Phẩm Thần (Thổ Địa / Du Thần)", divineRealms[0].realmName)
+        assertEquals("Nhị Phẩm Chân Thần (Phong Đô / Lôi Bộ Tôn)", divineRealms[5].realmName)
+        assertEquals("CHÍ CAO THẦN TỔ (Ý Chí Vũ Trụ)", divineRealms[8].realmName)
     }
 }

@@ -2,6 +2,7 @@ package io.legado.app.help.dict
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -12,7 +13,7 @@ class DictZipReaderTest {
         val dzFile = File("tools/Dict/star_trungviet.dict.dz").takeIf { it.exists() }
             ?: File("../tools/Dict/star_trungviet.dict.dz")
 
-        assertTrue("star_trungviet.dict.dz must exist", dzFile.exists())
+        assumeTrue("Skipping: local asset star_trungviet.dict.dz not present", dzFile.exists())
 
         DictZipReader(dzFile).use { reader ->
             assertTrue("chlen must be positive", reader.chlen > 0)

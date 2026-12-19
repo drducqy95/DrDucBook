@@ -129,7 +129,7 @@ class CompatibilityCorpusTest {
                         configUrl = "https://config.example.test/${fixture.directory}",
                     )
                 )
-                assertTrue("${fixture.directory}/$scriptName failed", result.getBoolean("success"))
+                assertEquals("${fixture.directory}/$scriptName failed", 0, result.optInt("code", -1))
                 assertNotNull(result.opt("data"))
             }
         }
@@ -163,7 +163,7 @@ class CompatibilityCorpusTest {
                         configUrl = "https://config.example.test/${fixture.directory}",
                     )
                 )
-                assertTrue("${fixture.directory}/$scriptName failed after import", result.getBoolean("success"))
+                assertEquals("${fixture.directory}/$scriptName failed after import", 0, result.optInt("code", -1))
             }
             if (fixture.sourceType == BookSourceType.video) {
                 val books = VbookPluginAdapter.search(source, "compatibility", page = 1)

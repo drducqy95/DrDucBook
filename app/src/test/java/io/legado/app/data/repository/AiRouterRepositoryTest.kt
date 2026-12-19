@@ -1229,10 +1229,12 @@ class AiRouterRepositoryTest {
         ),
         messages = listOf(AiMessage(AiMessageRole.USER, "Xin chào")),
         taskType = AiTaskType.CHAT,
+        routeProfileId = "route_chat",
     )
 
     private fun translationRequest() = chatRequest().copy(
         taskType = AiTaskType.TRANSLATE_CHAPTER,
+        routeProfileId = "route_translation",
         routeSessionKey = "book:chapter",
     )
 

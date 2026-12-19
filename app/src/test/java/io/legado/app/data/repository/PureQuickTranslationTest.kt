@@ -1,5 +1,6 @@
 package io.legado.app.data.repository
 
+import android.app.Application
 import io.legado.app.domain.model.ChineseChapterHeadingParser
 import io.legado.app.domain.model.ChineseTraditionalConverter
 import io.legado.app.domain.model.DictPair
@@ -7,9 +8,22 @@ import io.legado.app.domain.model.QuickDictionaryType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35])
 class PureQuickTranslationTest {
+
+    @Before
+    fun setUp() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
 
     @Test
     fun chapterHeadingParserFormatsStandardAndComplexNumerals() {

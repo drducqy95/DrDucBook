@@ -50,8 +50,35 @@ class CharacterTabsEngineTest {
 
     @Test
     fun testMultiTraitKungfuSupport_unlocksMultipleAttributes() {
+        assertTrue("Nhân vật mới giáng sinh chưa có công pháp mặc định", createDefaultKungfuList().isEmpty())
         val char = CharacterUi(
-            kungfuList = createDefaultKungfuList()
+            kungfuList = persistentListOf(
+                CultivatedKungfuUi(
+                    id = "thai-hu",
+                    name = "Thái Hư Dẫn Khí Quyết",
+                    grade = ItemGrade.MYSTIC,
+                    typeName = "Tâm Pháp",
+                    description = "Dẫn khí nhập thể, dưỡng thần ích thọ.",
+                    supportedAttributes = persistentListOf(
+                        AllocatableAttribute.SPIRIT_QI,
+                        AllocatableAttribute.HEALTH_HP,
+                        AllocatableAttribute.CONSCIOUSNESS,
+                    ),
+                    isEquipped = true,
+                ),
+                CultivatedKungfuUi(
+                    id = "kim-chung",
+                    name = "Hộ Thể Kim Chung Tráo",
+                    grade = ItemGrade.EARTH,
+                    typeName = "Luyện Thể",
+                    description = "Củng cố căn cốt và thể phách.",
+                    supportedAttributes = persistentListOf(
+                        AllocatableAttribute.HEALTH_HP,
+                        AllocatableAttribute.ROOT_BONE,
+                    ),
+                    isEquipped = true,
+                ),
+            )
         )
 
         // Thái Hư Dẫn Khí Quyết hỗ trợ cả Linh Lực, Sinh Mệnh và Niệm Lực

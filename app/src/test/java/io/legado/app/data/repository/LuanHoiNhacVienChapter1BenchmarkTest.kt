@@ -7,6 +7,7 @@ import io.legado.app.domain.model.QuickTranslationPronounMode
 import io.legado.app.utils.putPrefString
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,7 +36,13 @@ class LuanHoiNhacVienChapter1BenchmarkTest {
         val rawFile = File("chapter1_luan_hoi_nhac_vien.txt").takeIf { it.exists() }
             ?: File("app/chapter1_luan_hoi_nhac_vien.txt").takeIf { it.exists() }
             ?: File("d:/Downloads/Archives/legado-with-MD3-main/legado-with-MD3-main/chapter1_luan_hoi_nhac_vien.txt")
-        assertTrue("Raw chapter file must exist", rawFile.exists())
+        assumeTrue("Skipping: local fixture chapter1_luan_hoi_nhac_vien.txt not present in CI", rawFile.exists())
+        val hasBundledQt = runCatching {
+            RuntimeEnvironment.getApplication().assets.open("offline/qt2025/qt2025-terms.qtdict").use { true }
+        }.getOrDefault(false) || runCatching {
+            RuntimeEnvironment.getApplication().assets.open("offline/qt2020/qt2020-terms.qtdict").use { true }
+        }.getOrDefault(false)
+        assumeTrue("Skipping: bundled offline QT dictionary assets not present", hasBundledQt)
         val rawText = rawFile.readText(Charsets.UTF_8)
         assertTrue(rawText.isNotBlank())
 
@@ -129,6 +136,13 @@ class LuanHoiNhacVienChapter1BenchmarkTest {
 
     @Test
     fun testTextSelectionMappingAndDictionaryAddition() {
+        val hasBundledQtAssets = listOf(
+            "src/main/assets/offline/qt2025/qt2025-terms.qtdict",
+            "src/debug/assets/offline/qt2020/qt2020-terms.qtdict",
+            "app/src/main/assets/offline/qt2025/qt2025-terms.qtdict",
+            "app/src/debug/assets/offline/qt2020/qt2020-terms.qtdict",
+        ).any { File(it).isFile }
+        assumeTrue("Skipping: bundled offline QT dictionary assets not present in CI", hasBundledQtAssets)
         val repo = QuickTranslationRepository()
         val cjkSentence = "【猎杀者，你并没有死亡，是/否愿意加入‘轮回乐园’，这里有你想要的一切。】"
         val translated = repo.translate(

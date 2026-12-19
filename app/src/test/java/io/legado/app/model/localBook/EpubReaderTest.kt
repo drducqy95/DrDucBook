@@ -5,6 +5,7 @@ import me.ag2s.epublib.epub.EpubReader
 import me.ag2s.epublib.epub.PackageDocumentReader
 import me.ag2s.epublib.epub.ResourcesLoader
 import me.ag2s.epublib.util.zip.ZipFileWrapper
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.util.zip.ZipFile
@@ -15,6 +16,7 @@ class EpubReaderTest {
         val file = File("tools/hang_xom.epub").takeIf { it.exists() }
             ?: File("../tools/hang_xom.epub").takeIf { it.exists() }
             ?: File("d:/Downloads/Archives/legado-with-MD3-main/legado-with-MD3-main/tools/hang_xom.epub")
+        assumeTrue("Skipping: local fixture tools/hang_xom.epub not present", file.exists())
         val zipFile = ZipFile(file)
         val resources = ResourcesLoader.loadResources(ZipFileWrapper(zipFile), "utf-8")
         val packageResource = resources.getByIdOrHref("OEBPS/content.opf")

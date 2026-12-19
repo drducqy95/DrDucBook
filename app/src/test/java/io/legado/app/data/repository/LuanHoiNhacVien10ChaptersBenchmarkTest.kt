@@ -7,6 +7,7 @@ import io.legado.app.domain.model.QuickTranslationPronounMode
 import io.legado.app.utils.putPrefString
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,7 +50,13 @@ class LuanHoiNhacVien10ChaptersBenchmarkTest {
             File("d:/Downloads/Archives/legado-with-MD3-main/legado-with-MD3-main/app/test_chapters_1_to_10"),
         )
         val chapterDir = candidateDirs.firstOrNull { it.exists() && it.listFiles()?.isNotEmpty() == true }
-        assertTrue("Chapter directory must exist with chapter files", chapterDir != null)
+        assumeTrue("Skipping: local test_chapters_1_to_10 fixture not present in CI", chapterDir != null)
+        val hasBundledQt = runCatching {
+            RuntimeEnvironment.getApplication().assets.open("offline/qt2025/qt2025-terms.qtdict").use { true }
+        }.getOrDefault(false) || runCatching {
+            RuntimeEnvironment.getApplication().assets.open("offline/qt2020/qt2020-terms.qtdict").use { true }
+        }.getOrDefault(false)
+        assumeTrue("Skipping: bundled offline QT dictionary assets not present", hasBundledQt)
 
         val outputDir = File("test_chapters_1_to_10_output").apply { mkdirs() }
         val repo = QuickTranslationRepository()

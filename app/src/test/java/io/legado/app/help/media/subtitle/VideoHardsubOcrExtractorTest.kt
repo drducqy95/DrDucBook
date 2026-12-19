@@ -96,10 +96,10 @@ class VideoHardsubOcrExtractorTest {
         assertEquals(4200L, cues[2].endTimeMs)
         assertEquals("高叔只看了一眼", cues[2].originalText)
 
-        // Cue 4: 脸就沉了 (4200ms -> 4900ms)
+        // Cue 4: 脸就沉了 (4200ms -> 5000ms due to 800ms minimum cue duration)
         assertEquals(4, cues[3].index)
         assertEquals(4200L, cues[3].startTimeMs)
-        assertEquals(4900L, cues[3].endTimeMs)
+        assertEquals(5000L, cues[3].endTimeMs)
         assertEquals("脸就沉了", cues[3].originalText)
     }
 }

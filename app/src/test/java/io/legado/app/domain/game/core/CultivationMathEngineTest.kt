@@ -15,11 +15,11 @@ class CultivationMathEngineTest {
         assertEquals(80, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_0_MORTAL))
         assertEquals(120, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_1_SUPERHUMAN_NOVICE))
         assertEquals(250, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_2_TRANSCENDENT_MASTER))
-        assertEquals(500, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_3_GRANDMASTER))
-        assertEquals(1200, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_4_DOMAIN_SOVEREIGN))
-        assertEquals(3000, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_5_APEX_MORTAL))
-        assertEquals(50000, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_6_ASCENDED_IMMORTAL))
-        assertEquals(1000000, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_7_GOLDEN_IMMORTAL))
+        assertEquals(800, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_3_GRANDMASTER))
+        assertEquals(3000, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_4_DOMAIN_SOVEREIGN))
+        assertEquals(20000, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_5_APEX_MORTAL))
+        assertEquals(100000, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_6_ASCENDED_IMMORTAL))
+        assertEquals(10000000, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_7_GOLDEN_IMMORTAL))
         assertEquals(Int.MAX_VALUE, CultivationMathEngine.calculateMaxLifespan(PowerTier.TIER_8_COSMIC_HEGEMON))
     }
 

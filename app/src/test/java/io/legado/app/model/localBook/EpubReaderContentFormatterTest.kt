@@ -16,7 +16,8 @@ class EpubReaderContentFormatterTest {
             <html><head><style>
               p.chapter::first-letter { float: left; font-size: 3em; }
             </style></head><body>
-              <p class="chapter">Once upon <img src="images/one.jpg"> a time.</p>
+              <p class="chapter">Once upon a time.</p>
+              <p>Before <img src="images/one.jpg"> after.</p>
               <p>Second paragraph.</p>
             </body></html>
             """.trimIndent()
@@ -27,8 +28,8 @@ class EpubReaderContentFormatterTest {
 
         assertTrue(output.startsWith("<usehtml>"))
         assertTrue(output.contains("<span data-legado-dropcap=\"true\">O</span>"))
-        assertTrue(output.indexOf("nce upon") < output.indexOf("images/one.jpg"))
-        assertTrue(output.indexOf("images/one.jpg") < output.indexOf("a time."))
+        assertTrue(output.indexOf("Before") < output.indexOf("images/one.jpg"))
+        assertTrue(output.indexOf("images/one.jpg") < output.indexOf("after."))
         assertTrue(output.endsWith("Second paragraph."))
     }
 
@@ -103,7 +104,7 @@ class EpubReaderContentFormatterTest {
     }
 
     @Test
-    fun formatsTocWithoutHyperlinksAndCentersTitle() {
+    fun formatsTocWithCenteredTitleAndPreservesClickableLinks() {
         val html = """
             <nav epub:type="toc" id="toc">
               <h1>Mục lục</h1>
@@ -117,6 +118,6 @@ class EpubReaderContentFormatterTest {
         assertTrue(output.contains("<legado-align-center>"))
         assertTrue(output.contains("Mục lục"))
         assertTrue(output.contains("CHƯƠNG MỘT: CHUYỆN NẠN SÓI Ở BẮC ĐẠI HOANG"))
-        assertFalse(output.contains("<a href"))
+        assertTrue(output.contains("<a href=\"chapter-01.xhtml\">"))
     }
 }

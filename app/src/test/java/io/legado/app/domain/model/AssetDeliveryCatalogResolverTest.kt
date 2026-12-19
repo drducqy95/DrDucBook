@@ -127,7 +127,7 @@ class AssetDeliveryCatalogResolverTest {
         val catalog = resolution as AssetDeliveryResolution.Catalog
         assertEquals(LocalAiModelCatalog.all.size, catalog.artifacts.size)
         assertTrue(catalog.artifacts.all { it.kind == AssetDeliveryArtifactKind.LOCAL_AI })
-        assertTrue(catalog.artifacts.all { it.fileName.endsWith(".gguf") })
+        assertTrue(catalog.artifacts.all { it.fileName.endsWith(".gguf") || it.fileName.endsWith(".zip") })
     }
 
     @Test

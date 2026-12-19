@@ -158,9 +158,7 @@ object ChatGptWebSentinel {
     private fun encodeBase64(data: ByteArray): String {
         return runCatching {
             Base64.encodeToString(data, Base64.NO_WRAP)
-        }.getOrElse {
-            java.util.Base64.getEncoder().encodeToString(data)
-        }
+        }.getOrNull() ?: java.util.Base64.getEncoder().encodeToString(data)
     }
 
     fun sha3_512(data: ByteArray): ByteArray {

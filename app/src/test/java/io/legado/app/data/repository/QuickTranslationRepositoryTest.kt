@@ -11,6 +11,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,6 +31,13 @@ class QuickTranslationRepositoryTest {
             PreferKey.quickTranslationPronounMode,
             QuickTranslationPronounMode.AUTO.value,
         )
+        val hasBundledQtAssets = listOf(
+            "src/main/assets/offline/qt2025/qt2025-terms.qtdict",
+            "src/debug/assets/offline/qt2020/qt2020-terms.qtdict",
+            "app/src/main/assets/offline/qt2025/qt2025-terms.qtdict",
+            "app/src/debug/assets/offline/qt2020/qt2020-terms.qtdict",
+        ).any { java.io.File(it).isFile }
+        assumeTrue("Skipping: bundled offline QT dictionary assets not present in CI", hasBundledQtAssets)
     }
 
     @Test

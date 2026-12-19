@@ -59,10 +59,9 @@ class ReaderContentModeTest {
     }
 
     @Test
-    fun quickDictionaryEditingIsOnlyAvailableInQuickTranslatorMode() {
-        assertTrue(ReaderContentMode.QUICK_TRANSLATOR.supportsQuickDictionaryEditing())
-        ReaderContentMode.entries
-            .filterNot { it == ReaderContentMode.QUICK_TRANSLATOR }
-            .forEach { mode -> assertFalse(mode.supportsQuickDictionaryEditing()) }
+    fun quickDictionaryEditingIsAvailableAcrossReaderModes() {
+        ReaderContentMode.entries.forEach { mode ->
+            assertTrue("Expected $mode to support quick dictionary editing", mode.supportsQuickDictionaryEditing())
+        }
     }
 }

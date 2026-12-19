@@ -81,8 +81,11 @@ class HfArtifactManifestTest {
     }
 
     private fun expectedCatalogAssets(): Map<String, ExpectedAsset> = buildMap {
+        val standaloneArtifactIds = LocalAiModelCatalog.all
+            .filter { it.repository != "Hugging Face/${AssetDeliveryCatalog.hfRepository}" }
+            .mapTo(mutableSetOf()) { it.downloadUrl.substringAfterLast('/') }
         ExternalAssetCatalog.externalPackageAssets
-            .filter { it.sourceFiles.isEmpty() }
+            .filter { it.sourceFiles.isEmpty() && it.id !in standaloneArtifactIds }
             .forEach { asset ->
                 put(
                     asset.id,
@@ -93,7 +96,9 @@ class HfArtifactManifestTest {
                     )
                 )
             }
-        ExternalAssetCatalog.releaseEligibleTtsVoiceCatalog.forEach { asset ->
+        ExternalAssetCatalog.releaseEligibleTtsVoiceCatalog
+            .filter { it.sourceFiles.isEmpty() }
+            .forEach { asset ->
             put(
                 asset.artifactId,
                 ExpectedAsset(
@@ -103,15 +108,30 @@ class HfArtifactManifestTest {
                 )
             )
         }
-        LocalAiModelCatalog.all.forEach { model ->
-            put(
-                model.artifactId,
-                ExpectedAsset(
-                    fileName = model.fileName,
-                    sizeBytes = model.sizeBytes,
-                    sha256 = model.sha256,
+        LocalAiModelCatalog.all
+            .filter { it.repository == "Hugging Face/${AssetDeliveryCatalog.hfRepository}" }
+            .forEach { model ->
+                put(
+                    model.artifactId,
+                    ExpectedAsset(
+                        fileName = model.fileName,
+                        sizeBytes = model.sizeBytes,
+                        sha256 = model.sha256,
+                    )
                 )
-            )
+            }
+    }
+
+    @Test
+    fun standaloneLocalAiModelsHavePinnedMetadata() {
+        val hex64 = Regex("^[a-fA-F0-9]{64}$")
+        val standalone = LocalAiModelCatalog.all
+            .filter { it.repository != "Hugging Face/${AssetDeliveryCatalog.hfRepository}" }
+        standalone.forEach { model ->
+            assertTrue("Repository blank for ${model.id}", model.repository.isNotBlank())
+            assertTrue("Revision blank for ${model.id}", model.revision.isNotBlank())
+            assertTrue("Size invalid for ${model.id}", model.sizeBytes > 0L)
+            assertTrue("SHA-256 invalid for ${model.id}", model.sha256.matches(hex64))
         }
     }
 

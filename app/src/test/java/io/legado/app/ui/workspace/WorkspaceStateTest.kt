@@ -19,7 +19,7 @@ class WorkspaceStateTest {
 
         assertFalse(state.isLoading)
         assertFalse(state.hasError)
-        val expectedModulesCount = if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) 8 else 7
+        val expectedModulesCount = if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) 9 else 8
         assertEquals(expectedModulesCount, state.modules.size)
         assertEquals(1, state.modules.count { it.module == WorkspaceModule.BOOK_SOURCE_HUB })
         assertEquals(1, state.modules.count { it.module == WorkspaceModule.STORY_WIKI })
@@ -35,7 +35,7 @@ class WorkspaceStateTest {
     fun emptyWorkspaceStillExposesAllModules() {
         val state = buildWorkspaceUiState(emptyList(), emptyList(), emptyList())
 
-        val expectedModulesCount = if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) 8 else 7
+        val expectedModulesCount = if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) 9 else 8
         assertEquals(expectedModulesCount, state.modules.size)
         assertEquals(0, state.recentItems.size)
     }

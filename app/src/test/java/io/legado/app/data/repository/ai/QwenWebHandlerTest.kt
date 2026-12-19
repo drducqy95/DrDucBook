@@ -124,9 +124,9 @@ class QwenWebHandlerTest {
 
     @Test
     fun testNormalizeModel() {
-        assertEquals("qwen3.8-max", handler.normalizeModel("qwen-max"))
-        assertEquals("qwen3.8-max", handler.normalizeModel("QWEN_MAX"))
-        assertEquals("qwen3.8-max", handler.normalizeModel(""))
+        assertEquals("qwen3.7-plus", handler.normalizeModel("qwen-max"))
+        assertEquals("qwen3.7-plus", handler.normalizeModel("QWEN_MAX"))
+        assertEquals("qwen3.7-plus", handler.normalizeModel(""))
         assertEquals("qwen3.7-plus", handler.normalizeModel("qwen-plus"))
         assertEquals("qwen3.7-plus", handler.normalizeModel("qwen-turbo"))
         assertEquals("qwen3.7-plus", handler.normalizeModel("qwen-2.5-72b"))

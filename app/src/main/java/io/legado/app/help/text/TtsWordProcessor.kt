@@ -122,6 +122,8 @@ object TtsWordProcessor {
         s = PUNCT_COLLISION_AFTER.matcher(s).replaceAll("$1")
         s = PUNCT_COLLISION_BEFORE.matcher(s).replaceAll("$1")
         s = MULTI_COMMA_PATTERN.matcher(s).replaceAll(", ")
+        s = s.replace(Regex(""",\s{2,}"""), ", ")
+        s = s.replace(Regex(""",\s+([”"'’]|$)"""), ",$1")
         return s
     }
 

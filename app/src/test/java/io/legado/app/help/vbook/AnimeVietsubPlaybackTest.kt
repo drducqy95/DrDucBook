@@ -3,6 +3,7 @@ package io.legado.app.help.vbook
 import android.app.Application
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +24,7 @@ class AnimeVietsubPlaybackTest {
         if (!auditDir.isDirectory) auditDir = File("../scratch/vbook_audit/AnimeVietsub/c7b62cd16e6c3b0b14496f77")
         if (!auditDir.isDirectory) auditDir = File("scratch/vbook_audit/AnimeVietsub_QuocBao")
         if (!auditDir.isDirectory) auditDir = File("../scratch/vbook_audit/AnimeVietsub_QuocBao")
+        assumeTrue("Skipping: local scratch/vbook_audit fixture not present in CI", auditDir.isDirectory)
 
         val pluginId = "c7b62cd16e6c3b0b14496f77"
         val pluginsRoot = File(app.filesDir, "vbook_plugins").apply { mkdirs() }

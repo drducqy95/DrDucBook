@@ -127,6 +127,7 @@ class VideoHardsubOcrExtractor(
                 }
             } else {
                 // Dialogue in Latin has at least 2 letters
+                if (!s.contains(' ') && s.contains('/')) return true
                 val letterCount = s.count { it.isLetter() }
                 if (letterCount < 2) return true
                 val validChars = s.count { it.isLetterOrDigit() || it.isWhitespace() || it in ",.!?:;'-" }
