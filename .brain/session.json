@@ -1,19 +1,19 @@
 {
   "session_info": {
     "started_at": "2026-07-19T20:52:14.907682",
-    "last_active": "2026-12-19T10:33:00+07:00",
-    "saved_at": "2026-12-19T10:33:00+07:00",
+    "last_active": "2026-12-19T18:10:00+07:00",
+    "saved_at": "2026-12-19T18:10:00+07:00",
     "resumed_at": "2026-12-19T06:47:14+07:00"
   },
   "working_on": {
     "milestone": "P205",
     "feature": "Tái Cấu Trúc Toàn Diện Hệ Thống DrDucBook (Security, 64-Bit 16KB Native/Rust, Cold-Start/Room DB, Clean Architecture & Compose MVI)",
     "current_plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
-    "current_phase": "batch-02-verified",
+    "current_phase": "ci-apk-built-alignment-script-pending",
     "status": "partial_done_ci_gated"
   },
   "pending_tasks": [
-    "Linux CI: cargo test --workspace + host Rust JNI parity (-PrequireNativeParity=true) + assembleAppRelease R8 & APK 16KB check",
+    "Fix sorted(key=lambda info: info.filename) in scripts/verify-apk-16kb-alignment.py:50 (user decision pending on explicit warning-only allowlist for x86_64/libcloudflared.so & onnxruntime-extensions-android:0.13.0 to publish Release APK)",
     "Upstream 16KB binaries: x86_64/libcloudflared.so & onnxruntime-extensions-android (>0.13.0)",
     "Security manual action: rotate previously exposed private tokens if any",
     "Follow-up batch: God-class decomposition, domain->ui (40) / data->ui (7) further reduction, remaining DAO projections & MigrationTestHelper androidTest, BaseViewModel/ImmutableList/BaseComposeActivity consolidation"

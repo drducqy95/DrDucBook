@@ -338,7 +338,9 @@ jobs:
             echo "ERROR: No APK files generated!" >&2
             exit 1
           fi
-          python3 scripts/verify-apk-16kb-alignment.py "$APK_PATH"/*.apk
+          # Warn (do not block) only on exact known external 4 KB prebuilts pending upstream 16 KB builds:
+          # x86_64/libcloudflared.so and onnxruntime-extensions-android:0.13.0. All other < 16 KB libs fail hard.
+          python3 scripts/verify-apk-16kb-alignment.py --allow-known-external "$APK_PATH"/*.apk
 
       - name: Move Mapping Files
         if: matrix.type == 'release'

@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-19T10:33:00+07:00",
-    "overall_progress_percent": 97,
+    "last_updated": "2026-12-19T18:10:00+07:00",
+    "overall_progress_percent": 98,
     "current_phase": "PHASE 3: REFLECTION (/finish)",
     "status": "PARTIAL_DONE_CI_GATED",
     "database_version": 115,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "P205 batch 2 verified (53/53 tests PASS, domain->Android UI=0, 13 Compose I/O off-main); awaiting Linux CI & upstream 16KB binaries"
+    "current_task": "CI run #50477519526 PASSED Rust 3-ABI, Secret Scan, Native Parity, 1,790/1,790 Unit Tests & R8 Release APK build (arm64-v8a 106MB, universal 170MB, x86_64 115MB); blocked only by Python ZipInfo sort bug in verify-apk-16kb-alignment.py (+ expected 2 external 4KB binaries)"
   },
   "milestones": [
     {
@@ -5666,7 +5666,7 @@
       "id": "P205",
       "name": "Tái Cấu Trúc Toàn Diện Hệ Thống DrDucBook (Security, 64-Bit 16KB Native/Rust, Cold-Start/Room DB, Clean Architecture & Compose MVI)",
       "status": "PARTIAL_DONE_CI_GATED",
-      "progress": 90,
+      "progress": 96,
       "plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
       "report_path": "plans/261218-2245-system-wide-architecture-refactor/reports/refactor-benchmark-summary.md",
       "tasks": [
@@ -5677,13 +5677,13 @@
         },
         {
           "id": "T205.2",
-          "name": "Phase 02: Chuẩn Hóa Thuần 64-Bit ABI (arm64-v8a + x86_64), 16KB Page Size (go-webdav.aar 16KB; còn x86_64/libcloudflared.so & onnxruntime-extensions 0.13.0 ngoài) & Giữ useLegacyPackaging=true (SELinux W^X)",
+          "name": "Phase 02: Chuẩn Hóa Thuần 64-Bit ABI (arm64-v8a + x86_64), 16KB Page Size (go-webdav.aar 16KB; verify-apk-16kb-alignment.py gặp TypeError ZipInfo; còn x86_64/libcloudflared.so & onnxruntime-extensions 0.13.0 ngoài) & Giữ useLegacyPackaging=true (SELinux W^X)",
           "status": "PARTIAL_CI_GATED"
         },
         {
           "id": "T205.3",
-          "name": "Phase 03: Khép Kín Rust Native Core (Crate text-rules DictZip/ReplaceRule DFA, Zero-Heap QuickPack, RegexTimeout cooperative; cargo test/host JNI chờ Linux CI)",
-          "status": "PARTIAL_CI_GATED"
+          "name": "Phase 03: Khép Kín Rust Native Core (Crate text-rules DictZip/ReplaceRule DFA, Zero-Heap QuickPack, RegexTimeout cooperative; PASS Linux CI run #50477519526 3-ABI + Native Parity)",
+          "status": "DONE"
         },
         {
           "id": "T205.4",
@@ -5692,7 +5692,7 @@
         },
         {
           "id": "T205.5",
-          "name": "Phase 05: Vá Lỗi P0/P1 UI, Edge-to-Edge AppScaffold, Nav3 Back-Stack, Xóa 116 XML / 4 Dead Deps & Đẩy 13 Điểm I/O Compose Off-Main",
+          "name": "Phase 05: Vá Lỗi P0/P1 UI, Edge-to-Edge AppScaffold, Nav3 Back-Stack (MainNavigatorTest fixed 629ed11), Xóa 116 XML / 4 Dead Deps & Đẩy 13 Điểm I/O Compose Off-Main",
           "status": "DONE"
         },
         {
@@ -5707,7 +5707,7 @@
         },
         {
           "id": "T205.8",
-          "name": "Phase 08: Tách Route KtorServer (WebSocket/Session), Kiểm Thử :modules:rhino, :modules:book, CleanArchitectureBoundaryTest, DatabaseMigrationIntegrityTest (53/53 PASS) & Báo Cáo Benchmark",
+          "name": "Phase 08: Tách Route KtorServer, 1,790/1,790 Unit Tests PASS Linux CI (#50477519526, ad0f5be+a1467d0), R8 Release APK Build PASS (9d4e618: arm64 106MB, universal 170MB, x86_64 115MB)",
           "status": "DONE"
         }
       ]
@@ -5716,6 +5716,6 @@
   "current_milestone": "P205",
   "active_milestone": "P205",
   "current_phase": "PHASE 3: REFLECTION (/finish)",
-  "last_updated": "2026-12-19T10:33:00+07:00",
+  "last_updated": "2026-12-19T18:10:00+07:00",
   "current_plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md"
 }
