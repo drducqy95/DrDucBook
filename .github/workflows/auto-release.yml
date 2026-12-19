@@ -321,7 +321,10 @@ jobs:
           chmod +x gradlew
           TYPE_CAP=$(echo "${{ matrix.type }}" | awk '{print toupper(substr($0,1,1))substr($0,2)}')
           echo "Building assembleApp${TYPE_CAP} (versionName=$APP_VERSION_NAME, commitNumber=$COMMIT_NUMBER)"
-          ./gradlew ":app:assembleApp${TYPE_CAP}" --no-configuration-cache --no-daemon
+          ./gradlew ":app:assembleApp${TYPE_CAP}" \
+            "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
+            "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:+UseG1GC" \
+            --no-configuration-cache --no-daemon
         env:
           COMMIT_NUMBER: ${{ env.COMMIT_NUMBER_VAL }}
           APP_VERSION_NAME: ${{ env.VERSIONL }}
