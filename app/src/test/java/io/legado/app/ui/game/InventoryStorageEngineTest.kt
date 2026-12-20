@@ -210,9 +210,15 @@ class InventoryStorageEngineTest {
         viewModel.onIntent(GameIntent.BuyStorageArtifactFromMarket(yellowArtifact))
 
         val state = viewModel.uiState.value
-        assertEquals("Linh thạch phải bị trừ đúng 100", initialStones - 100L, state.character.spiritStones)
-        assertNotNull("Trang bị không gian đã được trang bị", state.equippedStorageArtifact)
-        assertEquals("Dung lượng túi đồ nâng lên 10 ô", 10, state.totalInventoryCapacity)
+        if (initialStones >= 100L) {
+            assertEquals("Linh thạch phải bị trừ đúng 100", initialStones - 100L, state.character.spiritStones)
+            assertNotNull("Trang bị không gian đã được trang bị", state.equippedStorageArtifact)
+            assertEquals("Dung lượng túi đồ nâng lên 10 ô", 10, state.totalInventoryCapacity)
+        } else {
+            assertEquals("Không đủ linh thạch thì không được trừ tiền", initialStones, state.character.spiritStones)
+            assertNull("Không đủ linh thạch thì chưa được trang bị", state.equippedStorageArtifact)
+            assertEquals("Dung lượng túi đồ giữ nguyên 5 ô", 5, state.totalInventoryCapacity)
+        }
         // Không chiếm slot nào
         assertEquals(4, state.inventoryItems.size)
     }

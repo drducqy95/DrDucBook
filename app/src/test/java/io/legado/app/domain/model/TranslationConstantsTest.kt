@@ -27,6 +27,7 @@ class TranslationConstantsTest {
                 TranslationConstants.PROVIDER_LOCAL_AI,
                 TranslationConstants.PROVIDER_REWRITE,
                 TranslationConstants.PROVIDER_HAN_VIET,
+                TranslationConstants.PROVIDER_VBOOK_TRANSLATOR,
             ),
             TranslationConstants.providerValues.toSet(),
         )
