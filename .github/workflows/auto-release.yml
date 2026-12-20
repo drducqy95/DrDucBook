@@ -249,8 +249,10 @@ jobs:
         id: drduc-rust-cache
         uses: actions/cache@v4
         with:
-          path: modules/native-core/src/main/jniLibs
-          key: drduc-rust-core-${{ runner.os }}-${{ hashFiles('native/drduc-rust/**', 'scripts/setup-drduc-rust-core.sh') }}
+          path: |
+            modules/native-core/src/main/jniLibs
+            native/drduc-rust/target/release/libdrduc_native.so
+          key: drduc-rust-core-v2-${{ runner.os }}-${{ hashFiles('native/drduc-rust/**', 'scripts/setup-drduc-rust-core.sh') }}
 
       - name: Build and test DrDuc Rust native core (3-ABI, 16KB align)
         if: steps.drduc-rust-cache.outputs.cache-hit != 'true'
