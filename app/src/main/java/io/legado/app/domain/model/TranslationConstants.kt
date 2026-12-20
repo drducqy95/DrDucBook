@@ -11,6 +11,7 @@ object TranslationConstants {
     const val PROVIDER_ML_KIT = "ml_kit"
     const val PROVIDER_HAN_VIET = "han_viet"
     const val PROVIDER_REWRITE = "rewrite"
+    const val PROVIDER_VBOOK_TRANSLATOR = "vbook_translator"
     const val PROVIDER_USER = "user"
     const val TARGET_VIETNAMESE = "vi"
     const val MIN_TEMPERATURE = 0f
@@ -31,6 +32,7 @@ object TranslationConstants {
         "NMT Offline",
         "Google Translate",
         "Google ML Kit",
+        "VBook Translator",
     )
     val providerValues = listOf(
         PROVIDER_HAN_VIET,
@@ -41,6 +43,7 @@ object TranslationConstants {
         PROVIDER_NMT,
         PROVIDER_GOOGLE,
         PROVIDER_ML_KIT,
+        PROVIDER_VBOOK_TRANSLATOR,
     )
 
     val targetLanguages = listOf(

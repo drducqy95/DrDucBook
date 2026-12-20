@@ -21,15 +21,24 @@ enum Stage {
     LiteralBatch {
         matcher: AhoCorasick,
         replacements: Vec<String>,
+        rule_indices: Vec<usize>,
     },
     SingleLiteral {
         matcher: AhoCorasick,
         replacement: String,
+        rule_index: usize,
     },
     SingleRegex {
         regex: Regex,
         replacement: String,
+        rule_index: usize,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplaceApplyResult {
+    pub text: String,
+    pub matched_indices: Vec<u32>,
 }
 
 pub struct CompiledReplacePipeline {
@@ -105,9 +114,11 @@ impl CompiledReplacePipeline {
         let mut stages = Vec::new();
         let mut batch_patterns: Vec<String> = Vec::new();
         let mut batch_replacements: Vec<String> = Vec::new();
+        let mut batch_indices: Vec<usize> = Vec::new();
 
         let flush_batch = |patterns: &mut Vec<String>,
                            replacements: &mut Vec<String>,
+                           indices: &mut Vec<usize>,
                            out: &mut Vec<Stage>|
          -> Option<()> {
             if patterns.is_empty() {
@@ -116,6 +127,7 @@ impl CompiledReplacePipeline {
             if patterns.len() == 1 {
                 let pat = patterns.pop().unwrap();
                 let rep = replacements.pop().unwrap();
+                let idx = indices.pop().unwrap();
                 let matcher = AhoCorasickBuilder::new()
                     .match_kind(MatchKind::LeftmostFirst)
                     .build([pat])
@@ -123,6 +135,7 @@ impl CompiledReplacePipeline {
                 out.push(Stage::SingleLiteral {
                     matcher,
                     replacement: rep,
+                    rule_index: idx,
                 });
             } else {
                 let matcher = AhoCorasickBuilder::new()
@@ -132,13 +145,14 @@ impl CompiledReplacePipeline {
                 out.push(Stage::LiteralBatch {
                     matcher,
                     replacements: std::mem::take(replacements),
+                    rule_indices: std::mem::take(indices),
                 });
                 patterns.clear();
             }
             Some(())
         };
 
-        for rule in rules {
+        for (rule_index, rule) in rules.iter().enumerate() {
             if !is_rust_compatible_rule(&rule.pattern, &rule.replacement, rule.is_regex) {
                 return None;
             }
@@ -153,52 +167,112 @@ impl CompiledReplacePipeline {
                         .iter()
                         .any(|p| !p.is_empty() && (p.contains(&rule.pattern) || rule.pattern.contains(p)));
                 if !can_merge {
-                    flush_batch(&mut batch_patterns, &mut batch_replacements, &mut stages)?;
+                    flush_batch(&mut batch_patterns, &mut batch_replacements, &mut batch_indices, &mut stages)?;
                 }
                 batch_patterns.push(rule.pattern.clone());
                 batch_replacements.push(rule.replacement.clone());
+                batch_indices.push(rule_index);
             } else {
-                flush_batch(&mut batch_patterns, &mut batch_replacements, &mut stages)?;
+                flush_batch(&mut batch_patterns, &mut batch_replacements, &mut batch_indices, &mut stages)?;
                 let regex = Regex::new(&rule.pattern).ok()?;
                 stages.push(Stage::SingleRegex {
                     regex,
                     replacement: normalize_java_replacement(&rule.replacement),
+                    rule_index,
                 });
             }
         }
-        flush_batch(&mut batch_patterns, &mut batch_replacements, &mut stages)?;
+        flush_batch(&mut batch_patterns, &mut batch_replacements, &mut batch_indices, &mut stages)?;
         Some(Self { stages })
     }
 
     pub fn apply(&self, input: &str) -> String {
+        self.apply_with_matches(input).text
+    }
+
+    pub fn apply_with_matches(&self, input: &str) -> ReplaceApplyResult {
         let mut current = input.to_string();
+        let mut matched_indices: Vec<u32> = Vec::new();
         for stage in &self.stages {
             match stage {
                 Stage::LiteralBatch {
                     matcher,
                     replacements,
+                    rule_indices,
                 } => {
                     if matcher.is_match(&current) {
-                        current = matcher.replace_all(&current, replacements.as_slice());
+                        let mut out = String::with_capacity(current.len());
+                        let mut last = 0usize;
+                        let mut stage_matched = vec![false; rule_indices.len()];
+                        let mut changed = false;
+                        for mat in matcher.find_iter(&current) {
+                            let pat_idx = mat.pattern().as_usize();
+                            let rep = replacements[pat_idx].as_str();
+                            let orig = &current[mat.start()..mat.end()];
+                            out.push_str(&current[last..mat.start()]);
+                            out.push_str(rep);
+                            last = mat.end();
+                            if rep != orig {
+                                changed = true;
+                                stage_matched[pat_idx] = true;
+                            }
+                        }
+                        if changed {
+                            out.push_str(&current[last..]);
+                            current = out;
+                            for (i, hit) in stage_matched.into_iter().enumerate() {
+                                if hit {
+                                    matched_indices.push(rule_indices[i] as u32);
+                                }
+                            }
+                        }
                     }
                 }
                 Stage::SingleLiteral {
                     matcher,
                     replacement,
+                    rule_index,
                 } => {
                     if matcher.is_match(&current) {
-                        current = matcher.replace_all(&current, &[replacement.as_str()]);
+                        let next = matcher.replace_all(&current, &[replacement.as_str()]);
+                        if next != current {
+                            current = next;
+                            matched_indices.push(*rule_index as u32);
+                        }
                     }
                 }
-                Stage::SingleRegex { regex, replacement } => {
+                Stage::SingleRegex {
+                    regex,
+                    replacement,
+                    rule_index,
+                } => {
                     if regex.is_match(&current) {
-                        current = regex.replace_all(&current, replacement.as_str()).into_owned();
+                        let next = regex.replace_all(&current, replacement.as_str()).into_owned();
+                        if next != current {
+                            current = next;
+                            matched_indices.push(*rule_index as u32);
+                        }
                     }
                 }
             }
         }
-        current
+        ReplaceApplyResult {
+            text: current,
+            matched_indices,
+        }
     }
+}
+
+/// Encodes [ReplaceApplyResult] as little-endian binary:
+/// `[u32 matched_count][u32 idx_0]...[u32 idx_{n-1}][utf8_output_bytes]`.
+pub fn encode_apply_result_binary(result: &ReplaceApplyResult) -> Vec<u8> {
+    let mut out = Vec::with_capacity(4 + result.matched_indices.len() * 4 + result.text.len());
+    out.extend_from_slice(&(result.matched_indices.len() as u32).to_le_bytes());
+    for &idx in &result.matched_indices {
+        out.extend_from_slice(&idx.to_le_bytes());
+    }
+    out.extend_from_slice(result.text.as_bytes());
+    out
 }
 
 /// Converts Java `$1` style group references safely for Rust's `regex::Captures::expand`

@@ -93,10 +93,20 @@ mod tests {
             },
         ];
         let pipeline = CompiledReplacePipeline::compile(&rules).unwrap();
+        let res = pipeline.apply_with_matches("alpha gamma 12章");
+        assert_eq!(res.text, "OMEGA delta Chương 12");
+        assert_eq!(res.matched_indices, vec![0, 1, 2, 3]);
+
+        let encoded = super::replace_engine::encode_apply_result_binary(&res);
+        assert_eq!(u32::from_le_bytes(encoded[0..4].try_into().unwrap()), 4);
         assert_eq!(
-            pipeline.apply("alpha gamma 12章"),
-            "OMEGA delta Chương 12"
+            &encoded[4 + 4 * 4..],
+            "OMEGA delta Chương 12".as_bytes()
         );
+
+        let no_hit = pipeline.apply_with_matches("nothing matches here");
+        assert_eq!(no_hit.text, "nothing matches here");
+        assert!(no_hit.matched_indices.is_empty());
 
         assert!(!is_rust_compatible_rule("foo", "@js:result", false));
         assert!(!is_rust_compatible_rule(r"(?=foo)bar", "x", true));

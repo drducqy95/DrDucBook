@@ -17,6 +17,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.model.localBook.EpubReaderContentFormatter
 import io.legado.app.model.localBook.EpubReaderContentFormatter.textNodesDeep
+import io.legado.app.nativecore.DrDucNativeBridge
 import io.legado.app.utils.ChineseUtils
 import io.legado.app.utils.escapeRegex
 import io.legado.app.utils.replace
@@ -27,6 +28,7 @@ import org.jsoup.Jsoup
 import splitties.init.appCtx
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.regex.Pattern
 
 class ContentProcessor private constructor(
@@ -70,6 +72,11 @@ class ContentProcessor private constructor(
     private val titleReplaceRules = CopyOnWriteArrayList<ReplaceRule>()
     private val contentReplaceRules = CopyOnWriteArrayList<ReplaceRule>()
     val removeSameTitleCache = hashSetOf<String>()
+    private val replacePlanLock = Any()
+    private var cachedContentPlan: CompiledReplacePlan? = null
+    private var cachedContentSignature: Int = 0
+    private var cachedTitlePlan: CompiledReplacePlan? = null
+    private var cachedTitleSignature: Int = 0
 
     init {
         upReplaceRules()
@@ -77,13 +84,54 @@ class ContentProcessor private constructor(
     }
 
     fun upReplaceRules() {
+        val nextTitleRules = appDb.replaceRuleDao.findEnabledByTitleScope(bookName, bookOrigin)
+        val nextContentRules = appDb.replaceRuleDao.findEnabledByContentScope(bookName, bookOrigin)
         titleReplaceRules.run {
             clear()
-            addAll(appDb.replaceRuleDao.findEnabledByTitleScope(bookName, bookOrigin))
+            addAll(nextTitleRules)
         }
         contentReplaceRules.run {
             clear()
-            addAll(appDb.replaceRuleDao.findEnabledByContentScope(bookName, bookOrigin))
+            addAll(nextContentRules)
+        }
+        val oldContent: CompiledReplacePlan?
+        val oldTitle: CompiledReplacePlan?
+        synchronized(replacePlanLock) {
+            oldContent = cachedContentPlan
+            cachedContentPlan = null
+            cachedContentSignature = 0
+            oldTitle = cachedTitlePlan
+            cachedTitlePlan = null
+            cachedTitleSignature = 0
+        }
+        oldContent?.release()
+        oldTitle?.release()
+    }
+
+    private fun acquirePlan(
+        rules: List<ReplaceRule>,
+        isTitle: Boolean,
+    ): CompiledReplacePlan {
+        val sig = computeRulesSignature(rules)
+        synchronized(replacePlanLock) {
+            val existing = if (isTitle) cachedTitlePlan else cachedContentPlan
+            val existingSig = if (isTitle) cachedTitleSignature else cachedContentSignature
+            if (existing != null && existingSig == sig && existing.tryAcquire()) {
+                return existing
+            }
+            val compiled = CompiledReplacePlan.compile(rules)
+            if (compiled.tryAcquire()) {
+                val retired = if (isTitle) cachedTitlePlan else cachedContentPlan
+                if (isTitle) {
+                    cachedTitlePlan = compiled
+                    cachedTitleSignature = sig
+                } else {
+                    cachedContentPlan = compiled
+                    cachedContentSignature = sig
+                }
+                retired?.release()
+            }
+            return compiled
         }
     }
 
@@ -231,46 +279,20 @@ class ContentProcessor private constructor(
                     }
                 }
 
-                // 2. Áp dụng Replace Rules lên các dòng text thuần trong mContent
+                // 2. Áp dụng Replace Rules lên các dòng text thuần trong mContent qua compiled Rust spans + Kotlin fallback
                 mContent = mContent.lines().joinToString("\n") { it.trim() }
-                val rustBatchResult = if (rules.isNotEmpty() && io.legado.app.nativecore.DrDucNativeBridge.isAvailable) {
-                    val payload = encodeReplaceRulesBinary(rules)
-                    if (payload != null) {
-                        io.legado.app.nativecore.DrDucNativeBridge.applyReplaceRulesBatch(mContent, payload)
-                    } else null
-                } else null
-                if (rustBatchResult == null || rustBatchResult != mContent) {
-                    rules.forEach { item ->
-                    if (item.pattern.isEmpty()) {
-                        return@forEach
-                    }
+                if (rules.isNotEmpty()) {
+                    val plan = acquirePlan(rules, isTitle = false)
                     try {
-                        val tmp = if (item.isRegex) {
-                            mContent.replace(
-                                item.regex,
-                                item.replacement,
-                                item.getValidTimeoutMillisecond(),
-                                chapter,
-                                replaceBook
-                            )
-                        } else {
-                            mContent.replace(item.pattern, item.replacement)
-                        }
-                        if (mContent != tmp) {
-                            effectiveReplaceRules.add(item)
-                            mContent = tmp
-                        }
-                    } catch (e: RegexTimeoutException) {
-                        item.isEnabled = false
-                        appDb.replaceRuleDao.update(item)
-                        mContent = item.name + e.stackTraceStr
-                    } catch (_: CancellationException) {
-                    } catch (e: Exception) {
-                        AppLog.put("替换净化: 规则 ${item.name}替换出错.\n${mContent}", e)
-                        appCtx.toastOnUi(
-                            appCtx.getString(R.string.replace_rule_failed, item.name)
+                        mContent = applyCompiledReplacePlan(
+                            input = mContent,
+                            plan = plan,
+                            chapter = chapter,
+                            replaceBook = replaceBook,
+                            effectiveReplaceRules = effectiveReplaceRules,
                         )
-                    }
+                    } finally {
+                        plan.release()
                     }
                 }
             } else if (useHtmlMap.isNotEmpty()) {
@@ -516,63 +538,80 @@ class ContentProcessor private constructor(
         // 2. Duyệt qua từng TextNode để lọc rác và áp dụng replace rules
         var textChanged = false
         val textNodes = body.textNodesDeep().toList()
-        for (textNode in textNodes) {
-            val originalText = textNode.text()
-            if (originalText.isBlank()) continue
-            var currentText = originalText
+        val hasSpecialHtmlRule = rules.any { !it.isRegex && (it.pattern.contains('\n') || it.pattern.contains('\u00A0')) }
+        val htmlPlan = if (rules.isNotEmpty() && !hasSpecialHtmlRule) acquirePlan(rules, isTitle = false) else null
+        try {
+            for (textNode in textNodes) {
+                val originalText = textNode.text()
+                if (originalText.isBlank()) continue
+                var currentText = originalText
 
-            val parentIsHeading = textNode.parent()?.normalName() in setOf("h1", "h2", "h3", "h4", "h5", "h6")
-            if (!parentIsHeading && isWatermarkLine(currentText.trim())) {
-                currentText = ""
-            } else if (rules.isNotEmpty()) {
-                for (item in rules) {
-                    if (item.pattern.isEmpty()) continue
-                    try {
-                        val tmp = if (item.isRegex) {
-                            currentText.replace(
-                                item.regex,
-                                item.replacement,
-                                item.getValidTimeoutMillisecond(),
-                                chapter,
-                                replaceBook
-                            )
-                        } else {
-                            if (item.pattern.contains("\n") && item.replacement.isEmpty()) {
-                                var textTemp = currentText
-                                val normText = textTemp.replace('\u00A0', ' ')
-                                for (subLine in item.pattern.lines()) {
-                                    val normSub = subLine.trim().replace('\u00A0', ' ')
-                                    if (normSub.isNotEmpty() && normText.contains(normSub, ignoreCase = true)) {
-                                        textTemp = ""
-                                        break
+                val parentIsHeading = textNode.parent()?.normalName() in setOf("h1", "h2", "h3", "h4", "h5", "h6")
+                if (!parentIsHeading && isWatermarkLine(currentText.trim())) {
+                    currentText = ""
+                } else if (rules.isNotEmpty()) {
+                    if (htmlPlan != null && !currentText.contains('\u00A0')) {
+                        currentText = applyCompiledReplacePlan(
+                            input = currentText,
+                            plan = htmlPlan,
+                            chapter = chapter,
+                            replaceBook = replaceBook,
+                            effectiveReplaceRules = effectiveRules,
+                            suppressUiToast = true,
+                        )
+                    } else {
+                        for (item in rules) {
+                            if (item.pattern.isEmpty()) continue
+                            try {
+                                val tmp = if (item.isRegex) {
+                                    currentText.replace(
+                                        item.regex,
+                                        item.replacement,
+                                        item.getValidTimeoutMillisecond(),
+                                        chapter,
+                                        replaceBook
+                                    )
+                                } else {
+                                    if (item.pattern.contains("\n") && item.replacement.isEmpty()) {
+                                        var textTemp = currentText
+                                        val normText = textTemp.replace('\u00A0', ' ')
+                                        for (subLine in item.pattern.lines()) {
+                                            val normSub = subLine.trim().replace('\u00A0', ' ')
+                                            if (normSub.isNotEmpty() && normText.contains(normSub, ignoreCase = true)) {
+                                                textTemp = ""
+                                                break
+                                            }
+                                        }
+                                        textTemp
+                                    } else if (item.pattern.contains('\u00A0') || currentText.contains('\u00A0')) {
+                                        val normPat = item.pattern.replace('\u00A0', ' ')
+                                        val normText = currentText.replace('\u00A0', ' ')
+                                        if (normText.contains(normPat, ignoreCase = false)) {
+                                            normText.replace(normPat, item.replacement)
+                                        } else {
+                                            currentText.replace(item.pattern, item.replacement)
+                                        }
+                                    } else {
+                                        currentText.replace(item.pattern, item.replacement)
                                     }
                                 }
-                                textTemp
-                            } else if (item.pattern.contains('\u00A0') || currentText.contains('\u00A0')) {
-                                val normPat = item.pattern.replace('\u00A0', ' ')
-                                val normText = currentText.replace('\u00A0', ' ')
-                                if (normText.contains(normPat, ignoreCase = false)) {
-                                    normText.replace(normPat, item.replacement)
-                                } else {
-                                    currentText.replace(item.pattern, item.replacement)
+                                if (tmp != currentText) {
+                                    effectiveRules.add(item)
+                                    currentText = tmp
                                 }
-                            } else {
-                                currentText.replace(item.pattern, item.replacement)
+                            } catch (_: Exception) {
                             }
                         }
-                        if (tmp != currentText) {
-                            effectiveRules.add(item)
-                            currentText = tmp
-                        }
-                    } catch (_: Exception) {
                     }
                 }
-            }
 
-            if (currentText != originalText) {
-                textNode.text(currentText)
-                textChanged = true
+                if (currentText != originalText) {
+                    textNode.text(currentText)
+                    textChanged = true
+                }
             }
+        } finally {
+            htmlPlan?.release()
         }
 
         val remainingText = body.text().trim()
@@ -607,9 +646,226 @@ class ContentProcessor private constructor(
     }
 }
 
+internal sealed interface ReplaceRuleSegment {
+    data class RustSpan(val rules: List<ReplaceRule>) : ReplaceRuleSegment
+    data class KotlinRule(val rule: ReplaceRule) : ReplaceRuleSegment
+}
+
+internal sealed interface CompiledReplaceStep {
+    data class RustCompiledSpan(val rules: List<ReplaceRule>, val handle: Long) : CompiledReplaceStep
+    data class KotlinSingleRule(val rule: ReplaceRule) : CompiledReplaceStep
+}
+
+internal class CompiledReplacePlan(val steps: List<CompiledReplaceStep>) {
+    private val refCount = AtomicInteger(1)
+
+    fun tryAcquire(): Boolean {
+        while (true) {
+            val cur = refCount.get()
+            if (cur <= 0) return false
+            if (refCount.compareAndSet(cur, cur + 1)) return true
+        }
+    }
+
+    fun release() {
+        if (refCount.decrementAndGet() == 0) {
+            steps.forEach { step ->
+                if (step is CompiledReplaceStep.RustCompiledSpan && step.handle > 0L) {
+                    DrDucNativeBridge.freeReplacePipeline(step.handle)
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun compile(rules: List<ReplaceRule>): CompiledReplacePlan {
+            val segments = partitionReplaceRuleSegments(rules)
+            val steps = ArrayList<CompiledReplaceStep>(segments.size)
+            val nativeReady = DrDucNativeBridge.isAvailable
+            for (seg in segments) {
+                when (seg) {
+                    is ReplaceRuleSegment.KotlinRule ->
+                        steps.add(CompiledReplaceStep.KotlinSingleRule(seg.rule))
+                    is ReplaceRuleSegment.RustSpan -> {
+                        val payload = if (nativeReady) encodeReplaceRulesBinary(seg.rules) else null
+                        val handle = if (payload != null) DrDucNativeBridge.compileReplacePipeline(payload) else 0L
+                        if (handle > 0L) {
+                            steps.add(CompiledReplaceStep.RustCompiledSpan(seg.rules, handle))
+                        } else {
+                            seg.rules.forEach { steps.add(CompiledReplaceStep.KotlinSingleRule(it)) }
+                        }
+                    }
+                }
+            }
+            return CompiledReplacePlan(steps)
+        }
+    }
+}
+
+internal fun computeRulesSignature(rules: List<ReplaceRule>): Int {
+    var h = 17
+    for (r in rules) {
+        h = 31 * h + r.pattern.hashCode()
+        h = 31 * h + r.replacement.hashCode()
+        h = 31 * h + if (r.isRegex) 1 else 0
+    }
+    return h
+}
+
+internal fun isRustCompatibleReplaceRule(rule: ReplaceRule): Boolean {
+    if (rule.pattern.isEmpty() || rule.replacement.startsWith("@js:")) return false
+    if (!rule.isRegex) return true
+    val pattern = rule.pattern
+    var escaped = false
+    var inCharClass = false
+    var i = 0
+    while (i < pattern.length) {
+        val c = pattern[i]
+        if (escaped) {
+            if (!inCharClass && c in '1'..'9') return false
+            escaped = false
+            i++
+            continue
+        }
+        when (c) {
+            '\\' -> escaped = true
+            '[' -> inCharClass = true
+            ']' -> inCharClass = false
+            '(' -> if (!inCharClass && i + 1 < pattern.length && pattern[i + 1] == '?') {
+                if (i + 2 < pattern.length) {
+                    val next = pattern[i + 2]
+                    if (next == '=' || next == '!' || next == '>') return false
+                    if (next == '<' && i + 3 < pattern.length &&
+                        (pattern[i + 3] == '=' || pattern[i + 3] == '!')
+                    ) return false
+                }
+            }
+            '+', '*', '?' -> if (!inCharClass && i + 1 < pattern.length && pattern[i + 1] == '+') {
+                return false
+            }
+        }
+        i++
+    }
+    return true
+}
+
+internal fun partitionReplaceRuleSegments(rules: List<ReplaceRule>): List<ReplaceRuleSegment> {
+    val result = ArrayList<ReplaceRuleSegment>()
+    val rustBuffer = ArrayList<ReplaceRule>()
+    fun flushRust() {
+        if (rustBuffer.isNotEmpty()) {
+            result.add(ReplaceRuleSegment.RustSpan(rustBuffer.toList()))
+            rustBuffer.clear()
+        }
+    }
+    for (rule in rules) {
+        if (rule.pattern.isEmpty()) continue
+        if (isRustCompatibleReplaceRule(rule)) {
+            rustBuffer.add(rule)
+        } else {
+            flushRust()
+            result.add(ReplaceRuleSegment.KotlinRule(rule))
+        }
+    }
+    flushRust()
+    return result
+}
+
+internal fun applyCompiledReplacePlan(
+    input: String,
+    plan: CompiledReplacePlan,
+    chapter: BookChapter?,
+    replaceBook: SearchBook?,
+    effectiveReplaceRules: MutableList<ReplaceRule>?,
+    suppressUiToast: Boolean = false,
+): String {
+    var current = input
+    for (step in plan.steps) {
+        when (step) {
+            is CompiledReplaceStep.RustCompiledSpan -> {
+                val res = DrDucNativeBridge.applyCompiledReplacePipeline(step.handle, current)
+                if (res != null) {
+                    if (res.text != current) {
+                        current = res.text
+                    }
+                    if (effectiveReplaceRules != null) {
+                        for (idx in res.matchedIndices) {
+                            step.rules.getOrNull(idx)?.let { effectiveReplaceRules.add(it) }
+                        }
+                    }
+                } else {
+                    current = applyKotlinRulesSequentially(
+                        input = current,
+                        rules = step.rules,
+                        chapter = chapter,
+                        replaceBook = replaceBook,
+                        effectiveReplaceRules = effectiveReplaceRules,
+                        suppressUiToast = suppressUiToast,
+                    )
+                }
+            }
+            is CompiledReplaceStep.KotlinSingleRule -> {
+                current = applyKotlinRulesSequentially(
+                    input = current,
+                    rules = listOf(step.rule),
+                    chapter = chapter,
+                    replaceBook = replaceBook,
+                    effectiveReplaceRules = effectiveReplaceRules,
+                    suppressUiToast = suppressUiToast,
+                )
+            }
+        }
+    }
+    return current
+}
+
+private fun applyKotlinRulesSequentially(
+    input: String,
+    rules: List<ReplaceRule>,
+    chapter: BookChapter?,
+    replaceBook: SearchBook?,
+    effectiveReplaceRules: MutableList<ReplaceRule>?,
+    suppressUiToast: Boolean,
+): String {
+    var current = input
+    for (item in rules) {
+        if (item.pattern.isEmpty()) continue
+        try {
+            val tmp = if (item.isRegex) {
+                current.replace(
+                    item.regex,
+                    item.replacement,
+                    item.getValidTimeoutMillisecond(),
+                    chapter,
+                    replaceBook,
+                )
+            } else {
+                current.replace(item.pattern, item.replacement)
+            }
+            if (current != tmp) {
+                effectiveReplaceRules?.add(item)
+                current = tmp
+            }
+        } catch (e: RegexTimeoutException) {
+            item.isEnabled = false
+            runCatching { appDb.replaceRuleDao.update(item) }
+            if (!suppressUiToast) {
+                current = item.name + e.stackTraceStr
+            }
+        } catch (_: CancellationException) {
+        } catch (e: Exception) {
+            if (!suppressUiToast) {
+                AppLog.put("替换净化: 规则 ${item.name}替换出错.\n$current", e)
+                appCtx.toastOnUi(appCtx.getString(R.string.replace_rule_failed, item.name))
+            }
+        }
+    }
+    return current
+}
+
 /**
  * Encodes a batch of [ReplaceRule]s into the little-endian binary format consumed by
- * `DrDucNativeBridge.nativeApplyReplaceRulesBatch`:
+ * `DrDucNativeBridge.nativeCompileReplacePipeline` / `nativeApplyReplaceRulesBatch`:
  * `[i32 count]` followed by `[i32 flags][i32 patLen][patUtf8][i32 repLen][repUtf8]`.
  * Returns `null` if any rule uses `@js:` so callers cleanly stay on Kotlin/Rhino.
  */

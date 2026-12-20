@@ -2103,6 +2103,7 @@
     <string name="reader_mode_local_ai">Local AI</string>
     <string name="reader_mode_nmt">NMT</string>
     <string name="reader_mode_rewrite">Viết lại</string>
+    <string name="reader_mode_vbook_translator">VBook</string>
     <string name="quick_dictionary_add">Thêm vào từ điển QT</string>
     <string name="quick_dictionary_raw">Văn bản gốc</string>
     <string name="quick_dictionary_source_location">Vị trí nguồn</string>

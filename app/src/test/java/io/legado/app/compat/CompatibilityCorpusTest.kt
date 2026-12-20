@@ -140,6 +140,18 @@ class CompatibilityCorpusTest {
         PLUGINS.forEach { fixture ->
             val zipFile = File(application.cacheDir, "${fixture.directory}-fixture.zip")
             zipFile.writeBytes(pluginZipBytes(fixture))
+            if (fixture.kind == VbookPluginKind.TRANSLATOR) {
+                val installed = VbookPluginImporter.importTranslator(application, Uri.fromFile(zipFile))
+                assertTrue("Expected 24-hex pluginId, got ${installed.pluginId}", installed.pluginId.matches(Regex("[0-9a-f]{24}")))
+                val translated = io.legado.app.help.vbook.VbookTranslatorEngine.translateText(
+                    context = application,
+                    pluginId = installed.pluginId,
+                    text = "Hello",
+                )
+                assertTrue("VBook translator failed: ${translated.exceptionOrNull()}", translated.isSuccess)
+                assertEquals("Compatibility translation", translated.getOrThrow())
+                return@forEach
+            }
             if (fixture.sourceType == null) {
                 assertThrows(IOException::class.java) {
                     runBlocking {

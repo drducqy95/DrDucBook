@@ -23,6 +23,42 @@ object VbookPluginImporter {
     suspend fun importTts(context: Context, uri: Uri): List<io.legado.app.data.entities.HttpTTS> =
         VbookTtsEngine.importPlugin(context, uri)
 
+    suspend fun importTranslator(context: Context, uri: Uri): VbookTranslatorEngine.InstalledVbookTranslator =
+        VbookTranslatorEngine.importPlugin(context, uri)
+
+    fun peekPluginKind(context: Context, uri: Uri): VbookPluginKind? = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { raw ->
+            java.util.zip.ZipInputStream(raw.buffered()).use { zis ->
+                var entries = 0
+                while (entries < MAX_ENTRIES) {
+                    val entry = zis.nextEntry ?: break
+                    entries++
+                    val normalized = entry.name.replace('\\', '/')
+                    if (!entry.isDirectory &&
+                        (normalized == MANIFEST_NAME || normalized.endsWith("/$MANIFEST_NAME")) &&
+                        normalized.count { it == '/' } <= 4
+                    ) {
+                        val buffer = ByteArray(64 * 1024)
+                        val out = java.io.ByteArrayOutputStream()
+                        var total = 0
+                        while (true) {
+                            val read = zis.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > 256 * 1024) return@runCatching null
+                            out.write(buffer, 0, read)
+                        }
+                        val manifest = JSONObject(out.toString(Charsets.UTF_8.name()))
+                        val type = manifest.optJSONObject("metadata")?.optString("type").orEmpty()
+                        return@runCatching VbookPluginKind.fromDeclaredType(type)
+                    }
+                    zis.closeEntry()
+                }
+                null
+            }
+        }
+    }.getOrNull()
+
     suspend fun import(context: Context, uri: Uri): BookSource = withContext(Dispatchers.IO) {
         val pluginRoot = File(context.filesDir, "vbook_plugins").apply { mkdirs() }
         val staging = File(pluginRoot, "import_${UUID.randomUUID()}")

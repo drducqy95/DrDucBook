@@ -31,9 +31,8 @@ import io.legado.app.domain.model.AiTaskType
 import io.legado.app.domain.model.AiToolApprovalState
 import io.legado.app.domain.model.AiToolCall
 import io.legado.app.domain.model.AiToolResult
+import io.legado.app.domain.model.AiChatHistoryItem
 import io.legado.app.domain.model.toolParts
-import io.legado.app.ui.ai.chat.AiChatBookResultUi
-import io.legado.app.ui.ai.chat.AiChatMessageUi
 import io.legado.app.utils.GSON
 import java.util.UUID
 
@@ -55,7 +54,7 @@ class AiChatGenerationUseCase(
 
     suspend fun buildRequest(
         userContent: String,
-        history: List<AiChatMessageUi>,
+        history: List<AiChatHistoryItem>,
         reasoningLevel: AiReasoningLevel,
         conversationId: String? = null
     ): AiGenerateRequest {
@@ -324,7 +323,7 @@ class AiChatGenerationUseCase(
 
     private suspend fun buildRequestMessages(
         newContent: String,
-        history: List<AiChatMessageUi>,
+        history: List<AiChatHistoryItem>,
         conversationId: String? = null
     ): List<AiMessage> {
         val system = buildSystemPrompt(conversationId)
@@ -346,7 +345,7 @@ class AiChatGenerationUseCase(
      * are never split — if a tool_result would be kept without its tool_call,
      * the message is dropped.
      */
-    private fun List<AiChatMessageUi>.trimForRequest(maxMessages: Int): List<AiChatMessageUi> {
+    private fun List<AiChatHistoryItem>.trimForRequest(maxMessages: Int): List<AiChatHistoryItem> {
         if (size <= maxMessages) return this
         val trimmed = takeLast(maxMessages)
         // Find the first message where all Tool parts with output have their
@@ -361,7 +360,7 @@ class AiChatGenerationUseCase(
         return if (firstSafe > 0) trimmed.drop(firstSafe) else trimmed
     }
 
-    private fun AiChatMessageUi.toRequestMessages(): List<AiMessage> {
+    private fun AiChatHistoryItem.toRequestMessages(): List<AiMessage> {
         val tools = parts.toolParts()
         val toolCalls = tools.filter {
             it.output.isNotBlank() || it.approvalState == AiToolApprovalState.AUTO

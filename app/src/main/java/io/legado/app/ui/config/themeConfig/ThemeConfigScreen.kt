@@ -401,7 +401,6 @@ fun ThemeConfigScreen(
                             postEvent(EventBus.NOTIFY_MAIN, true)
                         }
                     )
-                    //TODO:这个可以不要了，在删掉原来的设置页以后删
                     SwitchSettingItem(
                         title = stringResource(R.string.show_swipe_animation),
                         checked = ThemeConfig.swipeAnimation,

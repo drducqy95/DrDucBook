@@ -122,10 +122,22 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         val uri = result.uri ?: return@registerForActivityResult
         lifecycleScope.launch(IO) {
             runCatching {
-                VbookPluginImporter.import(this@BookSourceActivity, uri)
-            }.onSuccess { source ->
-                SourceHelp.insertBookSource(source)
-                toastOnUi(getString(R.string.vbook_plugin_imported, source.bookSourceName))
+                when (VbookPluginImporter.peekPluginKind(this@BookSourceActivity, uri)) {
+                    io.legado.app.domain.model.VbookPluginKind.TTS -> {
+                        val voices = VbookPluginImporter.importTts(this@BookSourceActivity, uri)
+                        val label = voices.firstOrNull()?.name ?: "VBook TTS"
+                        toastOnUi(getString(R.string.vbook_plugin_imported, "$label (${voices.size})"))
+                    }
+                    io.legado.app.domain.model.VbookPluginKind.TRANSLATOR -> {
+                        val plugin = VbookPluginImporter.importTranslator(this@BookSourceActivity, uri)
+                        toastOnUi(getString(R.string.vbook_plugin_imported, plugin.name))
+                    }
+                    else -> {
+                        val source = VbookPluginImporter.import(this@BookSourceActivity, uri)
+                        SourceHelp.insertBookSource(source)
+                        toastOnUi(getString(R.string.vbook_plugin_imported, source.bookSourceName))
+                    }
+                }
             }.onFailure { error ->
                 AppLog.put("VBook plugin import failed", error)
                 toastOnUi(

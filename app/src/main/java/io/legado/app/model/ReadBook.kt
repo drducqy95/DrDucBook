@@ -1073,11 +1073,13 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             TranslationConstants.PROVIDER_QUICK_TRANSLATOR -> ReaderContentMode.QUICK_TRANSLATOR
             TranslationConstants.PROVIDER_LOCAL_AI -> ReaderContentMode.LOCAL_AI
             TranslationConstants.PROVIDER_NMT -> ReaderContentMode.NMT
+            TranslationConstants.PROVIDER_VBOOK_TRANSLATOR -> ReaderContentMode.VBOOK_TRANSLATOR
             else -> ReaderContentMode.AI
         }
         return book.getReaderContentMode(fallbackMode).displaysTranslationProvider(
             provider = state.key.provider,
             selectedTargetLanguage = state.key.targetLanguage,
+            vbookTranslatorPluginId = TranslationConfig.vbookTranslatorPluginId,
         )
     }
 
@@ -1097,6 +1099,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             TranslationConstants.PROVIDER_QUICK_TRANSLATOR -> ReaderContentMode.QUICK_TRANSLATOR
             TranslationConstants.PROVIDER_LOCAL_AI -> ReaderContentMode.LOCAL_AI
             TranslationConstants.PROVIDER_NMT -> ReaderContentMode.NMT
+            TranslationConstants.PROVIDER_VBOOK_TRANSLATOR -> ReaderContentMode.VBOOK_TRANSLATOR
             else -> ReaderContentMode.AI
         }
         val resolved = when (val mode = book.getReaderContentMode(fallbackMode)) {
@@ -1131,7 +1134,8 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             ReaderContentMode.AI,
             ReaderContentMode.LOCAL_AI,
             ReaderContentMode.NMT,
-            ReaderContentMode.REWRITE -> {
+            ReaderContentMode.REWRITE,
+            ReaderContentMode.VBOOK_TRANSLATOR -> {
                 val provider = when (mode) {
                     ReaderContentMode.GOOGLE -> TranslationConstants.PROVIDER_GOOGLE
                     ReaderContentMode.ML_KIT -> TranslationConstants.PROVIDER_ML_KIT
@@ -1139,6 +1143,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                     ReaderContentMode.LOCAL_AI -> TranslationConstants.PROVIDER_LOCAL_AI
                     ReaderContentMode.NMT -> TranslationConstants.PROVIDER_NMT
                     ReaderContentMode.REWRITE -> TranslationConstants.PROVIDER_REWRITE
+                    ReaderContentMode.VBOOK_TRANSLATOR -> TranslationConstants.PROVIDER_VBOOK_TRANSLATOR
                     ReaderContentMode.RAW,
                     ReaderContentMode.TRANSLATION,
                     ReaderContentMode.HAN_VIET,

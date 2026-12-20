@@ -3,7 +3,7 @@ package io.legado.app.domain.game.east.engine
 import androidx.compose.runtime.Stable
 import io.legado.app.domain.game.east.model.CultivationSubPath
 import io.legado.app.domain.game.east.model.SubPathCategory
-import io.legado.app.ui.game.CharacterUi
+import io.legado.app.domain.game.core.model.CharacterUi
 
 /**
  * Động Cơ Tính Toán Hệ Số Chiến Thuật Chi Nhánh (Sub-Path Combat Modifier Engine).

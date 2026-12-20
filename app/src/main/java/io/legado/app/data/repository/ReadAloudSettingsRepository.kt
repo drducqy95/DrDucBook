@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import io.legado.app.constant.PreferKey
 import io.legado.app.domain.model.PlaybackTimer
-import io.legado.app.ui.config.readConfig.ReadConfig
+import io.legado.app.help.config.ReadConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map

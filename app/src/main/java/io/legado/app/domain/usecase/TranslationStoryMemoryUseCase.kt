@@ -53,7 +53,7 @@ import io.legado.app.domain.model.TranslationMemorySource
 import io.legado.app.domain.model.ContentChunker
 import io.legado.app.domain.model.DictPair
 import io.legado.app.domain.model.QuickDictionaryType
-import io.legado.app.ui.config.translation.TranslationConfig
+import io.legado.app.help.config.TranslationConfig
 import io.legado.app.utils.GSON
 import io.legado.app.model.nlp.NlpModelRegistry
 import io.legado.app.model.nlp.Qwen25OnnxEngine

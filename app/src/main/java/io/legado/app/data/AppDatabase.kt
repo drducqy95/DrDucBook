@@ -28,6 +28,7 @@ import io.legado.app.data.dao.CacheDao
 import io.legado.app.data.dao.CookieDao
 import io.legado.app.data.dao.DictRuleDao
 import io.legado.app.data.dao.GameDao
+import io.legado.app.data.dao.GameSaveDao
 import io.legado.app.data.dao.HighlightRuleDao
 import io.legado.app.data.dao.HighlightTagRuleDao
 import io.legado.app.data.dao.TagGroupRuleDao
@@ -131,7 +132,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 115,
+    version = 116,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -156,7 +157,8 @@ val appDb by lazy {
         CookieVaultEntity::class, AiCustomTool::class, AiCustomToolVersion::class,
         TtsWordReplace::class,
         WorldMetaEntity::class, MapNodeEntity::class, GameCharacterEntity::class,
-        RelationshipEntity::class, WorldEventEntity::class],
+        RelationshipEntity::class, WorldEventEntity::class,
+        GameSaveSlotEntity::class],
     views = [BookSourcePart::class],
     autoMigrations = [
         AutoMigration(from = 43, to = 44),
@@ -262,6 +264,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val mediaDownloadDao: MediaDownloadDao
     abstract val ttsWordReplaceDao: TtsWordReplaceDao
     abstract val gameDao: GameDao
+    abstract val gameSaveDao: GameSaveDao
 
     companion object {
 

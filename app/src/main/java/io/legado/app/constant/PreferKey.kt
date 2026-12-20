@@ -506,6 +506,10 @@ object PreferKey {
     const val hfDatasetRepo = "hfDatasetRepo"
     const val hfDatasetToken = "hfDatasetToken"
     const val hfAutoDownloadWifi = "hfAutoDownloadWifi"
+
+    // VBook Translator & Workspace toggles (P206)
+    const val vbookTranslatorPluginId = "vbookTranslatorPluginId"
+    const val showWorkspaceGameModule = "showWorkspaceGameModule"
 }
 
 object ReadMenuBlurMode {

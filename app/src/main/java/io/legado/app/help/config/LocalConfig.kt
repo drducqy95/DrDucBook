@@ -30,7 +30,7 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
         get() = getString(LocalPreferencesKeys.PASSWORD.name, null)?.ifEmpty { null }
         set(value) {
             putString(LocalPreferencesKeys.PASSWORD.name, value ?: "")
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching {
                     localPreferencesRepository.updatePreference(
                         LocalPreferencesKeys.PASSWORD, value ?: ""
@@ -43,7 +43,7 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
         get() = getLong(LocalPreferencesKeys.LAST_BACKUP.name, 0L)
         set(value) {
             putLong(LocalPreferencesKeys.LAST_BACKUP.name, value)
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching {
                     localPreferencesRepository.updatePreference(LocalPreferencesKeys.LAST_BACKUP, value)
                 }
@@ -54,7 +54,7 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
         get() = getBoolean(LocalPreferencesKeys.PRIVACY_POLICY_OK.name, false)
         set(value) {
             putBoolean(LocalPreferencesKeys.PRIVACY_POLICY_OK.name, value)
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching {
                     localPreferencesRepository.updatePreference(
                         LocalPreferencesKeys.PRIVACY_POLICY_OK, value

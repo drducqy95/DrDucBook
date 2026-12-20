@@ -1,22 +1,24 @@
 {
   "session_info": {
     "started_at": "2026-07-19T20:52:14.907682",
-    "last_active": "2026-12-19T18:10:00+07:00",
-    "saved_at": "2026-12-19T18:10:00+07:00",
-    "resumed_at": "2026-12-19T06:47:14+07:00"
+    "last_active": "2026-12-20T07:15:00+07:00",
+    "saved_at": "2026-12-20T07:15:00+07:00",
+    "resumed_at": "2026-12-20T06:59:42+07:00"
   },
   "working_on": {
-    "milestone": "P205",
-    "feature": "Tái Cấu Trúc Toàn Diện Hệ Thống DrDucBook (Security, 64-Bit 16KB Native/Rust, Cold-Start/Room DB, Clean Architecture & Compose MVI)",
-    "current_plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
-    "current_phase": "ci-apk-built-alignment-script-pending",
-    "status": "partial_done_ci_gated"
+    "milestone": "P206",
+    "feature": "Hoàn Thiện Tính Năng Lõi, MNN-LLM JNI, VBook Translator, Lưu Trữ Game & Khép Kín Clean Architecture (Zero-Violation)",
+    "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/plan.md",
+    "current_phase": "phase-01",
+    "status": "planning_complete"
   },
   "pending_tasks": [
-    "Fix sorted(key=lambda info: info.filename) in scripts/verify-apk-16kb-alignment.py:50 (user decision pending on explicit warning-only allowlist for x86_64/libcloudflared.so & onnxruntime-extensions-android:0.13.0 to publish Release APK)",
-    "Upstream 16KB binaries: x86_64/libcloudflared.so & onnxruntime-extensions-android (>0.13.0)",
-    "Security manual action: rotate previously exposed private tokens if any",
-    "Follow-up batch: God-class decomposition, domain->ui (40) / data->ui (7) further reduction, remaining DAO projections & MigrationTestHelper androidTest, BaseViewModel/ImmutableList/BaseComposeActivity consolidation"
+    "P206 Phase 01: Tối ưu đường nóng Native Rust text-rules (khử chạy kép ContentProcessor, cache pipeline handle, mixed @js: spans) & DictZip LRU + GZIP FNAME fallback",
+    "P206 Phase 02: Khép kín Local AI MNN-LLM (Import/Registry Qwen2.5-0.5B & Spark-1.7B .zip + C++ JNI runtime 16KB)",
+    "P206 Phase 03: Mở khóa hệ sinh thái VBook TRANSLATOR Extension end-to-end",
+    "P206 Phase 04: Hoàn thiện Theme SAF content://, BgTextConfigSheet assets/bg/ grid, ReplaceRule Help sheet, Cronet waitForDone & Web Pairing 429 UX",
+    "P206 Phase 05: Lưu trữ bền vững Module Game Tu Tiên (Room v116, Auto-save, Đa slot, Backup/Restore & Công tắc bật/ẩn Workspace)",
+    "P206 Phase 06: Zero-Violation Clean Architecture (domain->ui == 0, data->ui == 0), 6 Room Projections, 22 @Stable ImmutableList, 8 ViewModel(), Hợp nhất 15 BaseComposeActivity & Tách God Classes đợt 1"
   ],
   "recent_changes": [
     {

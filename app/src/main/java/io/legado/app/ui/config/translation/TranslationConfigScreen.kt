@@ -219,6 +219,13 @@ fun TranslationConfigScreen(
     val selectedPresetModelId = selectedTranslationPreset?.modelProfileId.orEmpty()
     val nmtModelRegistry = remember(context) { HachimiOnnxModelRegistry(context) }
     var installedNmtModels by remember { mutableStateOf(nmtModelRegistry.listInstalledModels()) }
+    var installedVbookTranslators by remember(context) {
+        mutableStateOf(io.legado.app.help.vbook.VbookTranslatorEngine.listInstalled(context))
+    }
+    var activeVbookTranslatorId by remember {
+        mutableStateOf(TranslationConfig.vbookTranslatorPluginId)
+    }
+    var vbookTranslatorTestResult by remember { mutableStateOf<String?>(null) }
     var activeNmtModelId by remember {
         val initialInstalled = nmtModelRegistry.listInstalledModels()
         val configured = TranslationConfig.nmtActiveModelId
@@ -239,6 +246,8 @@ fun TranslationConfigScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                installedVbookTranslators = io.legado.app.help.vbook.VbookTranslatorEngine.listInstalled(context)
+                activeVbookTranslatorId = TranslationConfig.vbookTranslatorPluginId
                 val currentInstalled = nmtModelRegistry.listInstalledModels()
                 installedNmtModels = currentInstalled
                 var curId = TranslationConfig.nmtActiveModelId
@@ -322,6 +331,34 @@ fun TranslationConfigScreen(
                 isImportingNmtModel = false
                 nmtImportProgress = null
                 nmtImportJob = null
+            }
+        }
+    }
+
+    val vbookTranslatorZipPicker = rememberLauncherForActivityResult(
+        contract = FilteredOpenDocumentContract(
+            primaryMimeType = "application/zip",
+            persistableAccess = true,
+        ),
+    ) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            runCatching {
+                io.legado.app.help.vbook.VbookTranslatorEngine.importPlugin(context, uri)
+            }.onSuccess { plugin ->
+                installedVbookTranslators = withContext(Dispatchers.IO) {
+                    io.legado.app.help.vbook.VbookTranslatorEngine.listInstalled(context)
+                }
+                TranslationConfig.vbookTranslatorPluginId = plugin.pluginId
+                activeVbookTranslatorId = plugin.pluginId
+                context.toastOnUi(resources.getString(R.string.vbook_plugin_imported, plugin.name))
+            }.onFailure { error ->
+                context.toastOnUi(
+                    resources.getString(
+                        R.string.vbook_plugin_import_failed,
+                        error.localizedMessage ?: error.javaClass.simpleName,
+                    )
+                )
             }
         }
     }
@@ -1238,6 +1275,92 @@ fun TranslationConfigScreen(
                                 onValueChange = {
                                     autoRewriteNextChapters = it.toInt()
                                     TranslationConfig.autoRewriteNextChapters = it.toInt()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (TranslationConfig.llmProvider == TranslationConstants.PROVIDER_VBOOK_TRANSLATOR) {
+                item {
+                    SplicedColumnGroup(title = "VBook Translator Extension") {
+                        ClickableSettingItem(
+                            title = "Nhập extension dịch VBook (.zip)",
+                            description = "Cài đặt plugin type=\"translator\" chạy trong sandbox Rhino an toàn.",
+                            onClick = {
+                                vbookTranslatorZipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                            },
+                        )
+                        if (installedVbookTranslators.isEmpty()) {
+                            ClickableSettingItem(
+                                title = "Chưa cài đặt VBook Translator nào",
+                                description = "Nhấn mục trên để nhập tệp .zip plugin translator.",
+                                onClick = {},
+                            )
+                        } else {
+                            installedVbookTranslators.forEach { plugin ->
+                                val isSelected = activeVbookTranslatorId == plugin.pluginId ||
+                                    (activeVbookTranslatorId.isBlank() && installedVbookTranslators.firstOrNull()?.pluginId == plugin.pluginId)
+                                ClickableSettingItem(
+                                    title = if (isSelected) "✓ ${plugin.name}" else plugin.name,
+                                    description = buildString {
+                                        append("v").append(plugin.version)
+                                        if (plugin.author.isNotBlank()) append(" · ").append(plugin.author)
+                                        if (plugin.description.isNotBlank()) append(" — ").append(plugin.description)
+                                    },
+                                    onClick = {
+                                        TranslationConfig.vbookTranslatorPluginId = plugin.pluginId
+                                        activeVbookTranslatorId = plugin.pluginId
+                                        vbookTranslatorTestResult = null
+                                    },
+                                )
+                            }
+                            ClickableSettingItem(
+                                title = "Thử dịch nhanh plugin đang chọn",
+                                description = vbookTranslatorTestResult ?: "Gửi câu mẫu '你好，世界！' để kiểm tra script translate.js.",
+                                onClick = {
+                                    coroutineScope.launch {
+                                        vbookTranslatorTestResult = "Đang thử nghiệm..."
+                                        val targetId = activeVbookTranslatorId.ifBlank {
+                                            installedVbookTranslators.first().pluginId
+                                        }
+                                        val res = io.legado.app.help.vbook.VbookTranslatorEngine.translateText(
+                                            context = context,
+                                            pluginId = targetId,
+                                            text = "你好，世界！",
+                                            sourceLanguage = "zh",
+                                            targetLanguage = TranslationConfig.llmTargetLanguage,
+                                        )
+                                        vbookTranslatorTestResult = res.fold(
+                                            onSuccess = { "OK: $it" },
+                                            onFailure = { "Lỗi: ${it.localizedMessage ?: it.javaClass.simpleName}" },
+                                        )
+                                    }
+                                },
+                            )
+                            ClickableSettingItem(
+                                title = "Gỡ plugin đang chọn",
+                                description = "Xóa thư mục extension khỏi thiết bị.",
+                                onClick = {
+                                    val targetId = activeVbookTranslatorId.ifBlank {
+                                        installedVbookTranslators.first().pluginId
+                                    }
+                                    coroutineScope.launch {
+                                        val removed = withContext(Dispatchers.IO) {
+                                            io.legado.app.help.vbook.VbookTranslatorEngine.removePlugin(context, targetId)
+                                        }
+                                        if (removed) {
+                                            installedVbookTranslators = withContext(Dispatchers.IO) {
+                                                io.legado.app.help.vbook.VbookTranslatorEngine.listInstalled(context)
+                                            }
+                                            val nextId = installedVbookTranslators.firstOrNull()?.pluginId.orEmpty()
+                                            TranslationConfig.vbookTranslatorPluginId = nextId
+                                            activeVbookTranslatorId = nextId
+                                            vbookTranslatorTestResult = null
+                                            context.toastOnUi("Đã gỡ VBook Translator.")
+                                        }
+                                    }
                                 },
                             )
                         }

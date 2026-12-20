@@ -11,7 +11,7 @@ import type {
   SeachBook,
 } from '@/book'
 import type { Source } from '@/source'
-import { withWebSession } from './webSession'
+import { notifyWebSessionInvalid, withWebSession } from './webSession'
 
 export type LeagdoApiResponse<T> = {
   isSuccess: boolean
@@ -112,7 +112,10 @@ const search = (
     }
   }
 
-  socket.onclose = () => {
+  socket.onclose = event => {
+    if (event.code === 1008 || event.code === 4401 || event.code === 4001) {
+      notifyWebSessionInvalid()
+    }
     onFinish()
   }
 }
@@ -166,7 +169,10 @@ const debug = (
     wsOnMessage?.call(socket, event)
   }
 
-  socket.onclose = () => {
+  socket.onclose = event => {
+    if (event.code === 1008 || event.code === 4401 || event.code === 4001) {
+      notifyWebSessionInvalid()
+    }
     onFinish()
   }
 }

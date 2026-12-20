@@ -59,4 +59,5 @@ val appDatabaseModule = module {
     factory<MediaDownloadDao> { get<AppDatabase>().mediaDownloadDao }
     factory<TtsWordReplaceDao> { get<AppDatabase>().ttsWordReplaceDao }
     factory<GameDao> { get<AppDatabase>().gameDao }
+    factory<GameSaveDao> { get<AppDatabase>().gameSaveDao }
 }

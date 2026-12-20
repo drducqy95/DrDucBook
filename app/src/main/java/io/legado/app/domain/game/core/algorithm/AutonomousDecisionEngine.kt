@@ -5,7 +5,7 @@ import io.legado.app.domain.game.core.model.MapNode
 import io.legado.app.domain.game.east.model.EastBreakthroughGrade
 import io.legado.app.domain.game.east.model.EastRealm
 import io.legado.app.domain.game.east.model.IncarnationType
-import io.legado.app.ui.game.*
+import io.legado.app.domain.game.core.model.*
 import java.util.Random
 
 /**

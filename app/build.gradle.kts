@@ -33,9 +33,13 @@ val projectVersionName = versionProps["VERSION_NAME"]
 val projectVersionCode = versionProps["VERSION_CODE"]?.toString()?.toIntOrNull() ?: 32641
 val localAiCmakeFile = file("src/main/cpp/local-ai/CMakeLists.txt")
 val localAiLlamaSource = file("src/main/cpp/local-ai/third_party/llama.cpp/CMakeLists.txt")
+val localAiMnnSource = file("src/main/cpp/local-ai/third_party/MNN/CMakeLists.txt")
 val buildLocalAiRuntime = !project.hasProperty("skipLocalAiRuntime") &&
     localAiCmakeFile.isFile &&
     localAiLlamaSource.isFile
+val buildMnnLlmRuntime = buildLocalAiRuntime &&
+    !project.hasProperty("skipMnnLlmRuntime") &&
+    localAiMnnSource.isFile
 val disableAbiSplits = project.findProperty("disableAbiSplits") == "true"
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf(File::isFile)?.inputStream()?.use(::load)
@@ -113,12 +117,16 @@ android {
             }
             externalNativeBuild {
                 cmake {
-                    arguments += listOf(
+                    val cmakeArgs = mutableListOf(
                         "-DCMAKE_BUILD_TYPE=Release",
                         "-DANDROID_STL=c++_shared",
                         "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                         "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384",
                     )
+                    if (buildMnnLlmRuntime) {
+                        cmakeArgs += "-DLEGADO_ENABLE_MNN_LLM=ON"
+                    }
+                    arguments += cmakeArgs
                 }
             }
         }
@@ -129,7 +137,7 @@ android {
             "Cronet_Main_Version",
             "\"${project.findProperty("CronetMainVersion")}\""
         )
-        val defaultEnableGame = project.findProperty("ENABLE_GAME_MODULE")?.toString()?.toBooleanStrictOrNull() ?: false
+        val defaultEnableGame = project.findProperty("ENABLE_GAME_MODULE")?.toString()?.toBooleanStrictOrNull() ?: true
         buildConfigField("boolean", "ENABLE_GAME_MODULE", "$defaultEnableGame")
 
         javaCompileOptions {
@@ -166,7 +174,8 @@ android {
                 signingConfig = signingConfigs.getByName("debug")
             }
             manifestPlaceholders["app_name"] = "@string/app_name"
-            buildConfigField("boolean", "ENABLE_GAME_MODULE", "false")
+            val releaseEnableGame = project.findProperty("ENABLE_GAME_MODULE")?.toString()?.toBooleanStrictOrNull() ?: true
+            buildConfigField("boolean", "ENABLE_GAME_MODULE", "$releaseEnableGame")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -189,7 +198,7 @@ android {
                 signingConfig = signingConfigs.getByName("myConfig")
             }
             manifestPlaceholders["app_name"] = "@string/app_name"
-            val debugEnableGame = project.findProperty("ENABLE_GAME_MODULE")?.toString()?.toBooleanStrictOrNull() ?: false
+            val debugEnableGame = project.findProperty("ENABLE_GAME_MODULE")?.toString()?.toBooleanStrictOrNull() ?: true
             buildConfigField("boolean", "ENABLE_GAME_MODULE", "$debugEnableGame")
             versionNameSuffix = "_debug"
             isMinifyEnabled = false

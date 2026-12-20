@@ -15,7 +15,7 @@ class WorkspaceStateTest {
         val ebook = project("ebook", AuthoringProjectKind.EBOOK_EDITOR, 300L)
         val run = agentRun("agent", 200L)
 
-        val state = buildWorkspaceUiState(listOf(writing), listOf(ebook), listOf(run))
+        val state = buildWorkspaceUiState(listOf(writing), listOf(ebook), listOf(run), showGameModule = true)
 
         assertFalse(state.isLoading)
         assertFalse(state.hasError)
@@ -32,12 +32,15 @@ class WorkspaceStateTest {
     }
 
     @Test
-    fun emptyWorkspaceStillExposesAllModules() {
-        val state = buildWorkspaceUiState(emptyList(), emptyList(), emptyList())
+    fun emptyWorkspaceRespectsGameModuleToggle() {
+        val visibleState = buildWorkspaceUiState(emptyList(), emptyList(), emptyList(), showGameModule = true)
+        val expectedVisible = if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) 9 else 8
+        assertEquals(expectedVisible, visibleState.modules.size)
+        assertEquals(0, visibleState.recentItems.size)
 
-        val expectedModulesCount = if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) 9 else 8
-        assertEquals(expectedModulesCount, state.modules.size)
-        assertEquals(0, state.recentItems.size)
+        val hiddenState = buildWorkspaceUiState(emptyList(), emptyList(), emptyList(), showGameModule = false)
+        assertEquals(8, hiddenState.modules.size)
+        assertFalse(hiddenState.modules.any { it.module == WorkspaceModule.GAME })
     }
 
     private fun project(

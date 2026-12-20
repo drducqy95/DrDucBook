@@ -466,6 +466,7 @@ private fun ReaderContentMode.labelResource(): Int = when (this) {
     ReaderContentMode.LOCAL_AI -> R.string.reader_mode_local_ai
     ReaderContentMode.NMT -> R.string.reader_mode_nmt
     ReaderContentMode.REWRITE -> R.string.reader_mode_rewrite
+    ReaderContentMode.VBOOK_TRANSLATOR -> R.string.reader_mode_vbook_translator
 }
 
 private sealed interface ReadBookMenuContent {

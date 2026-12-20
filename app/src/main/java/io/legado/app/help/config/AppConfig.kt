@@ -302,7 +302,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefString(PreferKey.bookExportFileName, "")?.ifEmpty { null }
         set(value) {
             appCtx.putPrefString(PreferKey.bookExportFileName, value)
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching { DsSync.putString(PreferKey.bookExportFileName, value) }
             }
         }
@@ -312,7 +312,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefString(PreferKey.episodeExportFileName, "")
         set(value) {
             appCtx.putPrefString(PreferKey.episodeExportFileName, value)
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching { DsSync.putString(PreferKey.episodeExportFileName, value) }
             }
         }
@@ -529,7 +529,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefBoolean(PreferKey.importKeepName, false)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.importKeepName, value)
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching { DsSync.putBoolean(PreferKey.importKeepName, value) }
             }
         }
@@ -537,7 +537,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefBoolean(PreferKey.importKeepGroup, false)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.importKeepGroup, value)
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching { DsSync.putBoolean(PreferKey.importKeepGroup, value) }
             }
         }
@@ -545,7 +545,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefBoolean(PreferKey.importKeepEnable, false)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.importKeepEnable, value)
-            io.legado.app.ui.config.SharedPrefDataStoreHub.scope.launch {
+            SharedPrefDataStoreHub.scope.launch {
                 runCatching { DsSync.putBoolean(PreferKey.importKeepEnable, value) }
             }
         }

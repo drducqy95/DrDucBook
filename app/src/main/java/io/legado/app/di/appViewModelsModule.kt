@@ -233,7 +233,7 @@ val appViewModelsModule = module {
     viewModelOf(::BookInfoEditViewModel)
     viewModelOf(::BatchTranslationViewModel)
     viewModelOf(::AudiobookStudioViewModel)
-    viewModelOf(::GameViewModel)
+    viewModel { GameViewModel(get()) }
     viewModelOf(::ReadMangaViewModel)
     viewModel {
         ReadBookViewModel(

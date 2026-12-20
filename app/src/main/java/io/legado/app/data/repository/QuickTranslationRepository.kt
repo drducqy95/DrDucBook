@@ -19,7 +19,6 @@ import io.legado.app.domain.model.TranslationTextTokenizer
 import io.legado.app.domain.model.normalizedForRuntime
 import io.legado.app.domain.model.toQuickPhoneticPair
 import io.legado.app.domain.model.toQuickTranslationPair
-import io.legado.app.ui.config.translation.TranslationConfig
 import io.legado.app.utils.getPrefString
 import io.legado.app.domain.model.ChineseChapterHeadingParser
 import io.legado.app.domain.model.ChineseTraditionalConverter

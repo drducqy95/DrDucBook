@@ -126,6 +126,7 @@ fun ReplaceRuleScreen(
     var showExportSheet by remember { mutableStateOf(false) }
 
     var showDeleteRuleDialog by remember { mutableStateOf<ReplaceRule?>(null) }
+    var showHelpDialog by remember { mutableStateOf(false) }
     var showGroupManageSheet by remember { mutableStateOf(false) }
 
     val tabItems = remember(groups) { listOf("全部") + groups }
@@ -281,6 +282,20 @@ fun ReplaceRuleScreen(
 
 
     AppAlertDialog(
+        show = showHelpDialog,
+        onDismissRequest = { showHelpDialog = false },
+        title = stringResource(R.string.help),
+        text = "Quy tắc thay thế hỗ trợ cả văn bản thuần và biểu thức chính quy (Regex).\n\n" +
+            "• Mẫu thường: nhập chính xác cụm từ cần thay hoặc xóa.\n" +
+            "• Regex: bật công tắc Regex, có thể dùng nhóm bắt như (.*?) và tham chiếu lại bằng $1, $2.\n" +
+            "• Phạm vi: áp dụng riêng cho Tiêu đề hoặc Nội dung, lọc theo tên sách/nguồn qua ô Phạm vi.\n" +
+            "• Kéo thả để sắp xếp thứ tự ưu tiên (khi không bật chế độ sắp xếp tự động).\n" +
+            "• Hết giờ chờ: đặt timeout (mili-giây) để tránh regex chạy quá chậm (ReDoS).",
+        confirmText = stringResource(R.string.ok),
+        onConfirm = { showHelpDialog = false },
+    )
+
+    AppAlertDialog(
         data = showDeleteRuleDialog,
         onDismissRequest = { showDeleteRuleDialog = null },
         title = stringResource(R.string.delete),
@@ -368,7 +383,7 @@ fun ReplaceRuleScreen(
             )
             RoundDropdownMenuItem(
                 text = stringResource(R.string.help),
-                onClick = { /*TODO*/ dismiss() }
+                onClick = { showHelpDialog = true; dismiss() }
             )
             PillDivider()
             RoundDropdownMenuItem(

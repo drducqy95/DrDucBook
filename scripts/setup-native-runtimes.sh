@@ -7,6 +7,10 @@ LLAMA_COMMIT="781aadf8749c9fa26bcf12f27d891dff86916b44"
 LLAMA_SHA256="4c0085b19d4fbdc8904088f461c4b00a305440a9ae55ae1a7e1a05059a23dad8"
 LLAMA_DEST="$PROJECT_ROOT/app/src/main/cpp/local-ai/third_party/llama.cpp"
 
+MNN_COMMIT="498882a2781b4a0385e3dcd0042c751cf8708143"
+MNN_SHA256="2cebdb1b177caa09ac667cf6b7a3a76f919fa76ce78691364e7cf14b86e76ae5"
+MNN_DEST="$PROJECT_ROOT/app/src/main/cpp/local-ai/third_party/MNN"
+
 AUDIOCPP_COMMIT="0097d365a00b52a6991ad7618f0a04e8d2935e47"
 AUDIOCPP_SHA256="567f3688cb2fca752be2de010e12d7b66ddd2fbf45450f681ca3f7bee21eb64c"
 AUDIOCPP_DEST="$PROJECT_ROOT/modules/vieneu-tts/src/main/cpp/third_party/audio.cpp"
@@ -78,6 +82,15 @@ download_and_extract \
   "vendor/cpp-httplib/CMakeLists.txt" \
   "vendor/cpp-httplib/httplib.cpp" \
   "vendor/cpp-httplib/httplib.h"
+
+download_and_extract \
+  "https://codeload.github.com/alibaba/MNN/zip/$MNN_COMMIT" \
+  "$MNN_SHA256" \
+  "$MNN_DEST" \
+  "MNN" \
+  "CMakeLists.txt" \
+  "transformers/llm/engine/CMakeLists.txt" \
+  "transformers/llm/engine/include/llm/llm.hpp"
 
 download_and_extract \
   "https://codeload.github.com/0xShug0/audio.cpp/zip/$AUDIOCPP_COMMIT" \

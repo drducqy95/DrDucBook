@@ -3,8 +3,8 @@ package io.legado.app.domain.game.east.engine
 import androidx.compose.runtime.Stable
 import io.legado.app.domain.game.east.model.KungfuDefinition
 import io.legado.app.domain.game.east.model.KungfuSystemCatalog
-import io.legado.app.ui.game.CharacterUi
-import io.legado.app.ui.game.CultivatedKungfuUi
+import io.legado.app.domain.game.core.model.CharacterUi
+import io.legado.app.domain.game.core.model.CultivatedKungfuUi
 import kotlin.random.Random
 
 /**

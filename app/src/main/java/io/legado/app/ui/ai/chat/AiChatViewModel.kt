@@ -460,7 +460,9 @@ class AiChatViewModel(
                 val state = _uiState.value
                 val request = generationUseCase.buildRequest(
                     userContent = parentUserMsg.content,
-                    history = historyBeforeParent,
+                    history = historyBeforeParent.map {
+                        io.legado.app.domain.model.AiChatHistoryItem(it.role, it.content, it.parts)
+                    },
                     reasoningLevel = state.reasoningLevel,
                     conversationId = conversationId
                 )
@@ -602,7 +604,9 @@ class AiChatViewModel(
                 val state = _uiState.value
                 val request = generationUseCase.buildRequest(
                     userContent = content,
-                    history = historySnapshot,
+                    history = historySnapshot.map {
+                        io.legado.app.domain.model.AiChatHistoryItem(it.role, it.content, it.parts)
+                    },
                     reasoningLevel = state.reasoningLevel,
                     conversationId = conversationIdForMsg
                 )

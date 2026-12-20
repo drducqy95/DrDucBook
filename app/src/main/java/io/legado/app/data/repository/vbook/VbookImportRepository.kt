@@ -102,6 +102,10 @@ class VbookImportRepository(
                 val ttsList = VbookTtsEngine.importPlugin(context, Uri.fromFile(temp))
                 VbookPluginAliasStore.record(context, item.pluginId, archivePluginId)
                 ttsList.firstOrNull()?.name ?: item.name
+            } else if (item.declaredKind == VbookPluginKind.TRANSLATOR) {
+                val translator = io.legado.app.help.vbook.VbookTranslatorEngine.importPlugin(context, Uri.fromFile(temp))
+                VbookPluginAliasStore.record(context, item.pluginId, translator.pluginId)
+                translator.name
             } else {
                 val source = VbookPluginImporter.import(context, Uri.fromFile(temp))
                 source.bookSourceUrl
@@ -131,7 +135,7 @@ class VbookImportRepository(
         val existing = bookSourceDao.getBookSource(sourceUrl)
         val pluginDirectory = File(context.filesDir, "vbook_plugins/$installedPluginId")
         val installedVersion = VbookPluginInspector.readProfile(pluginDirectory)?.pluginVersion
-        val action = if (item.declaredKind == VbookPluginKind.TTS) {
+        val action = if (item.declaredKind == VbookPluginKind.TTS || item.declaredKind == VbookPluginKind.TRANSLATOR) {
             when {
                 !pluginDirectory.isDirectory -> VbookImportAction.INSTALL
                 installedVersion == item.version -> VbookImportAction.SKIP_SAME
@@ -149,9 +153,7 @@ class VbookImportRepository(
                 else -> VbookImportAction.UPDATE
             }
         }
-        val compatible = item.declaredKind !in setOf(
-            VbookPluginKind.TRANSLATOR,
-        )
+        val compatible = true
         return VbookImportPreviewItem(
             pluginId = item.pluginId,
             name = item.name,
@@ -164,9 +166,7 @@ class VbookImportRepository(
             capabilities = inferredVbookCapabilities(item.declaredKind),
             action = action,
             compatible = compatible,
-            compatibilityMessage = if (compatible) null else {
-                "Loại extension này chưa được hỗ trợ"
-            },
+            compatibilityMessage = null,
         )
     }
 

@@ -1,6 +1,6 @@
 package io.legado.app.domain.game.core.algorithm
 
-import io.legado.app.ui.game.PleasureCompanionRank
+import io.legado.app.domain.game.core.model.PleasureCompanionRank
 import kotlin.random.Random
 
 /**

@@ -20,7 +20,7 @@ import io.legado.app.domain.model.LocalAiModelCatalog
 import io.legado.app.domain.model.LocalAiTranslationPrompt
 import io.legado.app.model.nlp.NlpModelRegistry
 import io.legado.app.model.nlp.Qwen25OnnxEngine
-import io.legado.app.ui.config.translation.TranslationConfig
+import io.legado.app.help.config.TranslationConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -36,6 +36,11 @@ class LocalAiTranslationRepository(
     override val isAvailable: Boolean
         get() {
             val nlp = NlpModelRegistry(context)
+            if (nlp.isInstalled(NlpModelRegistry.SPARK_17B_STORY_MNN_ID) ||
+                nlp.isInstalled(NlpModelRegistry.QWEN25_05B_STORY_MNN_ID)
+            ) {
+                return MnnLlmNativeBridge.isAvailable
+            }
             if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) {
                 return localAiEngineGateway.nativeRuntimeAvailable
             }
@@ -46,6 +51,12 @@ class LocalAiTranslationRepository(
     override val loadedModelName: String?
         get() {
             val nlp = NlpModelRegistry(context)
+            if (nlp.isInstalled(NlpModelRegistry.SPARK_17B_STORY_MNN_ID)) {
+                return "Spark-X2.6-1.7B Story MNN INT4"
+            }
+            if (nlp.isInstalled(NlpModelRegistry.QWEN25_05B_STORY_MNN_ID)) {
+                return "Qwen2.5-0.5B Story MNN INT4"
+            }
             if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) {
                 return "RWKV-7 G1d Translate 0.4B Q8_0"
             }
@@ -55,6 +66,8 @@ class LocalAiTranslationRepository(
 
     override suspend fun contextWindow(): Int {
         val nlp = NlpModelRegistry(context)
+        if (nlp.isInstalled(NlpModelRegistry.SPARK_17B_STORY_MNN_ID)) return 8_192
+        if (nlp.isInstalled(NlpModelRegistry.QWEN25_05B_STORY_MNN_ID)) return 4_096
         if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) return 4_096
         if (nlp.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) return 4_096
 
@@ -82,7 +95,12 @@ class LocalAiTranslationRepository(
     ): LocalAiTranslationResult = withContext(Dispatchers.IO) {
         val nlp = NlpModelRegistry(this@LocalAiTranslationRepository.context)
         val rwkvInstalled = nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)
-        if (!rwkvInstalled && nlp.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) {
+        val mnnModelId = when {
+            nlp.isInstalled(NlpModelRegistry.SPARK_17B_STORY_MNN_ID) -> NlpModelRegistry.SPARK_17B_STORY_MNN_ID
+            nlp.isInstalled(NlpModelRegistry.QWEN25_05B_STORY_MNN_ID) -> NlpModelRegistry.QWEN25_05B_STORY_MNN_ID
+            else -> null
+        }
+        if (mnnModelId == null && !rwkvInstalled && nlp.isInstalled(NlpModelRegistry.QWEN25_05B_ID)) {
             val qwenDir = nlp.installedDirectory(NlpModelRegistry.QWEN25_05B_ID)
             Qwen25OnnxEngine(qwenDir).use { engine ->
                 val entityDict = dictionary.map { it.original to it.translation }
@@ -96,13 +114,23 @@ class LocalAiTranslationRepository(
             }
         }
 
-        val modelPath = if (nlp.isInstalled(NlpModelRegistry.RWKV6_04B_ID)) {
-            File(nlp.installedDirectory(NlpModelRegistry.RWKV6_04B_ID), "model.gguf").absolutePath
-        } else {
-            resolveModelPath()
+        val configuredPath = resolveModelPath()
+        val modelPath = when {
+            configuredPath.isNotBlank() && File(configuredPath).exists() -> configuredPath
+            mnnModelId != null -> File(nlp.installedDirectory(mnnModelId), "config.json").absolutePath
+            rwkvInstalled -> File(nlp.installedDirectory(NlpModelRegistry.RWKV6_04B_ID), "model.gguf").absolutePath
+            else -> ""
         }
         require(modelPath.isNotBlank()) {
-            "Chưa chọn tệp model Local AI GGUF hoặc cài đặt mô hình ONNX. Vui lòng cấu hình trong Cài đặt Dịch thuật."
+            "Chưa chọn tệp model Local AI (GGUF/MNN) hoặc cài đặt mô hình ONNX. Vui lòng cấu hình trong Cài đặt Dịch thuật."
+        }
+
+        val mnnCatalogDefaults = when {
+            modelPath.contains(NlpModelRegistry.SPARK_17B_STORY_MNN_ID, ignoreCase = true) ->
+                LocalAiModelCatalog.spark17bStoryMnnV1.defaultParams
+            modelPath.contains(NlpModelRegistry.QWEN25_05B_STORY_MNN_ID, ignoreCase = true) ->
+                LocalAiModelCatalog.qwen25StoryMnnV1.defaultParams
+            else -> null
         }
 
         val systemPrompt = LocalAiTranslationPrompt.buildSystemPrompt(targetLanguage, configuredPrompt)
@@ -115,13 +143,14 @@ class LocalAiTranslationRepository(
         )
 
         val estimatedOutputTokens = (text.length * 1.8 + 96).toInt().coerceIn(256, 1024)
-        val generationParams = params ?: AiGenerationParams(
-            temperature = TranslationConfig.localAiTemperature,
-            topP = TranslationConfig.localAiTopP,
-            topK = TranslationConfig.localAiTopK,
-            repetitionPenalty = TranslationConfig.localAiRepetitionPenalty,
-            maxOutputTokens = estimatedOutputTokens,
-        )
+        val generationParams = params ?: mnnCatalogDefaults?.copy(maxOutputTokens = estimatedOutputTokens)
+            ?: AiGenerationParams(
+                temperature = TranslationConfig.localAiTemperature,
+                topP = TranslationConfig.localAiTopP,
+                topK = TranslationConfig.localAiTopK,
+                repetitionPenalty = TranslationConfig.localAiRepetitionPenalty,
+                maxOutputTokens = estimatedOutputTokens,
+            )
 
         val modelFile = File(modelPath)
         val dummyProvider = AiProviderConfig(

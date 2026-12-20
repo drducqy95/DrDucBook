@@ -7324,6 +7324,7 @@ class ReadBookViewModel(
         TranslationConstants.PROVIDER_QUICK_TRANSLATOR -> ReaderContentMode.QUICK_TRANSLATOR
         TranslationConstants.PROVIDER_LOCAL_AI -> ReaderContentMode.LOCAL_AI
         TranslationConstants.PROVIDER_NMT -> ReaderContentMode.NMT
+        TranslationConstants.PROVIDER_VBOOK_TRANSLATOR -> ReaderContentMode.VBOOK_TRANSLATOR
         else -> ReaderContentMode.AI
     }
 
@@ -7343,6 +7344,11 @@ class ReadBookViewModel(
                     providerMode != ReaderContentMode.HAN_VIET
                 ) {
                     add(providerMode)
+                }
+                if (providerMode != ReaderContentMode.VBOOK_TRANSLATOR &&
+                    io.legado.app.help.vbook.VbookTranslatorEngine.listInstalled(splitties.init.appCtx).isNotEmpty()
+                ) {
+                    add(ReaderContentMode.VBOOK_TRANSLATOR)
                 }
             }
         }.distinct()

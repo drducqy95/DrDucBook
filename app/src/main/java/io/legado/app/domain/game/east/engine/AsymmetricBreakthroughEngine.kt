@@ -4,7 +4,7 @@ import androidx.compose.runtime.Stable
 import io.legado.app.domain.game.core.model.PowerTier
 import io.legado.app.domain.game.east.model.EastBranch
 import io.legado.app.domain.game.east.model.EastRealm
-import io.legado.app.ui.game.CharacterUi
+import io.legado.app.domain.game.core.model.CharacterUi
 import kotlin.random.Random
 
 /**

@@ -116,6 +116,7 @@ import io.legado.app.data.repository.WebDavReadingProgressRepository
 import io.legado.app.data.repository.ai.OpenAiImageRepository
 import io.legado.app.data.repository.vbook.VbookRegistryRepository
 import io.legado.app.data.repository.vbook.VbookImportRepository
+import io.legado.app.data.repository.vbook.VbookTranslatorRepository
 import io.legado.app.domain.agent.AgentPermissionBroker
 import io.legado.app.domain.gateway.AiAgentGateway
 import io.legado.app.domain.gateway.AccountAuthGateway
@@ -183,7 +184,10 @@ import io.legado.app.domain.gateway.AuthoringProjectGateway
 import io.legado.app.domain.gateway.TranslationCacheGateway
 import io.legado.app.domain.gateway.WebDavBackupGateway
 import io.legado.app.domain.gateway.VbookRegistryGateway
+import io.legado.app.data.repository.GameSaveRepository
+import io.legado.app.domain.gateway.GameSaveGateway
 import io.legado.app.domain.gateway.VbookImportGateway
+import io.legado.app.domain.gateway.VbookTranslatorGateway
 import io.legado.app.domain.gateway.VbookSourceHealthProbeGateway
 import io.legado.app.domain.repository.BookDomainRepository
 import io.legado.app.domain.usecase.AddBookUseCase
@@ -504,6 +508,7 @@ val appModule = module {
     single<AppStartupGateway> { AppStartupRepository(get()) }
     single<VbookRegistryGateway> { VbookRegistryRepository() }
     single<VbookImportGateway> { VbookImportRepository(get(), get()) }
+    single<VbookTranslatorGateway> { VbookTranslatorRepository(get()) }
     single<BookSourceProbeGateway> { BookSourceProbeRepository() }
     single<BookSourceHealthProbeGateway> { BookSourceHealthProbeRepository() }
     single<RssSourceHealthProbeGateway> { RssSourceHealthProbeRepository() }
@@ -619,6 +624,7 @@ val appModule = module {
     }
 
 
+    single<GameSaveGateway> { GameSaveRepository(get()) }
     single { io.legado.app.data.repository.ManagedSourceRegistry(get()) }
     single { io.legado.app.data.repository.RemoteBookMetadataRepository() }
     single { io.legado.app.domain.usecase.DriveWebDavConnectionUseCase(get(), get()) }

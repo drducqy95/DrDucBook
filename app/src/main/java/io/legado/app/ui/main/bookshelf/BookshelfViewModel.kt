@@ -1179,7 +1179,7 @@ class BookshelfViewModel(
 
     fun exportToUri(uri: Uri, items: List<BookUiItem>) {
         execute {
-            exportBookshelfUseCase.exportToUri(uri, items).getOrThrow()
+            exportBookshelfUseCase.exportToUri(uri, items.toExportItems()).getOrThrow()
         }.onSuccess {
             _eventChannel.trySend(BaseRuleEvent.ShowSnackbar(
                 context.getString(R.string.export_success)
@@ -1194,7 +1194,7 @@ class BookshelfViewModel(
 
     fun uploadBookshelf(items: List<BookUiItem>) {
         execute {
-            val json = exportBookshelfUseCase.exportToJson(items).getOrThrow()
+            val json = exportBookshelfUseCase.exportToJson(items.toExportItems()).getOrThrow()
             uploadRepository.upload(
                 fileName = "bookshelf.json",
                 file = json,
@@ -1225,7 +1225,7 @@ class BookshelfViewModel(
             items ?: throw NoStackTraceException(
                 context.getString(R.string.books_cannot_be_empty)
             )
-            exportBookshelfUseCase.exportToFile(items).getOrThrow()
+            exportBookshelfUseCase.exportToFile(items.toExportItems()).getOrThrow()
         }.onSuccess {
             success(it)
         }.onError {
@@ -1234,6 +1234,15 @@ class BookshelfViewModel(
                 it.localizedMessage.orEmpty(),
             ))
         }
+    }
+
+    private fun List<BookUiItem>.toExportItems() = map { item ->
+        io.legado.app.domain.usecase.BookshelfExportItem(
+            book = item.book,
+            displayName = item.displayBook.name,
+            displayAuthor = item.displayBook.author,
+            displayIntro = item.displayBook.intro,
+        )
     }
 
     fun importBookshelf(str: String, groupId: Long) {

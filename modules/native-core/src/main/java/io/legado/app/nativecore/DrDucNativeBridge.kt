@@ -237,9 +237,19 @@ object DrDucNativeBridge {
         }.getOrNull()
     }
 
+    data class NativeReplaceBatchResult(
+        val text: String,
+        val matchedIndices: IntArray,
+    )
+
     fun dictZipOpen(path: String): Long {
         if (path.isBlank() || !ensureLoaded()) return 0L
         return runCatching { nativeDictZipOpen(path) }.getOrDefault(0L)
+    }
+
+    fun dictZipMeta(handle: Long): IntArray? {
+        if (handle <= 0L || !ensureLoaded()) return null
+        return runCatching { nativeDictZipMeta(handle) }.getOrNull()?.takeIf { it.size == 2 }
     }
 
     fun dictZipRead(handle: Long, offset: Long, length: Int): ByteArray? {
@@ -250,6 +260,40 @@ object DrDucNativeBridge {
     fun dictZipClose(handle: Long) {
         if (handle <= 0L || !ensureLoaded()) return
         runCatching { nativeDictZipClose(handle) }
+    }
+
+    fun compileReplacePipeline(rulesBinary: ByteArray): Long {
+        if (rulesBinary.isEmpty() || !ensureLoaded()) return 0L
+        return runCatching { nativeCompileReplacePipeline(rulesBinary) }.getOrDefault(0L)
+    }
+
+    fun applyCompiledReplacePipeline(handle: Long, input: String): NativeReplaceBatchResult? {
+        if (handle <= 0L || input.isEmpty() || !ensureLoaded()) return null
+        return runCatching {
+            val bytes = nativeApplyCompiledReplacePipeline(handle, input.toByteArray(Charsets.UTF_8))
+                ?: return@runCatching null
+            decodeReplaceApplyResultBinary(bytes)
+        }.getOrNull()
+    }
+
+    fun freeReplacePipeline(handle: Long) {
+        if (handle <= 0L || !ensureLoaded()) return
+        runCatching { nativeFreeReplacePipeline(handle) }
+    }
+
+    fun decodeReplaceApplyResultBinary(bytes: ByteArray): NativeReplaceBatchResult? {
+        if (bytes.size < 4) return null
+        fun readLe32(off: Int): Int =
+            (bytes[off].toInt() and 0xFF) or
+                ((bytes[off + 1].toInt() and 0xFF) shl 8) or
+                ((bytes[off + 2].toInt() and 0xFF) shl 16) or
+                ((bytes[off + 3].toInt() and 0xFF) shl 24)
+        val count = readLe32(0)
+        if (count < 0 || count > (bytes.size - 4) / 4) return null
+        val indices = IntArray(count) { i -> readLe32(4 + i * 4) }
+        val textOffset = 4 + count * 4
+        val text = String(bytes, textOffset, bytes.size - textOffset, Charsets.UTF_8)
+        return NativeReplaceBatchResult(text = text, matchedIndices = indices)
     }
 
     /**
@@ -386,6 +430,10 @@ object DrDucNativeBridge {
 
     @Keep
     @JvmStatic
+    external fun nativeDictZipMeta(handle: Long): IntArray?
+
+    @Keep
+    @JvmStatic
     external fun nativeDictZipRead(handle: Long, offset: Long, length: Int): ByteArray?
 
     @Keep
@@ -398,4 +446,19 @@ object DrDucNativeBridge {
         inputUtf8: ByteArray,
         rulesBinary: ByteArray,
     ): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeCompileReplacePipeline(rulesBinary: ByteArray): Long
+
+    @Keep
+    @JvmStatic
+    external fun nativeApplyCompiledReplacePipeline(
+        handle: Long,
+        inputUtf8: ByteArray,
+    ): ByteArray?
+
+    @Keep
+    @JvmStatic
+    external fun nativeFreeReplacePipeline(handle: Long)
 }

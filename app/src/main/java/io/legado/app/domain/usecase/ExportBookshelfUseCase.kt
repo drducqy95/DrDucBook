@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.google.gson.stream.JsonWriter
 import io.legado.app.data.repository.BookRepository
-import io.legado.app.ui.main.bookshelf.BookUiItem
+import io.legado.app.domain.model.BookShelfItem
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.Dispatchers
@@ -13,11 +13,18 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 
+data class BookshelfExportItem(
+    val book: BookShelfItem,
+    val displayName: String,
+    val displayAuthor: String,
+    val displayIntro: String?,
+)
+
 class ExportBookshelfUseCase(
     private val context: Context,
     private val bookRepository: BookRepository
 ) {
-    suspend fun exportToUri(uri: Uri, items: List<BookUiItem>): Result<Unit> =
+    suspend fun exportToUri(uri: Uri, items: List<BookshelfExportItem>): Result<Unit> =
         withContext(Dispatchers.IO) {
             kotlin.runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -34,7 +41,7 @@ class ExportBookshelfUseCase(
             }
         }
 
-    suspend fun exportToFile(items: List<BookUiItem>): Result<File> = withContext(Dispatchers.IO) {
+    suspend fun exportToFile(items: List<BookshelfExportItem>): Result<File> = withContext(Dispatchers.IO) {
         kotlin.runCatching {
             val path = "${context.filesDir}/books.json"
             FileUtils.delete(path)
@@ -54,7 +61,7 @@ class ExportBookshelfUseCase(
         }
     }
 
-    suspend fun exportToJson(items: List<BookUiItem>): Result<String> =
+    suspend fun exportToJson(items: List<BookshelfExportItem>): Result<String> =
         withContext(Dispatchers.IO) {
             kotlin.runCatching {
                 val list = items.map { buildBookExportMap(it) }
@@ -62,7 +69,7 @@ class ExportBookshelfUseCase(
             }
         }
 
-    private suspend fun buildBookExportMap(item: BookUiItem): Map<String, Any?> {
+    private suspend fun buildBookExportMap(item: BookshelfExportItem): Map<String, Any?> {
         val fullBook = bookRepository.getBook(item.book.bookUrl)
         val map = linkedMapOf<String, Any?>()
         // Identifiers & Source
@@ -71,8 +78,8 @@ class ExportBookshelfUseCase(
         map["originName"] = item.book.originName
         map["tocUrl"] = fullBook?.tocUrl ?: ""
         // Display / Translated titles
-        map["name"] = item.displayBook.name
-        map["author"] = item.displayBook.author
+        map["name"] = item.displayName
+        map["author"] = item.displayAuthor
         // Original raw source titles
         map["originalName"] = item.book.name
         map["originalAuthor"] = item.book.author
@@ -80,7 +87,7 @@ class ExportBookshelfUseCase(
         map["coverUrl"] = item.book.coverUrl
         map["customCoverUrl"] = fullBook?.customCoverUrl
         // Intros
-        map["intro"] = fullBook?.getDisplayIntro() ?: item.displayBook.intro
+        map["intro"] = fullBook?.getDisplayIntro() ?: item.displayIntro
         map["originalIntro"] = fullBook?.intro ?: item.book.intro
         map["customIntro"] = fullBook?.customIntro
         // Type and Group

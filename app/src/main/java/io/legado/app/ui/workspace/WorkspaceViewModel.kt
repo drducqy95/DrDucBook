@@ -8,6 +8,7 @@ import io.legado.app.domain.gateway.AiAgentGateway
 import io.legado.app.domain.model.AuthoringProject
 import io.legado.app.domain.model.AuthoringProjectKind
 import io.legado.app.domain.usecase.AuthoringProjectUseCase
+import io.legado.app.ui.config.otherConfig.OtherConfig
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,7 +60,12 @@ class WorkspaceViewModel(
                 projectsUseCase.observe(AuthoringProjectKind.EBOOK_EDITOR),
                 aiAgentGateway.observeRecentRuns(RECENT_AGENT_RUN_LIMIT),
             ) { writingProjects, ebookProjects, agentRuns ->
-                buildWorkspaceUiState(writingProjects, ebookProjects, agentRuns)
+                buildWorkspaceUiState(
+                    writingProjects = writingProjects,
+                    ebookProjects = ebookProjects,
+                    agentRuns = agentRuns,
+                    showGameModule = OtherConfig.showWorkspaceGameModule,
+                )
             }.catch {
                 _uiState.update { state -> state.copy(isLoading = false, hasError = true) }
             }.collect { state ->
@@ -77,6 +83,7 @@ internal fun buildWorkspaceUiState(
     writingProjects: List<AuthoringProject>,
     ebookProjects: List<AuthoringProject>,
     agentRuns: List<AiAgentRun>,
+    showGameModule: Boolean = true,
 ): WorkspaceUiState {
     val recentItems = buildList {
         writingProjects.forEach { project ->
@@ -105,6 +112,7 @@ internal fun buildWorkspaceUiState(
             writingCount = writingProjects.size,
             ebookCount = ebookProjects.size,
             agentCount = agentRuns.size,
+            showGameModule = showGameModule,
         ),
         recentItems = recentItems,
     )
@@ -114,6 +122,7 @@ private fun workspaceModules(
     writingCount: Int = 0,
     ebookCount: Int = 0,
     agentCount: Int = 0,
+    showGameModule: Boolean = OtherConfig.showWorkspaceGameModule,
 ) = buildList {
     add(WorkspaceModuleUi(WorkspaceModule.BOOK_SOURCE_HUB))
     add(WorkspaceModuleUi(WorkspaceModule.BATCH_TRANSLATION))
@@ -123,7 +132,7 @@ private fun workspaceModules(
     add(WorkspaceModuleUi(WorkspaceModule.RSS))
     add(WorkspaceModuleUi(WorkspaceModule.STORY_WIKI))
     add(WorkspaceModuleUi(WorkspaceModule.AUDIOBOOK_STUDIO))
-    if (BuildConfig.ENABLE_GAME_MODULE) {
+    if (BuildConfig.ENABLE_GAME_MODULE && showGameModule) {
         add(WorkspaceModuleUi(WorkspaceModule.GAME))
     }
 }.toImmutableList()

@@ -32,18 +32,18 @@ class CleanArchitectureBoundaryTest {
     fun domainAndDataUiImportRatchetDoesNotRegress() {
         val root = repoRoot()
         val appSrc = File(root, "app/src/main/java/io/legado/app")
-        val uiImport = Regex("^import io\\.legado\\.app\\.ui\\.", RegexOption.MULTILINE)
+        val uiRef = Regex("\\bio\\.legado\\.app\\.ui\\.")
         val androidUiImport = Regex("^import .*\\.(AppCompatActivity|Fragment|RecyclerView)\\b", RegexOption.MULTILINE)
 
         val domainToUi = kotlinFilesUnder(File(appSrc, "domain"))
-            .sumOf { uiImport.findAll(it.readText()).count() }
+            .sumOf { uiRef.findAll(it.readText()).count() }
         val dataToUi = kotlinFilesUnder(File(appSrc, "data"))
-            .sumOf { uiImport.findAll(it.readText()).count() }
+            .sumOf { uiRef.findAll(it.readText()).count() }
         val domainToAndroidUi = kotlinFilesUnder(File(appSrc, "domain"))
             .sumOf { androidUiImport.findAll(it.readText()).count() }
 
-        assertTrue("domain -> ui imports regressed: $domainToUi > 40", domainToUi <= 40)
-        assertTrue("data -> ui imports regressed: $dataToUi > 7", dataToUi <= 7)
+        assertTrue("domain -> ui references must be 0, found: $domainToUi", domainToUi == 0)
+        assertTrue("data -> ui references must be 0, found: $dataToUi", dataToUi == 0)
         assertTrue("domain -> Android UI imports must stay 0, found: $domainToAndroidUi", domainToAndroidUi == 0)
     }
 

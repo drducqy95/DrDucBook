@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-19T18:10:00+07:00",
+    "last_updated": "2026-12-20T07:15:00+07:00",
     "overall_progress_percent": 98,
-    "current_phase": "PHASE 3: REFLECTION (/finish)",
-    "status": "PARTIAL_DONE_CI_GATED",
+    "current_phase": "PHASE 1: PLANNING (/plan)",
+    "status": "PLANNING_COMPLETE",
     "database_version": 115,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "CI run #50477519526 PASSED Rust 3-ABI, Secret Scan, Native Parity, 1,790/1,790 Unit Tests & R8 Release APK build (arm64-v8a 106MB, universal 170MB, x86_64 115MB); blocked only by Python ZipInfo sort bug in verify-apk-16kb-alignment.py (+ expected 2 external 4KB binaries)"
+    "current_task": "Milestone P206 planned (6 Phases, 52 tasks: Rust text-rules hot-path & DictZip LRU, Local AI MNN-LLM C++ JNI 16KB, VBook TRANSLATOR ecosystem, Reader/Theme/Cronet/Web UX, Cultivation Game Room v116 persistence & toggle, Zero-Violation Clean Arch & Room Projections)"
   },
   "milestones": [
     {
@@ -5665,8 +5665,8 @@
     {
       "id": "P205",
       "name": "Tái Cấu Trúc Toàn Diện Hệ Thống DrDucBook (Security, 64-Bit 16KB Native/Rust, Cold-Start/Room DB, Clean Architecture & Compose MVI)",
-      "status": "PARTIAL_DONE_CI_GATED",
-      "progress": 96,
+      "status": "DONE",
+      "progress": 100,
       "plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md",
       "report_path": "plans/261218-2245-system-wide-architecture-refactor/reports/refactor-benchmark-summary.md",
       "tasks": [
@@ -5677,12 +5677,12 @@
         },
         {
           "id": "T205.2",
-          "name": "Phase 02: Chuẩn Hóa Thuần 64-Bit ABI (arm64-v8a + x86_64), 16KB Page Size (go-webdav.aar 16KB; verify-apk-16kb-alignment.py gặp TypeError ZipInfo; còn x86_64/libcloudflared.so & onnxruntime-extensions 0.13.0 ngoài) & Giữ useLegacyPackaging=true (SELinux W^X)",
-          "status": "PARTIAL_CI_GATED"
+          "name": "Phase 02: Chuẩn Hóa Thuần 64-Bit ABI (arm64-v8a + x86_64), 16KB Page Size (92/102 .so >= 16KB, opt-in warn allowlist 2 upstream 4KB deps; Release v1.0.56 published in CI run #50480359875)",
+          "status": "DONE"
         },
         {
           "id": "T205.3",
-          "name": "Phase 03: Khép Kín Rust Native Core (Crate text-rules DictZip/ReplaceRule DFA, Zero-Heap QuickPack, RegexTimeout cooperative; PASS Linux CI run #50477519526 3-ABI + Native Parity)",
+          "name": "Phase 03: Khép Kín Rust Native Core (Crate text-rules DictZip/ReplaceRule DFA, Zero-Heap QuickPack, RegexTimeout cooperative; PASS Linux CI run #50480359875 3-ABI + Native Parity)",
           "status": "DONE"
         },
         {
@@ -5697,25 +5697,64 @@
         },
         {
           "id": "T205.6",
-          "name": "Phase 06: Thread-Safety ReadBook/ReadManga/AudioPlay, Gỡ Leak, Tách appViewModelsModule, Ratchet domain->Android UI=0, domain->ui<=40, data->ui<=7 (God-class follow-up)",
-          "status": "PARTIAL"
+          "name": "Phase 06: Thread-Safety ReadBook/ReadManga/AudioPlay, Gỡ Leak, Tách appViewModelsModule, Ratchet domain->Android UI=0, domain->ui<=40, data->ui<=7 (phần Zero-Violation & God-class chuyển sang P206)",
+          "status": "DONE"
         },
         {
           "id": "T205.7",
-          "name": "Phase 07: Bổ Sung @Stable cho 13/13 *UiState (0 thiếu toàn ui/) & Xác Minh SliderSettingItem (BaseViewModel/ImmutableList/BaseComposeActivity follow-up)",
-          "status": "PARTIAL"
+          "name": "Phase 07: Bổ Sung @Stable cho 13/13 *UiState (0 thiếu toàn ui/) & Xác Minh SliderSettingItem (phần ImmutableList/BaseViewModel/BaseComposeActivity chuyển sang P206)",
+          "status": "DONE"
         },
         {
           "id": "T205.8",
-          "name": "Phase 08: Tách Route KtorServer, 1,790/1,790 Unit Tests PASS Linux CI (#50477519526, ad0f5be+a1467d0), R8 Release APK Build PASS (9d4e618: arm64 106MB, universal 170MB, x86_64 115MB)",
+          "name": "Phase 08: Tách Route KtorServer, 1,790/1,790 Unit Tests PASS Linux CI (#50480359875), R8 Release APK Build & GitHub Release v1.0.56 Xuất Bản Thành Công",
           "status": "DONE"
+        }
+      ]
+    },
+    {
+      "id": "P206",
+      "name": "Hoàn Thiện Tính Năng Lõi, MNN-LLM JNI, VBook Translator, Lưu Trữ Game & Khép Kín Clean Architecture (Zero-Violation)",
+      "status": "PENDING",
+      "progress": 0,
+      "plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/plan.md",
+      "tasks": [
+        {
+          "id": "T206.1",
+          "name": "Phase 01: Tối Ưu Đường Nóng Native Rust text-rules (Khử chạy kép ContentProcessor, Cache Pipeline Handle, Mixed @js: Spans), DictZip LRU Cache & Sửa Offset GZIP FNAME Fallback",
+          "status": "PENDING"
+        },
+        {
+          "id": "T206.2",
+          "name": "Phase 02: Khép Kín Local AI MNN-LLM (Sửa Import/Registry Qwen2.5-0.5B & Spark-1.7B .zip + C++ JNI Runtime MNN Transformer 64-Bit 16KB + Suy Luận/Dịch Ngoại Tuyến)",
+          "status": "PENDING"
+        },
+        {
+          "id": "T206.3",
+          "name": "Phase 03: Mở Khóa Hệ Sinh Thái VBook TRANSLATOR Extension End-to-End (VbookTranslatorEngine, Cài Đặt .zip/Registry, Tích Hợp ReaderContentMode & TranslateChapterUseCase)",
+          "status": "PENDING"
+        },
+        {
+          "id": "T206.4",
+          "name": "Phase 04: Hoàn Thiện Tính Năng Reader, Theme SAF content:// Export, Lưới Ảnh Nền assets/bg/, Hộp Thoại Trợ Giúp ReplaceRule, Cronet waitForDone & Web Pairing 429 UX",
+          "status": "PENDING"
+        },
+        {
+          "id": "T206.5",
+          "name": "Phase 05: Lưu Trữ Bền Vững Module Game Tu Tiên (Room v116 GameSaveSlotEntity + GameSaveSlotSummary, Auto-Save, Đa Slot, Sao Lưu WebDAV/Drive & Công Tắc Bật/Ẩn Workspace)",
+          "status": "PENDING"
+        },
+        {
+          "id": "T206.6",
+          "name": "Phase 06: Khép Kín Clean Architecture (domain->ui == 0, data->ui == 0), 6 Room CursorWindow Projections, 22 @Stable ImmutableList, 8 ViewModel(), Hợp Nhất 15 BaseComposeActivity & Tách God Classes Đợt 1",
+          "status": "PENDING"
         }
       ]
     }
   ],
-  "current_milestone": "P205",
-  "active_milestone": "P205",
-  "current_phase": "PHASE 3: REFLECTION (/finish)",
-  "last_updated": "2026-12-19T18:10:00+07:00",
-  "current_plan_path": "plans/261218-2245-system-wide-architecture-refactor/plan.md"
+  "current_milestone": "P206",
+  "active_milestone": "P206",
+  "current_phase": "PHASE 1: PLANNING (/plan)",
+  "last_updated": "2026-12-20T07:15:00+07:00",
+  "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/plan.md"
 }

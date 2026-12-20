@@ -275,14 +275,39 @@ object DictdManager {
         }
     }
 
+    private const val MAX_OPEN_DICTZIP_READERS = 4
+
+    private data class CachedDictZipReader(
+        val reader: DictZipReader,
+        val lastModified: Long,
+        val length: Long,
+    )
+
+    private val dictZipCacheLock = Any()
+    private val dictZipCache = object : LinkedHashMap<String, CachedDictZipReader>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedDictZipReader>): Boolean {
+            if (size > MAX_OPEN_DICTZIP_READERS) {
+                runCatching { eldest.value.reader.close() }
+                return true
+            }
+            return false
+        }
+    }
+
+    fun closeAllReaders() {
+        synchronized(dictZipCacheLock) {
+            dictZipCache.values.forEach { runCatching { it.reader.close() } }
+            dictZipCache.clear()
+        }
+    }
+
     private fun readChunkedData(dictId: String, offset: Long, length: Int): String {
         val file = findDictDataFile(dictId) ?: return ""
         if (file.name.endsWith(".dz", ignoreCase = true)) {
             return runCatching {
-                DictZipReader(file).use { reader ->
-                    val bytes = reader.read(offset, length)
-                    String(bytes, Charsets.UTF_8)
-                }
+                val reader = getOrOpenDictZipReader(file)
+                val bytes = reader.read(offset, length)
+                String(bytes, Charsets.UTF_8)
             }.getOrDefault("")
         } else {
             return runCatching {
@@ -293,6 +318,25 @@ object DictdManager {
                     String(bytes, Charsets.UTF_8)
                 }
             }.getOrDefault("")
+        }
+    }
+
+    private fun getOrOpenDictZipReader(file: File): DictZipReader {
+        val key = file.canonicalPath
+        val lastMod = file.lastModified()
+        val len = file.length()
+        synchronized(dictZipCacheLock) {
+            val existing = dictZipCache[key]
+            if (existing != null && existing.lastModified == lastMod && existing.length == len) {
+                return existing.reader
+            }
+            existing?.let {
+                dictZipCache.remove(key)
+                runCatching { it.reader.close() }
+            }
+            val opened = DictZipReader(file)
+            dictZipCache[key] = CachedDictZipReader(opened, lastMod, len)
+            return opened
         }
     }
 

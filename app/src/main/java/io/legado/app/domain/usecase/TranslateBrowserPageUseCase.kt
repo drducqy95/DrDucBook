@@ -23,7 +23,7 @@ class TranslateBrowserPageUseCase(
         mlKitTranslationGateway = mlKitTranslationGateway,
         sourceLanguageProvider = {
             runCatching {
-                io.legado.app.ui.config.translation.TranslationConfig.mlKitSourceLanguage
+                io.legado.app.help.config.TranslationConfig.mlKitSourceLanguage
                     .trim()
                     .takeUnless { it.equals("auto", ignoreCase = true) }
             }.getOrNull()

@@ -15,6 +15,8 @@ import okhttp3.internal.http.receiveHeaders
 import org.chromium.net.UrlRequest
 import org.chromium.net.UrlResponseInfo
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -81,24 +83,40 @@ class CronetCoroutineInterceptor(private val cookieJar: CookieJar) : Interceptor
         suspendCancellableCoroutine<Response> { coroutine ->
 
             val callBack = object : AbsCallBack(request, call, readTimeoutMillis) {
+                private val responseFuture = CompletableFuture<Response>()
+
                 override fun waitForDone(urlRequest: UrlRequest): Response {
-                    TODO("Not yet implemented")
+                    urlRequest.start()
+                    startCheckCancelJob(urlRequest)
+                    val timeoutNanos = mCall.timeout().timeoutNanos()
+                    return if (timeoutNanos > 0L) {
+                        responseFuture.get(timeoutNanos, TimeUnit.NANOSECONDS)
+                    } else {
+                        responseFuture.get()
+                    }
                 }
 
                 override fun onError(error: IOException) {
-                    coroutine.resumeWithException(error)
+                    responseFuture.completeExceptionally(error)
+                    if (coroutine.isActive) {
+                        coroutine.resumeWithException(error)
+                    }
                 }
 
                 override fun onSuccess(response: Response) {
-                    coroutine.resume(response)
+                    responseFuture.complete(response)
+                    if (coroutine.isActive) {
+                        coroutine.resume(response)
+                    }
                 }
 
                 override fun onCanceled(request: UrlRequest?, info: UrlResponseInfo?) {
                     super.onCanceled(request, info)
-                    coroutine.cancel()
+                    responseFuture.cancel(true)
+                    if (coroutine.isActive) {
+                        coroutine.cancel()
+                    }
                 }
-
-
             }
 
             val req = buildRequest(request, callBack)?.also { it.start() }

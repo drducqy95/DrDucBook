@@ -5,7 +5,7 @@ import io.legado.app.domain.model.AppearanceProfile
 import io.legado.app.domain.model.AppearanceTarget
 import io.legado.app.domain.model.IconSlot
 import io.legado.app.domain.model.wallpaperFor
-import io.legado.app.ui.config.themeConfig.ThemeConfig
+import io.legado.app.help.config.ThemeConfig
 import io.legado.app.utils.postEvent
 
 internal object AppearanceThemeAdapter {

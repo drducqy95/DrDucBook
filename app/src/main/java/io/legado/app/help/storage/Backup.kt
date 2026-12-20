@@ -107,6 +107,7 @@ object Backup : KoinComponent {
                 "bookChapters.json",
                 "mediaDownloadTasks.json",
                 "mediaDownloadItems.json",
+                "game_save_slots.json",
             )
             names += BackupArchivePolicy.fullDirectories
         }
@@ -292,6 +293,7 @@ object Backup : KoinComponent {
             writeListToJson(appDb.bookChapterDao.getAll(), "bookChapters.json", backupPath)
             writeListToJson(appDb.mediaDownloadDao.getAllTasks(), "mediaDownloadTasks.json", backupPath)
             writeListToJson(appDb.mediaDownloadDao.getAllItems(), "mediaDownloadItems.json", backupPath)
+            writeListToJson(appDb.gameSaveDao.getAllSlots(), "game_save_slots.json", backupPath)
         }
 
         currentCoroutineContext().ensureActive()

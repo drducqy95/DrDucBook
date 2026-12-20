@@ -57,7 +57,71 @@ class DictZipAndReplaceRuleParityTest {
         input.replace(evil, "x", timeout = 100L)
     }
 
-    private fun writeSyntheticDictZip(target: File, payload: ByteArray, chlen: Int) {
+    @Test
+    fun dictZipReaderSkipsOptionalFnameFcommentAndFhcrcHeaders() {
+        val tmp = File.createTempFile("drduc_fname_test_", ".dict.dz")
+        try {
+            val payload = ("Xin chào thế giới từ điển nén! ").repeat(120).toByteArray(Charsets.UTF_8)
+            writeSyntheticDictZip(
+                target = tmp,
+                payload = payload,
+                chlen = 1024,
+                fname = "star_trungviet.dict",
+                fcomment = "RFC1952 comment",
+                includeFhcrc = true,
+            )
+
+            DictZipReader(tmp).use { reader ->
+                assertEquals(1024, reader.chlen)
+                val slice = reader.read(900L, 600)
+                assertArrayEquals(payload.copyOfRange(900, 1500), slice)
+            }
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    @Test
+    fun replaceRuleSegmentationAndBinaryResultDecodeCorrectly() {
+        val rules = listOf(
+            ReplaceRule(pattern = "alpha", replacement = "beta", isRegex = false),
+            ReplaceRule(pattern = "(\\d+)章", replacement = "Chương $1", isRegex = true),
+            ReplaceRule(pattern = "(foo)", replacement = "@js:result.toUpperCase()", isRegex = true),
+            ReplaceRule(pattern = "gamma", replacement = "delta", isRegex = false),
+        )
+        val segments = partitionReplaceRuleSegments(rules)
+        assertEquals(3, segments.size)
+        assertTrue(segments[0] is ReplaceRuleSegment.RustSpan)
+        assertEquals(2, (segments[0] as ReplaceRuleSegment.RustSpan).rules.size)
+        assertTrue(segments[1] is ReplaceRuleSegment.KotlinRule)
+        assertTrue(segments[2] is ReplaceRuleSegment.RustSpan)
+
+        // Verify `[u32 count][u32 idx...][utf8]` decoding used by compiled Rust handle
+        val textBytes = "beta Chương 12".toByteArray(Charsets.UTF_8)
+        val encoded = ByteArrayOutputStream()
+        fun writeLe32(v: Int) {
+            encoded.write(v and 0xFF)
+            encoded.write((v ushr 8) and 0xFF)
+            encoded.write((v ushr 16) and 0xFF)
+            encoded.write((v ushr 24) and 0xFF)
+        }
+        writeLe32(2)
+        writeLe32(0)
+        writeLe32(1)
+        encoded.write(textBytes)
+        val decoded = DrDucNativeBridge.decodeReplaceApplyResultBinary(encoded.toByteArray())
+        assertEquals("beta Chương 12", decoded?.text)
+        assertArrayEquals(intArrayOf(0, 1), decoded?.matchedIndices)
+    }
+
+    private fun writeSyntheticDictZip(
+        target: File,
+        payload: ByteArray,
+        chlen: Int,
+        fname: String? = null,
+        fcomment: String? = null,
+        includeFhcrc: Boolean = false,
+    ) {
         val chunks = mutableListOf<ByteArray>()
         var offset = 0
         while (offset < payload.size) {
@@ -75,10 +139,14 @@ class DictZipAndReplaceRuleParityTest {
             chunks.add(out.toByteArray())
             offset = end
         }
+        var flags = 0x04 // FEXTRA
+        if (fname != null) flags = flags or 0x08
+        if (fcomment != null) flags = flags or 0x10
+        if (includeFhcrc) flags = flags or 0x02
         val slen = 6 + chunks.size * 2
         val xlen = 4 + slen
         val bos = ByteArrayOutputStream()
-        bos.write(byteArrayOf(0x1f, 0x8b.toByte(), 0x08, 0x04, 0, 0, 0, 0, 0, 0x03))
+        bos.write(byteArrayOf(0x1f, 0x8b.toByte(), 0x08, flags.toByte(), 0, 0, 0, 0, 0, 0x03))
         bos.writeLe16(xlen)
         bos.write(byteArrayOf('R'.code.toByte(), 'A'.code.toByte()))
         bos.writeLe16(slen)
@@ -86,6 +154,17 @@ class DictZipAndReplaceRuleParityTest {
         bos.writeLe16(chlen)
         bos.writeLe16(chunks.size)
         chunks.forEach { bos.writeLe16(it.size) }
+        if (fname != null) {
+            bos.write(fname.toByteArray(Charsets.ISO_8859_1))
+            bos.write(0)
+        }
+        if (fcomment != null) {
+            bos.write(fcomment.toByteArray(Charsets.ISO_8859_1))
+            bos.write(0)
+        }
+        if (includeFhcrc) {
+            bos.writeLe16(0x1234)
+        }
         chunks.forEach { bos.write(it) }
         target.writeBytes(bos.toByteArray())
     }

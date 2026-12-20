@@ -87,6 +87,9 @@ fun OtherConfigScreen(
     var bookshelfAutomationNotify by remember {
         mutableStateOf(BookshelfAutomationConfig.notifyNewChapters)
     }
+    var showWorkspaceGameModule by remember {
+        mutableStateOf(OtherConfig.showWorkspaceGameModule)
+    }
 
     var showFilePicker by remember { mutableStateOf(false) }
     val selectDocTree = rememberLauncherForActivityResult(
@@ -244,6 +247,20 @@ fun OtherConfigScreen(
                         showVbookUnlockCodeDialog = true
                     }
                 )
+            }
+
+            if (com.drducbook.app.BuildConfig.ENABLE_GAME_MODULE) {
+                SplicedColumnGroup(title = "Không gian làm việc (Workspace)") {
+                    SwitchSettingItem(
+                        title = "Hiển thị Tu Chân Giới (Game)",
+                        description = "Hiện hoặc ẩn lối vào Tu Chân Giới trong tab Không gian làm việc. Dữ liệu lưu vẫn được giữ nguyên.",
+                        checked = showWorkspaceGameModule,
+                        onCheckedChange = { enabled ->
+                            showWorkspaceGameModule = enabled
+                            OtherConfig.showWorkspaceGameModule = enabled
+                        },
+                    )
+                }
             }
 
             SplicedColumnGroup(title = stringResource(R.string.send_to_kindle)) {

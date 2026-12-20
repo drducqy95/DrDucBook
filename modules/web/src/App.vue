@@ -23,16 +23,21 @@
         inputmode="numeric"
         maxlength="7"
         placeholder="Mã ghép đôi"
+        :disabled="retryAfterSeconds > 0"
         @keyup.enter="submitPairingCode"
       />
       <p v-if="pairingError" class="pairing-error">{{ pairingError }}</p>
+      <p v-if="retryAfterSeconds > 0" class="pairing-error">
+        Vui lòng thử lại sau {{ retryAfterSeconds }} giây.
+      </p>
       <template #footer>
         <el-button
           type="primary"
           :loading="pairingBusy"
+          :disabled="retryAfterSeconds > 0"
           @click="submitPairingCode"
         >
-          Đồng ý
+          {{ retryAfterSeconds > 0 ? `Chờ ${retryAfterSeconds}s` : 'Đồng ý' }}
         </el-button>
       </template>
     </el-dialog>
@@ -43,6 +48,7 @@
 import type { CSSProperties } from 'vue'
 import {
   computed,
+  onBeforeUnmount,
   onMounted,
   ref,
 } from 'vue'
@@ -52,6 +58,7 @@ import {
   getWebServiceSession,
 } from '@/api/webService'
 import {
+  WEB_SESSION_INVALID_EVENT,
   clearWebSessionToken,
   getWebSessionToken,
 } from '@/api/webSession'
@@ -68,6 +75,8 @@ const pairingRequired = ref(false)
 const pairingCode = ref('')
 const pairingError = ref('')
 const pairingBusy = ref(false)
+const retryAfterSeconds = ref(0)
+let retryTimer: number | null = null
 const serviceName = computed(() => webServiceStore.instance?.serviceName || webServiceStore.instance?.appName || 'DrDucBook')
 
 const backgroundStyle = computed<CSSProperties>(() => ({
@@ -80,20 +89,56 @@ const backgroundStyle = computed<CSSProperties>(() => ({
   '--web-service-background-blur': `${clientBackground.preference.blur}px`,
 }))
 
+const stopRetryTimer = () => {
+  if (retryTimer !== null) {
+    window.clearInterval(retryTimer)
+    retryTimer = null
+  }
+}
+
+const startRetryCountdown = (seconds: number) => {
+  stopRetryTimer()
+  retryAfterSeconds.value = Math.max(1, Math.ceil(seconds))
+  retryTimer = window.setInterval(() => {
+    if (retryAfterSeconds.value <= 1) {
+      retryAfterSeconds.value = 0
+      stopRetryTimer()
+    } else {
+      retryAfterSeconds.value -= 1
+    }
+  }, 1000)
+}
+
+const handleSessionInvalid = () => {
+  pairingError.value = 'Phiên kết nối đã hết hạn. Vui lòng ghép đôi lại.'
+  pairingRequired.value = true
+}
+
 const submitPairingCode = async () => {
+  if (retryAfterSeconds.value > 0) return
   pairingBusy.value = true
   pairingError.value = ''
   try {
     await exchangeWebServicePairingCode(pairingCode.value)
     location.reload()
-  } catch {
-    pairingError.value = 'Mã không đúng, đã hết hạn hoặc đã được sử dụng.'
+  } catch (err: unknown) {
+    const response = (err as { response?: { status?: number; headers?: Record<string, string> } })?.response
+    if (response?.status === 429) {
+      const header = response.headers?.['retry-after'] || response.headers?.['Retry-After']
+      const parsed = Number.parseInt(String(header || '60'), 10)
+      const waitSeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : 60
+      pairingError.value = 'Bạn đã nhập sai quá nhiều lần (HTTP 429).'
+      startRetryCountdown(waitSeconds)
+    } else {
+      pairingError.value = 'Mã không đúng, đã hết hạn hoặc đã được sử dụng.'
+    }
   } finally {
     pairingBusy.value = false
   }
 }
 
 onMounted(async () => {
+  window.addEventListener(WEB_SESSION_INVALID_EVENT, handleSessionInvalid)
   await initializeClientBackground()
   try {
     const instance = await getWebServiceInstance()
@@ -111,6 +156,11 @@ onMounted(async () => {
     }
     if (!webServiceStore.policy) await webServiceStore.loadPolicy()
   } catch {}
+})
+
+onBeforeUnmount(() => {
+  stopRetryTimer()
+  window.removeEventListener(WEB_SESSION_INVALID_EVENT, handleSessionInvalid)
 })
 
 </script>

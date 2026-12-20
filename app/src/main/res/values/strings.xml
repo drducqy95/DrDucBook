@@ -2015,6 +2015,7 @@
     <string name="reader_mode_local_ai">Local AI</string>
     <string name="reader_mode_nmt">NMT</string>
     <string name="reader_mode_rewrite">Rewrite</string>
+    <string name="reader_mode_vbook_translator">VBook</string>
     <string name="quick_dictionary_add">Add to QT dictionary</string>
     <string name="quick_dictionary_raw">Original text</string>
     <string name="quick_dictionary_source_location">Source location</string>

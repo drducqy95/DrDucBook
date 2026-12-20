@@ -49,8 +49,10 @@ class AssetDeliveryImportRepository(
                 when (artifact.id) {
                     ExternalAssetCatalog.nlpMinirbtH288AssetId,
                     ExternalAssetCatalog.llmQwen2505bAssetId,
-                    ExternalAssetCatalog.llmRwkv604bAssetId -> {
-                        if (source.isDirectory) {
+                    ExternalAssetCatalog.llmRwkv604bAssetId,
+                    ExternalAssetCatalog.llmQwen2505bStoryMnnAssetId,
+                    ExternalAssetCatalog.llmSpark17bStoryMnnAssetId -> {
+                        val installedDir = if (source.isDirectory) {
                             io.legado.app.model.nlp.NlpModelImporter.importDirectory(
                                 context = context,
                                 sourceDirectory = source,
@@ -59,12 +61,23 @@ class AssetDeliveryImportRepository(
                         } else {
                             io.legado.app.model.nlp.NlpModelImporter.import(context, Uri.fromFile(source))
                         }
-                        "Đã nhập mô hình NLP/LLM: ${artifact.displayName}"
+                        if (artifact.id == ExternalAssetCatalog.llmQwen2505bStoryMnnAssetId ||
+                            artifact.id == ExternalAssetCatalog.llmSpark17bStoryMnnAssetId
+                        ) {
+                            val configFile = File(installedDir, "config.json")
+                            if (configFile.isFile) {
+                                io.legado.app.help.config.TranslationConfig.localAiModelPath =
+                                    configFile.absolutePath
+                            }
+                            "Đã nhập mô hình MNN-LLM: ${artifact.displayName}"
+                        } else {
+                            "Đã nhập mô hình NLP/LLM: ${artifact.displayName}"
+                        }
                     }
                     else -> {
                         val metadata = localAiEngineGateway.importModel(Uri.fromFile(source).toString())
                             .getOrThrow()
-                        io.legado.app.ui.config.translation.TranslationConfig.localAiModelPath = metadata.path
+                        io.legado.app.help.config.TranslationConfig.localAiModelPath = metadata.path
                         "Đã nhập model AI cục bộ: ${artifact.displayName}"
                     }
                 }

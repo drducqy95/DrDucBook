@@ -3,8 +3,8 @@ package io.legado.app.domain.game.east.engine
 import androidx.compose.runtime.Stable
 import io.legado.app.domain.game.east.model.CultivationSubPath
 import io.legado.app.domain.game.east.model.EastBranch
-import io.legado.app.ui.game.CharacterUi
-import io.legado.app.ui.game.CultivatedKungfuUi
+import io.legado.app.domain.game.core.model.CharacterUi
+import io.legado.app.domain.game.core.model.CultivatedKungfuUi
 
 /**
  * Động Cơ Thẩm Định Tính Tương Thích & Khóa Cứng Đạo Thống (Kungfu Compatibility Engine).

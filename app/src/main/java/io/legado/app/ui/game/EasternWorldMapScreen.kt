@@ -641,6 +641,7 @@ fun EasternWorldMapScreen(
                             onDismiss = { /* Không cho đóng khi đang ở Luân Hồi Điện */ }
                         )
                     }
+                    GameSheet.SaveSlots -> Unit
                 }
             }
         }

@@ -31,6 +31,7 @@ import io.legado.app.data.entities.RssStar
 import io.legado.app.data.entities.RuleSub
 import io.legado.app.data.entities.SearchKeyword
 import io.legado.app.data.entities.Server
+import io.legado.app.data.entities.game.GameSaveSlotEntity
 import io.legado.app.data.entities.SourceBookmarkPreferenceEntity
 import io.legado.app.data.entities.TagGroupRule
 import io.legado.app.data.entities.TxtTocRule
@@ -426,6 +427,9 @@ object Restore : KoinComponent {
                     tempPath = remapMediaPath(item.tempPath),
                 )
             )
+        }
+        fileToListT<GameSaveSlotEntity>(path, "game_save_slots.json")?.takeIf { it.isNotEmpty() }?.let { slots ->
+            appDb.gameSaveDao.upsertAll(slots)
         }
     }
 

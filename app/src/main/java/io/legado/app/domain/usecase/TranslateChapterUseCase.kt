@@ -18,6 +18,7 @@ import io.legado.app.model.translation.HachimiOnnxModelRegistry
 import io.legado.app.domain.gateway.AiPromptPresetGateway
 import io.legado.app.domain.gateway.LocalAiTranslationGateway
 import io.legado.app.domain.gateway.TranslationCacheGateway
+import io.legado.app.domain.gateway.VbookTranslatorGateway
 import io.legado.app.domain.model.CanonicalTranslationMemory
 import io.legado.app.domain.model.MlKitDictionaryEnforcer
 import io.legado.app.domain.model.MlKitGrammarPostProcessor
@@ -78,7 +79,7 @@ import io.legado.app.help.book.BookHelp
 import io.legado.app.help.http.newCallStrResponse
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.http.postForm
-import io.legado.app.ui.config.translation.TranslationConfig
+import io.legado.app.help.config.TranslationConfig
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +105,7 @@ class TranslateChapterUseCase(
     private val translateDynamicUiTextUseCase: TranslateDynamicUiTextUseCase,
     private val translationStoryMemoryUseCase: TranslationStoryMemoryUseCase? = null,
     private val localAiTranslationGateway: LocalAiTranslationGateway? = null,
+    private val vbookTranslatorGateway: VbookTranslatorGateway? = null,
 ) {
 
     data class TranslationProgress(
@@ -308,6 +310,16 @@ class TranslateChapterUseCase(
                         dictionary = dictionaries,
                         config = currentNmtDecodeConfig(),
                     ).text
+                }
+                TranslationConstants.PROVIDER_VBOOK_TRANSLATOR -> {
+                    val gateway = vbookTranslatorGateway
+                        ?: error("VBook Translator gateway is not available")
+                    gateway.translate(
+                        pluginId = TranslationConfig.vbookTranslatorPluginId,
+                        text = source,
+                        sourceLanguage = "auto",
+                        targetLanguage = targetLanguage,
+                    ).getOrThrow()
                 }
                 TranslationConstants.PROVIDER_GOOGLE -> translateWithGoogle(source, targetLanguage)
                     .getOrThrow()
@@ -1598,6 +1610,16 @@ class TranslateChapterUseCase(
                         hanVietResolver = { quickTranslationGateway.hanViet(it, quickPhonetics) },
                     )
                 }
+                TranslationConstants.PROVIDER_VBOOK_TRANSLATOR -> {
+                    val gateway = vbookTranslatorGateway
+                        ?: return Result.failure(IllegalStateException("VBook Translator gateway is not available"))
+                    gateway.translate(
+                        pluginId = TranslationConfig.vbookTranslatorPluginId,
+                        text = sourceContent,
+                        sourceLanguage = book?.getMlKitSourceLanguage() ?: "auto",
+                        targetLanguage = targetLanguage,
+                    )
+                }
                 TranslationConstants.PROVIDER_LOCAL_AI -> runCatching {
                     val gateway = localAiTranslationGateway
                         ?: error("Local AI translation gateway is not available")
@@ -1694,7 +1716,8 @@ class TranslateChapterUseCase(
                     ?: if (provider == TranslationConstants.PROVIDER_LOCAL_AI ||
                         provider == TranslationConstants.PROVIDER_NMT ||
                         provider == TranslationConstants.PROVIDER_QUICK_TRANSLATOR ||
-                        provider == TranslationConstants.PROVIDER_REWRITE
+                        provider == TranslationConstants.PROVIDER_REWRITE ||
+                        provider == TranslationConstants.PROVIDER_VBOOK_TRANSLATOR
                     ) {
                         ContentChunker.restoreLayoutRelaxed(chunk, translated)
                     } else {
@@ -2086,6 +2109,7 @@ class TranslateChapterUseCase(
 
     private suspend fun providerConfigurationRevision(provider: String, book: Book? = null): String = when (provider) {
         TranslationConstants.PROVIDER_NMT -> currentNmtDecodeConfig().toString()
+        TranslationConstants.PROVIDER_VBOOK_TRANSLATOR -> TranslationConfig.vbookTranslatorPluginId.ifBlank { "default" }
         TranslationConstants.PROVIDER_LOCAL_AI -> {
             GSON.toJson(
                 linkedMapOf(

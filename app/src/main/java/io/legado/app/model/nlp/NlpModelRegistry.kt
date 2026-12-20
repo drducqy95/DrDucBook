@@ -89,8 +89,12 @@ class NlpModelRegistry(private val context: Context) {
         const val MINIRBT_H288_ID = ExternalAssetCatalog.nlpMinirbtH288AssetId
         const val QWEN25_05B_ID = ExternalAssetCatalog.llmQwen2505bAssetId
         const val QWEN25_05B_STORY_MNN_ID = ExternalAssetCatalog.llmQwen2505bStoryMnnAssetId
+        const val SPARK_17B_STORY_MNN_ID = ExternalAssetCatalog.llmSpark17bStoryMnnAssetId
         const val RWKV6_04B_ID = ExternalAssetCatalog.llmRwkv604bAssetId
         const val AQUILA_135M_ID = "llm-aquila-135m-onnx"
+
+        fun isMnnLlmModel(modelId: String): Boolean =
+            modelId == QWEN25_05B_STORY_MNN_ID || modelId == SPARK_17B_STORY_MNN_ID
 
         val ALL_DESCRIPTORS = mapOf(
             MINIRBT_H288_ID to NlpModelDescriptor(
@@ -101,7 +105,15 @@ class NlpModelRegistry(private val context: Context) {
                 minRamRequiredMb = 200,
                 recommendedRamMb = 400,
             ),
-                        QWEN25_05B_STORY_MNN_ID to NlpModelDescriptor(
+            SPARK_17B_STORY_MNN_ID to NlpModelDescriptor(
+                id = SPARK_17B_STORY_MNN_ID,
+                displayName = "Spark-X2.6-1.7B Story MNN INT4 (Zh-Vi / OpenCL)",
+                type = NlpModelType.GENERATIVE,
+                requiredFiles = listOf("llm.mnn", "llm.mnn.weight", "config.json", "tokenizer.mtok"),
+                minRamRequiredMb = 1200,
+                recommendedRamMb = 2200,
+            ),
+            QWEN25_05B_STORY_MNN_ID to NlpModelDescriptor(
                 id = QWEN25_05B_STORY_MNN_ID,
                 displayName = "Qwen2.5-0.5B Story MNN INT4 (Legado Zh-Vi / En-Vi)",
                 type = NlpModelType.GENERATIVE,

@@ -111,30 +111,87 @@ data class BookChapter(
                 2 -> displayTitle = ChineseUtils.s2t(displayTitle)
             }
         }
-        if (useReplace && replaceRules != null) kotlin.run {
-            replaceRules.forEach { item ->
-                if (item.pattern.isNotEmpty()) {
-                    try {
-                        val mDisplayTitle = if (item.isRegex) {
-                            displayTitle.replace(
-                                item.regex,
-                                item.replacement,
-                                item.getValidTimeoutMillisecond()
-                            )
-                        } else {
-                            displayTitle.replace(item.pattern, item.replacement)
+        if (useReplace && !replaceRules.isNullOrEmpty()) kotlin.run {
+            val nativeSpans = if (io.legado.app.nativecore.DrDucNativeBridge.isAvailable) {
+                io.legado.app.help.book.partitionReplaceRuleSegments(replaceRules)
+            } else null
+            if (nativeSpans != null) {
+                for (segment in nativeSpans) {
+                    when (segment) {
+                        is io.legado.app.help.book.ReplaceRuleSegment.RustSpan -> {
+                            val payload = io.legado.app.help.book.encodeReplaceRulesBinary(segment.rules)
+                            val rustOut = if (payload != null) {
+                                io.legado.app.nativecore.DrDucNativeBridge.applyReplaceRulesBatch(displayTitle, payload)
+                            } else null
+                            if (rustOut != null) {
+                                if (rustOut.isNotBlank()) displayTitle = rustOut
+                                continue
+                            }
+                            segment.rules.forEach { item ->
+                                try {
+                                    val mDisplayTitle = if (item.isRegex) {
+                                        displayTitle.replace(item.regex, item.replacement, item.getValidTimeoutMillisecond())
+                                    } else {
+                                        displayTitle.replace(item.pattern, item.replacement)
+                                    }
+                                    if (mDisplayTitle.isNotBlank()) displayTitle = mDisplayTitle
+                                } catch (e: RegexTimeoutException) {
+                                    item.isEnabled = false
+                                    appDb.replaceRuleDao.update(item)
+                                } catch (e: CancellationException) {
+                                    return@run
+                                } catch (e: Exception) {
+                                    AppLog.put("${item.name}替换出错\n替换内容\n${displayTitle}", e)
+                                    appCtx.toastOnUi(appCtx.getString(R.string.replace_rule_failed, item.name))
+                                }
+                            }
                         }
-                        if (mDisplayTitle.isNotBlank()) {
-                            displayTitle = mDisplayTitle
+                        is io.legado.app.help.book.ReplaceRuleSegment.KotlinRule -> {
+                            val item = segment.rule
+                            try {
+                                val mDisplayTitle = if (item.isRegex) {
+                                    displayTitle.replace(item.regex, item.replacement, item.getValidTimeoutMillisecond())
+                                } else {
+                                    displayTitle.replace(item.pattern, item.replacement)
+                                }
+                                if (mDisplayTitle.isNotBlank()) displayTitle = mDisplayTitle
+                            } catch (e: RegexTimeoutException) {
+                                item.isEnabled = false
+                                appDb.replaceRuleDao.update(item)
+                            } catch (e: CancellationException) {
+                                return@run
+                            } catch (e: Exception) {
+                                AppLog.put("${item.name}替换出错\n替换内容\n${displayTitle}", e)
+                                appCtx.toastOnUi(appCtx.getString(R.string.replace_rule_failed, item.name))
+                            }
                         }
-                    } catch (e: RegexTimeoutException) {
-                        item.isEnabled = false
-                        appDb.replaceRuleDao.update(item)
-                    } catch (e: CancellationException) {
-                        return@run
-                    } catch (e: Exception) {
-                        AppLog.put("${item.name}替换出错\n替换内容\n${displayTitle}", e)
-                        appCtx.toastOnUi(appCtx.getString(R.string.replace_rule_failed, item.name))
+                    }
+                }
+            } else {
+                replaceRules.forEach { item ->
+                    if (item.pattern.isNotEmpty()) {
+                        try {
+                            val mDisplayTitle = if (item.isRegex) {
+                                displayTitle.replace(
+                                    item.regex,
+                                    item.replacement,
+                                    item.getValidTimeoutMillisecond()
+                                )
+                            } else {
+                                displayTitle.replace(item.pattern, item.replacement)
+                            }
+                            if (mDisplayTitle.isNotBlank()) {
+                                displayTitle = mDisplayTitle
+                            }
+                        } catch (e: RegexTimeoutException) {
+                            item.isEnabled = false
+                            appDb.replaceRuleDao.update(item)
+                        } catch (e: CancellationException) {
+                            return@run
+                        } catch (e: Exception) {
+                            AppLog.put("${item.name}替换出错\n替换内容\n${displayTitle}", e)
+                            appCtx.toastOnUi(appCtx.getString(R.string.replace_rule_failed, item.name))
+                        }
                     }
                 }
             }

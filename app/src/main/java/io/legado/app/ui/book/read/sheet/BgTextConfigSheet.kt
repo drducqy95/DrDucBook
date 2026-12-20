@@ -1,11 +1,15 @@
 package io.legado.app.ui.book.read.sheet
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -13,8 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -27,18 +34,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
+import android.graphics.BitmapFactory
 import com.drducbook.app.R
 import io.legado.app.help.DefaultData
+import io.legado.app.help.config.ReadStyleResolver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.legado.app.ui.book.read.ConfigUpdate
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookStyleConfig
@@ -185,7 +202,107 @@ fun BgTextConfigSheet(
                 },
             )
 
-            // TODO: Add background image grid from assets
+            val context = LocalContext.current
+            val assetBackgrounds by produceState(initialValue = emptyList<String>(), key1 = show) {
+                if (!show) return@produceState
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.assets.list("bg")
+                            ?.filter { name ->
+                                name.endsWith(".jpg", true) ||
+                                    name.endsWith(".jpeg", true) ||
+                                    name.endsWith(".png", true) ||
+                                    name.endsWith(".webp", true)
+                            }
+                            ?.sorted()
+                            .orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+            }
+            if (assetBackgrounds.isNotEmpty()) {
+                val isNight = ReadStyleResolver.isNightTheme()
+                val activeAssetName = if (isNight && styleConfig.bgTypeNight == 1) {
+                    styleConfig.bgStrNight
+                } else if (!isNight && styleConfig.bgType == 1) {
+                    styleConfig.bgStr
+                } else {
+                    null
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AppText(
+                        text = if (isNight) "Ảnh nền tích hợp (Ban đêm)" else "Ảnh nền tích hợp (Ban ngày)",
+                        style = LegadoTheme.typography.labelMedium,
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(assetBackgrounds, key = { it }) { assetName ->
+                            val selected = activeAssetName == assetName
+                            val thumbnail by produceState<ImageBitmap?>(initialValue = null, key1 = assetName) {
+                                value = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
+                                        context.assets.open("bg/$assetName").use { stream ->
+                                            BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
+                                        }
+                                    }.getOrNull()
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .width(64.dp)
+                                    .clickable {
+                                        if (isNight) {
+                                            onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.BgTypeNight(1)))
+                                            onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.BgStrNight(assetName)))
+                                        } else {
+                                            onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.BgType(1)))
+                                            onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.BgStr(assetName)))
+                                        }
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp, 84.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(LegadoTheme.colorScheme.surfaceContainerHighest)
+                                        .border(
+                                            width = if (selected) 2.dp else 1.dp,
+                                            color = if (selected) {
+                                                LegadoTheme.colorScheme.primary
+                                            } else {
+                                                LegadoTheme.colorScheme.outlineVariant
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                        ),
+                                ) {
+                                    thumbnail?.let { bmp ->
+                                        Image(
+                                            bitmap = bmp,
+                                            contentDescription = assetName.substringBeforeLast('.'),
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                                AppText(
+                                    text = assetName.substringBeforeLast('.'),
+                                    style = LegadoTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

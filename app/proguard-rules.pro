@@ -29,6 +29,13 @@
 # 保留Annotation不混淆
 -keepattributes *Annotation*,InnerClasses
 
+# Keep Cultivation Game save snapshot DTOs intact under R8
+-keep class io.legado.app.domain.game.** { *; }
+-keep class io.legado.app.ui.game.*Ui { *; }
+-keep class io.legado.app.ui.game.GameScreenMode { *; }
+-keep class io.legado.app.ui.game.NodeFogState { *; }
+-keep class io.legado.app.data.entities.game.** { *; }
+
 # 避免混淆泛型
 -keepattributes Signature
 

@@ -13,86 +13,109 @@ import java.util.zip.Inflater
  */
 class DictZipReader(val file: File) : AutoCloseable {
 
-    private val raf: RandomAccessFile = RandomAccessFile(file, "r")
     private val rustHandle: Long = DrDucNativeBridge.dictZipOpen(file.absolutePath)
+    private val raf: RandomAccessFile?
     val chlen: Int
     val chcnt: Int
     private val chunkOffsets: LongArray
     private val chunkSizes: IntArray
 
     init {
-        val magic1 = raf.read()
-        val magic2 = raf.read()
-        val method = raf.read()
-        val flags = raf.read()
+        if (rustHandle > 0L) {
+            val meta = DrDucNativeBridge.dictZipMeta(rustHandle)
+            this.raf = null
+            this.chlen = meta?.getOrNull(0) ?: 58982
+            this.chcnt = meta?.getOrNull(1) ?: 0
+            this.chunkOffsets = LongArray(0)
+            this.chunkSizes = IntArray(0)
+        } else {
+            val localRaf = RandomAccessFile(file, "r")
+            try {
+                val magic1 = localRaf.read()
+                val magic2 = localRaf.read()
+                val method = localRaf.read()
+                val flags = localRaf.read()
 
-        if (magic1 != 0x1f || magic2 != 0x8b || method != 8) {
-            throw IllegalArgumentException("Not a valid gzip / dictzip file: ${file.name}")
-        }
-        if ((flags and 4) == 0) {
-            throw IllegalArgumentException("Gzip file does not contain FEXTRA subfields (not dictzip): ${file.name}")
-        }
-
-        // Skip MTIME (4), XFL (1), OS (1)
-        raf.skipBytes(6)
-
-        val xlen = readLittleEndianShort(raf)
-        var extraRead = 0
-        var foundRa = false
-        var parsedChlen = 58982
-        var parsedChcnt = 0
-        var offsets = LongArray(0)
-        var sizes = IntArray(0)
-
-        while (extraRead < xlen) {
-            val si1 = raf.read()
-            val si2 = raf.read()
-            val slen = readLittleEndianShort(raf)
-            extraRead += 4
-
-            if (si1 == 'R'.code && si2 == 'A'.code) {
-                foundRa = true
-                val ver = readLittleEndianShort(raf)
-                parsedChlen = readLittleEndianShort(raf)
-                parsedChcnt = readLittleEndianShort(raf)
-
-                sizes = IntArray(parsedChcnt)
-                val rawSizes = ByteArray(parsedChcnt * 2)
-                raf.readFully(rawSizes)
-                for (i in 0 until parsedChcnt) {
-                    val b0 = rawSizes[i * 2].toInt() and 0xFF
-                    val b1 = rawSizes[i * 2 + 1].toInt() and 0xFF
-                    sizes[i] = b0 or (b1 shl 8)
+                if (magic1 != 0x1f || magic2 != 0x8b || method != 8) {
+                    throw IllegalArgumentException("Not a valid gzip / dictzip file: ${file.name}")
+                }
+                if ((flags and 4) == 0) {
+                    throw IllegalArgumentException("Gzip file does not contain FEXTRA subfields (not dictzip): ${file.name}")
                 }
 
-                val dataStart = raf.filePointer
-                offsets = LongArray(parsedChcnt)
+                // Skip MTIME (4), XFL (1), OS (1)
+                localRaf.skipBytes(6)
+
+                val xlen = readLittleEndianShort(localRaf)
+                var extraRead = 0
+                var foundRa = false
+                var parsedChlen = 58982
+                var parsedChcnt = 0
+                var sizes = IntArray(0)
+
+                while (extraRead < xlen) {
+                    val si1 = localRaf.read()
+                    val si2 = localRaf.read()
+                    val slen = readLittleEndianShort(localRaf)
+                    extraRead += 4
+
+                    if (si1 == 'R'.code && si2 == 'A'.code) {
+                        foundRa = true
+                        readLittleEndianShort(localRaf) // version
+                        parsedChlen = readLittleEndianShort(localRaf)
+                        parsedChcnt = readLittleEndianShort(localRaf)
+
+                        sizes = IntArray(parsedChcnt)
+                        val rawSizes = ByteArray(parsedChcnt * 2)
+                        localRaf.readFully(rawSizes)
+                        for (i in 0 until parsedChcnt) {
+                            val b0 = rawSizes[i * 2].toInt() and 0xFF
+                            val b1 = rawSizes[i * 2 + 1].toInt() and 0xFF
+                            sizes[i] = b0 or (b1 shl 8)
+                        }
+                        val remainingSub = slen - 6 - parsedChcnt * 2
+                        if (remainingSub > 0) {
+                            localRaf.skipBytes(remainingSub)
+                        }
+                        extraRead += slen
+                    } else {
+                        localRaf.skipBytes(slen)
+                        extraRead += slen
+                    }
+                }
+
+                if (!foundRa) {
+                    throw IllegalArgumentException("DictZip FEXTRA 'RA' subfield not found in: ${file.name}")
+                }
+
+                // Skip remaining optional gzip header fields (FNAME, FCOMMENT, FHCRC) per RFC 1952
+                if ((flags and 0x08) != 0) skipCString(localRaf)
+                if ((flags and 0x10) != 0) skipCString(localRaf)
+                if ((flags and 0x02) != 0) localRaf.skipBytes(2)
+
+                val dataStart = localRaf.filePointer
+                val offsets = LongArray(parsedChcnt)
                 var currentPos = dataStart
                 for (i in 0 until parsedChcnt) {
                     offsets[i] = currentPos
                     currentPos += sizes[i]
                 }
-                extraRead += slen
-            } else {
-                raf.skipBytes(slen)
-                extraRead += slen
+
+                this.raf = localRaf
+                this.chlen = parsedChlen
+                this.chcnt = parsedChcnt
+                this.chunkOffsets = offsets
+                this.chunkSizes = sizes
+            } catch (t: Throwable) {
+                runCatching { localRaf.close() }
+                throw t
             }
         }
-
-        if (!foundRa) {
-            throw IllegalArgumentException("DictZip FEXTRA 'RA' subfield not found in: ${file.name}")
-        }
-
-        this.chlen = parsedChlen
-        this.chcnt = parsedChcnt
-        this.chunkOffsets = offsets
-        this.chunkSizes = sizes
     }
 
     /**
      * Reads and decompresses slice at [offset] with length [length] from compressed dictionary.
-     * Temporary memory is allocated only during decompression of the target 32-58KB chunk,
-     * immediately reclaimed by GC without long-term caching in RAM.
+     * Uses Rust's 4-chunk LRU cache when `libdrduc_native.so` is loaded.
      */
     @Synchronized
     fun read(offset: Long, length: Int): ByteArray {
@@ -100,6 +123,7 @@ class DictZipReader(val file: File) : AutoCloseable {
         if (rustHandle > 0L) {
             DrDucNativeBridge.dictZipRead(rustHandle, offset, length)?.let { return it }
         }
+        val localRaf = raf ?: return ByteArray(0)
 
         var firstChunk = (offset / chlen).toInt()
         var offsetInChunk = (offset % chlen).toInt()
@@ -119,9 +143,9 @@ class DictZipReader(val file: File) : AutoCloseable {
                 val cSize = chunkSizes[currentChunk]
                 val cOffset = chunkOffsets[currentChunk]
 
-                raf.seek(cOffset)
+                localRaf.seek(cOffset)
                 val compressedBuf = ByteArray(cSize)
-                raf.readFully(compressedBuf)
+                localRaf.readFully(compressedBuf)
 
                 inflater.reset()
                 inflater.setInput(compressedBuf)
@@ -155,7 +179,14 @@ class DictZipReader(val file: File) : AutoCloseable {
         if (rustHandle > 0L) {
             DrDucNativeBridge.dictZipClose(rustHandle)
         }
-        runCatching { raf.close() }
+        raf?.let { runCatching { it.close() } }
+    }
+
+    private fun skipCString(raf: RandomAccessFile) {
+        while (true) {
+            val b = raf.read()
+            if (b <= 0) return
+        }
     }
 
     private fun readLittleEndianShort(raf: RandomAccessFile): Int {

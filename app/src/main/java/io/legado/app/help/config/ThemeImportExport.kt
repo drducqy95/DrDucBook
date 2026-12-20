@@ -147,6 +147,38 @@ object ThemeImportExport {
         )
     }
 
+    private const val MAX_EMBEDDED_ASSET_BYTES = 15L * 1024L * 1024L
+
+    internal fun readAssetBytes(
+        path: String,
+        contentResolverProvider: () -> android.content.ContentResolver = { appCtx.contentResolver },
+    ): ByteArray? {
+        if (path.isBlank()) return null
+        return if (path.startsWith("content://")) {
+            val uri = Uri.parse(path)
+            contentResolverProvider().openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buf)
+                    if (read < 0) break
+                    total += read
+                    if (total > MAX_EMBEDDED_ASSET_BYTES) return null
+                    out.write(buf, 0, read)
+                }
+                out.toByteArray()
+            }
+        } else {
+            val file = File(path)
+            if (file.exists() && file.isFile && file.length() <= MAX_EMBEDDED_ASSET_BYTES) {
+                file.readBytes()
+            } else {
+                null
+            }
+        }
+    }
+
     /**
      * 将相关的图片、字体资源转换为Base64
      */
@@ -167,13 +199,8 @@ object ThemeImportExport {
         assetPaths.forEach { (key, path) ->
             if (!path.isNullOrBlank()) {
                 try {
-                    val file = if (path.startsWith("content://")) {
-                        null // TODO: 处理 content uri
-                    } else {
-                        File(path)
-                    }
-                    if (file?.exists() == true) {
-                        assets[key] = EncoderUtils.base64Encode(file.readBytes())
+                    readAssetBytes(path)?.let { bytes ->
+                        assets[key] = EncoderUtils.base64Encode(bytes)
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -196,14 +223,9 @@ object ThemeImportExport {
         val pathList = paths.split(",").filter { it.isNotBlank() }
         pathList.forEachIndexed { index, path ->
             try {
-                val file = if (path.startsWith("content://")) {
-                    null
-                } else {
-                    File(path)
-                }
-                if (file?.exists() == true) {
+                readAssetBytes(path)?.let { bytes ->
                     val key = if (pathList.size == 1) keyPrefix else "${keyPrefix}_$index"
-                    assets[key] = EncoderUtils.base64Encode(file.readBytes())
+                    assets[key] = EncoderUtils.base64Encode(bytes)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

@@ -19,7 +19,7 @@ import io.legado.app.model.tts.VieNeuAudioCppTtsEngine
 import io.legado.app.model.tts.VieNeuNanoOnnxEngine
 import io.legado.app.model.tts.ZeroTtsOnnxEngine
 import io.legado.app.model.tts.parseLocalTtsEngine
-import io.legado.app.ui.config.readConfig.ReadConfig
+import io.legado.app.help.config.ReadConfig
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

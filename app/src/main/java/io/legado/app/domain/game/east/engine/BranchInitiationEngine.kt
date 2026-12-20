@@ -3,9 +3,9 @@ package io.legado.app.domain.game.east.engine
 import androidx.compose.runtime.Stable
 import io.legado.app.domain.game.east.model.EastBranch
 import io.legado.app.domain.game.east.model.EastRealm
-import io.legado.app.ui.game.CharacterUi
-import io.legado.app.ui.game.CultivatedKungfuUi
-import io.legado.app.ui.game.ItemGrade
+import io.legado.app.domain.game.core.model.CharacterUi
+import io.legado.app.domain.game.core.model.CultivatedKungfuUi
+import io.legado.app.domain.game.core.model.ItemGrade
 import kotlinx.collections.immutable.persistentListOf
 
 /**

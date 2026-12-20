@@ -11,6 +11,7 @@ enum class ReaderContentMode {
     LOCAL_AI,
     NMT,
     REWRITE,
+    VBOOK_TRANSLATOR,
 }
 
 data class ReaderTranslationCacheIdentity(
@@ -20,6 +21,7 @@ data class ReaderTranslationCacheIdentity(
 
 fun ReaderContentMode.translationCacheIdentity(
     selectedTargetLanguage: String,
+    vbookTranslatorPluginId: String = "",
 ): ReaderTranslationCacheIdentity? = when (this) {
     ReaderContentMode.RAW -> null
     ReaderContentMode.TRANSLATION -> null
@@ -55,15 +57,31 @@ fun ReaderContentMode.translationCacheIdentity(
         provider = TranslationConstants.PROVIDER_REWRITE,
         targetLanguage = TranslationConstants.TARGET_VIETNAMESE,
     )
+    ReaderContentMode.VBOOK_TRANSLATOR -> ReaderTranslationCacheIdentity(
+        provider = if (vbookTranslatorPluginId.isNotBlank()) {
+            "${TranslationConstants.PROVIDER_VBOOK_TRANSLATOR}:$vbookTranslatorPluginId"
+        } else {
+            TranslationConstants.PROVIDER_VBOOK_TRANSLATOR
+        },
+        targetLanguage = selectedTargetLanguage,
+    )
 }
 
 fun ReaderContentMode.displaysTranslationProvider(
     provider: String,
     selectedTargetLanguage: String,
+    vbookTranslatorPluginId: String = "",
 ): Boolean = when (this) {
     ReaderContentMode.TRANSLATION -> TranslationConstants.preferredContentProviders(
         selectedTargetLanguage
     ).any { it.provider == provider }
+    ReaderContentMode.VBOOK_TRANSLATOR -> if (vbookTranslatorPluginId.isNotBlank()) {
+        provider == "${TranslationConstants.PROVIDER_VBOOK_TRANSLATOR}:$vbookTranslatorPluginId" ||
+            provider == TranslationConstants.PROVIDER_VBOOK_TRANSLATOR
+    } else {
+        provider == TranslationConstants.PROVIDER_VBOOK_TRANSLATOR ||
+            provider.startsWith("${TranslationConstants.PROVIDER_VBOOK_TRANSLATOR}:")
+    }
     else -> translationCacheIdentity(selectedTargetLanguage)?.provider == provider
 }
 

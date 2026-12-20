@@ -25,6 +25,7 @@ object DatabaseMigrations {
             migration_105_106, migration_106_107, migration_107_108,
             migration_108_109, migration_109_110, migration_110_111, migration_111_112,
             migration_112_113, migration_113_114, migration_114_115,
+            migration_115_116,
         )
     }
 
@@ -32,6 +33,35 @@ object DatabaseMigrations {
      * P205 Phase 04: Moves legacy one-time full-table cleanup UPDATEs out of
      * AppDatabase.dbCallback.onOpen() so every cold start avoids scanning book_sources/rssSources/httpTTS.
      */
+    /**
+     * P206 Phase 05: Adds persistent multi-slot save table for Cultivation Game module.
+     */
+    private val migration_115_116 = object : Migration(115, 116) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `game_save_slots` (
+                    `slotId` TEXT NOT NULL,
+                    `label` TEXT NOT NULL,
+                    `isAutoSave` INTEGER NOT NULL,
+                    `universeId` TEXT NOT NULL,
+                    `characterName` TEXT NOT NULL,
+                    `realmTitle` TEXT NOT NULL,
+                    `gameYear` INTEGER NOT NULL,
+                    `gameMonth` INTEGER NOT NULL,
+                    `reincarnationCount` INTEGER NOT NULL,
+                    `worldSeed` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
+                    `schemaVersion` INTEGER NOT NULL,
+                    `payloadJson` TEXT NOT NULL,
+                    PRIMARY KEY(`slotId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_game_save_slots_updatedAt` ON `game_save_slots` (`updatedAt`)")
+        }
+    }
+
     private val migration_114_115 = object : Migration(114, 115) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("update book_sources set loginUi = null where loginUi = 'null'")

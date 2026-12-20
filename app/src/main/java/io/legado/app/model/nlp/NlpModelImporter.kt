@@ -87,6 +87,8 @@ object NlpModelImporter {
         }
     }
 
+    private const val MAX_EXTRACTED_BYTES = 4L * 1024L * 1024L * 1024L // 4 GiB zip-bomb guard
+
     private fun extractZipSafely(
         context: Context,
         uri: Uri,
@@ -95,6 +97,8 @@ object NlpModelImporter {
     ) {
         context.contentResolver.openInputStream(uri)?.use { inputStream ->
             ZipInputStream(inputStream.buffered()).use { zis ->
+                var totalExtracted = 0L
+                val buf = ByteArray(DEFAULT_BUFFER_SIZE * 4)
                 var entry = zis.nextEntry
                 while (entry != null) {
                     val entryName = entry.name.replace('\\', '/')
@@ -117,7 +121,15 @@ object NlpModelImporter {
                     } else {
                         outFile.parentFile?.mkdirs()
                         outFile.outputStream().buffered().use { output ->
-                            zis.copyTo(output)
+                            while (true) {
+                                val read = zis.read(buf)
+                                if (read <= 0) break
+                                totalExtracted += read
+                                if (totalExtracted > MAX_EXTRACTED_BYTES) {
+                                    throw IOException("Gói mô hình vượt quá giới hạn giải nén an toàn (4 GiB)")
+                                }
+                                output.write(buf, 0, read)
+                            }
                         }
                     }
                     zis.closeEntry()
@@ -127,7 +139,7 @@ object NlpModelImporter {
         } ?: throw IOException("Không thể đọc tệp gói mô hình từ URI: $uri")
     }
 
-    private fun detectModelId(staging: File, uri: Uri): String {
+    internal fun detectModelId(staging: File, uri: Uri): String {
         val manifestFile = File(staging, "manifest.json")
         if (manifestFile.isFile) {
             val json = runCatching { JSONObject(manifestFile.readText()) }.getOrNull()
@@ -136,9 +148,22 @@ object NlpModelImporter {
             if (id != null) return id
         }
 
+        // Check actual extracted package contents BEFORE URI substring heuristics
+        // so MNN archives are never misclassified as ONNX packages.
+        if (File(staging, "llm.mnn").isFile) {
+            return when {
+                File(staging, "tokenizer.mtok").isFile -> NlpModelRegistry.SPARK_17B_STORY_MNN_ID
+                File(staging, "tokenizer.json").isFile -> NlpModelRegistry.QWEN25_05B_STORY_MNN_ID
+                uri.toString().contains("spark", ignoreCase = true) -> NlpModelRegistry.SPARK_17B_STORY_MNN_ID
+                else -> NlpModelRegistry.QWEN25_05B_STORY_MNN_ID
+            }
+        }
+
         val uriString = uri.toString().lowercase()
         return when {
+            uriString.contains("spark-1.7b") || uriString.contains("spark1.7b") -> NlpModelRegistry.SPARK_17B_STORY_MNN_ID
             uriString.contains("minirbt") || uriString.contains("ner") -> NlpModelRegistry.MINIRBT_H288_ID
+            uriString.contains("qwen25-05b-story-mnn") || uriString.contains("story-mnn") -> NlpModelRegistry.QWEN25_05B_STORY_MNN_ID
             uriString.contains("qwen25") || uriString.contains("qwen2.5") -> NlpModelRegistry.QWEN25_05B_ID
             uriString.contains("rwkv6") || uriString.contains("rwkv-6") -> NlpModelRegistry.RWKV6_04B_ID
             uriString.contains("aquila") -> NlpModelRegistry.AQUILA_135M_ID

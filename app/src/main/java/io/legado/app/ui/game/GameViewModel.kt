@@ -49,9 +49,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.google.gson.reflect.TypeToken
+import io.legado.app.data.entities.game.GameSaveSlotEntity
+import io.legado.app.domain.game.save.GameSaveSnapshotCodec
+import io.legado.app.domain.game.save.GameWorldSaveSnapshot
+import io.legado.app.domain.gateway.GameSaveGateway
+import io.legado.app.domain.gateway.GameSaveSlotMeta
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.util.Random
 
-class GameViewModel : ViewModel() {
+@OptIn(FlowPreview::class)
+class GameViewModel(
+    private val gameSaveGateway: GameSaveGateway? = null,
+) : ViewModel() {
+
+    private var autoSaveArmed = false
 
     private val random = Random()
     private var currentSeed = random.nextLong()
@@ -123,6 +140,10 @@ class GameViewModel : ViewModel() {
 
     private val _effects = MutableSharedFlow<GameEffect>(extraBufferCapacity = 16)
     val effects = _effects.asSharedFlow()
+
+    init {
+        initSavePersistence()
+    }
 
     private fun buildInitialWorldState(
         seed: Long = currentSeed,
@@ -269,6 +290,10 @@ class GameViewModel : ViewModel() {
             is GameIntent.OpenCultivationPanel -> _uiState.update { it.copy(activeSheet = GameSheet.CultivationPanel(intent.tab)) }
             GameIntent.OpenChronicle -> _uiState.update { it.copy(activeSheet = GameSheet.Chronicle) }
             GameIntent.OpenSettings -> _uiState.update { it.copy(activeSheet = GameSheet.Settings) }
+            GameIntent.OpenSaveSlots -> _uiState.update { it.copy(activeSheet = GameSheet.SaveSlots) }
+            is GameIntent.SaveGameToSlot -> saveGameToSlot(intent.slotId, intent.label)
+            is GameIntent.LoadGameFromSlot -> loadGameFromSlot(intent.slotId)
+            is GameIntent.DeleteGameSaveSlot -> deleteGameSaveSlot(intent.slotId)
             is GameIntent.ClickFacility -> clickFacility(intent.facility)
             is GameIntent.ExecuteFacilityAction -> executeFacilityAction(intent.facilityId, intent.actionId)
             GameIntent.EnterCurrentNodeFacilityMap -> switchMapTier(MapTier.LOCAL_FACILITY_LEVEL_4)
@@ -3421,6 +3446,225 @@ class GameViewModel : ViewModel() {
                     innerDemon = newDemon
                 )
             )
+        }
+    }
+
+    private fun initSavePersistence() {
+        val gateway = gameSaveGateway ?: return
+        viewModelScope.launch {
+            gateway.observeSlots().collect { slots ->
+                _uiState.update { it.copy(saveSlots = slots.toImmutableList()) }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                gateway.loadSlot(GameSaveSlotEntity.AUTO_SLOT_ID)
+            }.getOrNull()?.let { saved ->
+                applySnapshotPayload(saved.payloadJson)
+            }
+            autoSaveArmed = true
+        }
+        viewModelScope.launch {
+            _uiState
+                .map { state ->
+                    listOf(
+                        state.gameYear,
+                        state.gameMonth,
+                        state.currentNodeId,
+                        state.character.combatPower,
+                        state.character.spiritStones,
+                        state.inventoryItems.size,
+                        state.journeyLogs.size,
+                        state.screenMode.name,
+                    )
+                }
+                .distinctUntilChanged()
+                .debounce(1_500L)
+                .collect {
+                    if (autoSaveArmed) {
+                        persistToSlot(
+                            slotId = GameSaveSlotEntity.AUTO_SLOT_ID,
+                            label = "Lưu tự động",
+                            isAutoSave = true,
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun buildCurrentSnapshot(): GameWorldSaveSnapshot {
+        val state = _uiState.value
+        val gson = GameSaveSnapshotCodec.gson
+        return GameWorldSaveSnapshot(
+            schemaVersion = GameSaveSlotEntity.CURRENT_SAVE_SCHEMA_VERSION,
+            savedAt = System.currentTimeMillis(),
+            currentSeed = currentSeed,
+            selectedUniverseName = state.selectedUniverse.name,
+            screenModeName = state.screenMode.name,
+            currentNodeId = state.currentNodeId,
+            selectedNodeId = state.selectedNodeId,
+            gameYear = state.gameYear,
+            gameMonth = state.gameMonth,
+            epochName = state.epoch.name,
+            epochTitle = state.epochTitle,
+            epochDescription = state.epochDescription,
+            isFirstReincarnation = state.isFirstReincarnation,
+            samsaraKarmaPoints = state.samsaraKarmaPoints,
+            baseInventoryCapacity = state.baseInventoryCapacity,
+            nodesExploredCount = nodesExploredCount,
+            battlesWonCount = battlesWonCount,
+            breakthroughsAchievedCount = breakthroughsAchievedCount,
+            accumulatedSpiritStones = accumulatedSpiritStones,
+            visitedNodeIds = visitedNodeIds.toList(),
+            revealedNodeIds = revealedNodeIds.toList(),
+            selectedDaoFruitIds = state.selectedDaoFruitIds.toList(),
+            journeyLogs = state.journeyLogs.toList(),
+            playerProfileJson = playerProfile?.let(gson::toJson),
+            worldNpcEntitiesJson = gson.toJson(worldNpcEntities),
+            characterUiJson = gson.toJson(state.character),
+            inventoryItemsJson = gson.toJson(state.inventoryItems.toList()),
+            equippedStorageArtifactJson = state.equippedStorageArtifact?.let(gson::toJson),
+        )
+    }
+
+    private suspend fun persistToSlot(slotId: String, label: String, isAutoSave: Boolean): Boolean {
+        val gateway = gameSaveGateway ?: return false
+        return runCatching {
+            val state = _uiState.value
+            val snapshot = buildCurrentSnapshot()
+            val payloadJson = withContext(Dispatchers.Default) {
+                GameSaveSnapshotCodec.encode(snapshot)
+            }
+            val meta = GameSaveSlotMeta(
+                slotId = slotId,
+                label = label,
+                isAutoSave = isAutoSave,
+                universeId = state.selectedUniverse.name,
+                characterName = state.character.name,
+                realmTitle = state.character.realm.realmName,
+                gameYear = state.gameYear,
+                gameMonth = state.gameMonth,
+                reincarnationCount = if (state.isFirstReincarnation) 1 else 2,
+                worldSeed = currentSeed,
+                updatedAt = snapshot.savedAt,
+                schemaVersion = GameSaveSlotEntity.CURRENT_SAVE_SCHEMA_VERSION,
+            )
+            gateway.saveSlot(meta, payloadJson)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun applySnapshotPayload(payloadJson: String): Boolean {
+        return runCatching {
+            val gson = GameSaveSnapshotCodec.gson
+            val snapshot = GameSaveSnapshotCodec.decode(payloadJson)
+            currentSeed = snapshot.currentSeed
+            worldGeography = OrganicTerrainEngine.createDefaultEasternGeography(currentSeed)
+            rawMapNodes = EastMapGenerator.generateEastWorldMap(currentSeed, worldGeography)
+            rawMapNodesMap = rawMapNodes.associateBy { it.id }
+
+            val npcListType = object : TypeToken<List<GameEntityDomain>>() {}.type
+            worldNpcEntities = gson.fromJson<List<GameEntityDomain>>(snapshot.worldNpcEntitiesJson, npcListType)
+                .orEmpty()
+            playerProfile = snapshot.playerProfileJson?.let {
+                gson.fromJson(it, GeneratedPlayerProfile::class.java)
+            }
+
+            visitedNodeIds.clear()
+            visitedNodeIds.addAll(snapshot.visitedNodeIds)
+            revealedNodeIds.clear()
+            revealedNodeIds.addAll(snapshot.revealedNodeIds)
+            nodesExploredCount = snapshot.nodesExploredCount
+            battlesWonCount = snapshot.battlesWonCount
+            breakthroughsAchievedCount = snapshot.breakthroughsAchievedCount
+            accumulatedSpiritStones = snapshot.accumulatedSpiritStones
+
+            val charUi = gson.fromJson(snapshot.characterUiJson, CharacterUi::class.java)
+                ?: _uiState.value.character
+            val inventoryType = object : TypeToken<List<InventoryItemUi>>() {}.type
+            val inventory = gson.fromJson<List<InventoryItemUi>>(snapshot.inventoryItemsJson, inventoryType)
+                .orEmpty()
+                .toImmutableList()
+            val storageArtifact = snapshot.equippedStorageArtifactJson?.let {
+                gson.fromJson(it, StorageArtifactUi::class.java)
+            }
+            val universe = UniverseType.entries.firstOrNull { it.name == snapshot.selectedUniverseName }
+                ?: UniverseType.EASTERN_ANCIENT
+            val screenMode = GameScreenMode.entries.firstOrNull { it.name == snapshot.screenModeName }
+                ?: GameScreenMode.WORLD_MAP
+            val epoch = EpochType.entries.firstOrNull { it.name == snapshot.epochName }
+                ?: EpochType.NORMAL_BALANCE
+            val nodeId = snapshot.currentNodeId.takeIf { it in rawMapNodesMap }
+                ?: rawMapNodes.firstOrNull()?.id.orEmpty()
+            val npcsHere = worldNpcEntities
+                .filter { it.currentNodeId == nodeId }
+                .map { it.toUi() }
+                .toImmutableList()
+
+            _uiState.update { prev ->
+                prev.copy(
+                    screenMode = screenMode,
+                    selectedUniverse = universe,
+                    character = charUi,
+                    isFirstReincarnation = snapshot.isFirstReincarnation,
+                    gameYear = snapshot.gameYear,
+                    gameMonth = snapshot.gameMonth,
+                    epoch = epoch,
+                    epochTitle = snapshot.epochTitle.ifBlank { prev.epochTitle },
+                    epochDescription = snapshot.epochDescription.ifBlank { prev.epochDescription },
+                    mapNodes = buildMapNodeUis(nodeId, snapshot.selectedNodeId),
+                    geography = worldGeography,
+                    currentNodeId = nodeId,
+                    selectedNodeId = snapshot.selectedNodeId,
+                    npcsAtCurrentNode = npcsHere,
+                    totalWorldNpcCount = worldNpcEntities.size,
+                    journeyLogs = snapshot.journeyLogs.toImmutableList(),
+                    samsaraKarmaPoints = snapshot.samsaraKarmaPoints,
+                    selectedDaoFruitIds = snapshot.selectedDaoFruitIds.toImmutableList(),
+                    baseInventoryCapacity = snapshot.baseInventoryCapacity,
+                    equippedStorageArtifact = storageArtifact,
+                    inventoryItems = inventory,
+                    activeSheet = null,
+                    activeDialog = null,
+                )
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun saveGameToSlot(slotId: String, label: String) {
+        viewModelScope.launch {
+            val ok = persistToSlot(
+                slotId = slotId,
+                label = label,
+                isAutoSave = slotId == GameSaveSlotEntity.AUTO_SLOT_ID,
+            )
+            _effects.tryEmit(
+                GameEffect.ShowToast(
+                    if (ok) "Đã lưu tiến trình vào [$label]." else "Lưu tiến trình thất bại."
+                )
+            )
+        }
+    }
+
+    private fun loadGameFromSlot(slotId: String) {
+        val gateway = gameSaveGateway ?: return
+        viewModelScope.launch {
+            val saved = runCatching { gateway.loadSlot(slotId) }.getOrNull()
+            val ok = saved != null && applySnapshotPayload(saved.payloadJson)
+            _effects.tryEmit(
+                GameEffect.ShowToast(
+                    if (ok) "Đã tải tiến trình từ [${saved!!.meta.label}]." else "Không thể tải ô lưu."
+                )
+            )
+        }
+    }
+
+    private fun deleteGameSaveSlot(slotId: String) {
+        val gateway = gameSaveGateway ?: return
+        viewModelScope.launch {
+            runCatching { gateway.deleteSlot(slotId) }
+            _effects.tryEmit(GameEffect.ShowToast("Đã xóa dữ liệu ô lưu."))
         }
     }
 }

@@ -50,6 +50,7 @@ class LocalAiEngineRepository(
     private val modelMutex = Mutex()
     private var loadedPath: String? = null
     private var nativeHandle: Long = 0L
+    private var mnnNativeHandle: Long = 0L
     private var idleUnloadJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.IO)
 
@@ -62,13 +63,42 @@ class LocalAiEngineRepository(
     }
 
     override val nativeRuntimeAvailable: Boolean
-        get() = LocalAiNativeBridge.isAvailable
+        get() = LocalAiNativeBridge.isAvailable || MnnLlmNativeBridge.isAvailable
+
+    private fun isMnnConfigPath(modelPath: String): Boolean {
+        val file = File(modelPath)
+        val dir = if (file.isDirectory) file else file.parentFile ?: return false
+        return (file.isDirectory || file.name.equals("config.json", ignoreCase = true) ||
+            file.name.equals("llm.mnn", ignoreCase = true)) &&
+            File(dir, "llm.mnn").isFile &&
+            File(dir, "config.json").isFile
+    }
+
+    private fun resolveMnnConfigFile(modelPath: String): File {
+        val file = File(modelPath)
+        val dir = if (file.isDirectory) file else file.parentFile
+            ?: throw LocalAiCorruptedModelException("Không tìm thấy thư mục MNN: $modelPath")
+        val config = File(dir, "config.json")
+        val graph = File(dir, "llm.mnn")
+        val weight = File(dir, "llm.mnn.weight")
+        if (!config.isFile || !graph.isFile || !weight.isFile) {
+            throw LocalAiCorruptedModelException(
+                "Gói mô hình MNN-LLM thiếu tệp bắt buộc (llm.mnn, llm.mnn.weight, config.json) tại ${dir.absolutePath}"
+            )
+        }
+        return config
+    }
 
     override suspend fun inspectModel(modelPath: String): Result<LocalAiModelMetadata> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val (file, version) = requireGguf(modelPath)
-                metadata(file, "", version)
+                if (isMnnConfigPath(modelPath)) {
+                    val config = resolveMnnConfigFile(modelPath)
+                    mnnMetadata(config)
+                } else {
+                    val (file, version) = requireGguf(modelPath)
+                    metadata(file, "", version)
+                }
             }
         }
 
@@ -91,6 +121,17 @@ class LocalAiEngineRepository(
                 }
             }
 
+            fun checkAndAddMnn(dir: File) {
+                if (!dir.isDirectory) return
+                val config = File(dir, "config.json")
+                if (config.isFile && File(dir, "llm.mnn").isFile && File(dir, "llm.mnn.weight").isFile) {
+                    val canonical = config.canonicalPath
+                    if (seenPaths.add(canonical)) {
+                        runCatching { result.add(mnnMetadata(config)) }
+                    }
+                }
+            }
+
             // 1. External files directory
             context.getExternalFilesDir(null)?.let { base ->
                 File(base, "local-ai/models").listFiles()?.forEach { checkAndAdd(it) }
@@ -102,11 +143,17 @@ class LocalAiEngineRepository(
             File(context.filesDir, "local-ai/models").listFiles()?.forEach { checkAndAdd(it) }
             File(context.filesDir, "asset_delivery/local_ai").listFiles()?.forEach { checkAndAdd(it) }
             File(context.filesDir, "external_assets/local_ai").listFiles()?.forEach { checkAndAdd(it) }
+            File(context.filesDir, "models/nlp").listFiles()?.forEach { checkAndAddMnn(it) }
 
             // 3. Current configured model path
-            val currentPath = io.legado.app.ui.config.translation.TranslationConfig.localAiModelPath
+            val currentPath = io.legado.app.help.config.TranslationConfig.localAiModelPath
             if (currentPath.isNotBlank()) {
-                checkAndAdd(File(currentPath))
+                val currentFile = File(currentPath)
+                if (isMnnConfigPath(currentPath)) {
+                    checkAndAddMnn(if (currentFile.isDirectory) currentFile else currentFile.parentFile ?: currentFile)
+                } else {
+                    checkAndAdd(currentFile)
+                }
             }
 
             result.sortedBy { it.name }
@@ -140,6 +187,16 @@ class LocalAiEngineRepository(
 
                 val document = DocumentFile.fromSingleUri(context, uri)
                 val rawName = resolveDisplayName(uri, document)
+                if (rawName.endsWith(".zip", ignoreCase = true) ||
+                    sourceUri.endsWith(".zip", ignoreCase = true)
+                ) {
+                    val installedDir = io.legado.app.model.nlp.NlpModelImporter.import(context, uri)
+                    val configFile = File(installedDir, "config.json")
+                    if (configFile.isFile && File(installedDir, "llm.mnn").isFile) {
+                        return@runCatching mnnMetadata(configFile)
+                    }
+                    error("Gói .zip không chứa mô hình MNN-LLM hợp lệ (thiếu llm.mnn / config.json)")
+                }
                 val cleanName = rawName.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").takeLast(160)
                 val sourceName = if (cleanName.endsWith(".gguf", ignoreCase = true)) cleanName else "$cleanName.gguf"
                 val declaredSize = document?.length()?.takeIf { it > 0 } ?: 0L
@@ -216,7 +273,12 @@ class LocalAiEngineRepository(
         modelPath: String,
         request: AiGenerateRequest,
     ): Flow<AiStreamEvent> = callbackFlow {
-        if (!LocalAiNativeBridge.isAvailable) {
+        val useMnn = isMnnConfigPath(modelPath)
+        if (useMnn && !MnnLlmNativeBridge.isAvailable) {
+            close(IllegalStateException(MnnLlmNativeBridge.loadErrorMessage))
+            return@callbackFlow
+        }
+        if (!useMnn && !LocalAiNativeBridge.isAvailable) {
             close(IllegalStateException(LocalAiNativeBridge.loadErrorMessage))
             return@callbackFlow
         }
@@ -226,30 +288,54 @@ class LocalAiEngineRepository(
             try {
                 kotlinx.coroutines.runBlocking {
                     modelMutex.withLock {
-                        val (file, _) = requireGguf(modelPath)
-                        val profile = runtimeProfile(
-                            request.model.contextWindow.takeIf { it > 0 } ?: DEFAULT_CONTEXT_WINDOW
-                        )
-                        ensureLoaded(file, profile)
-                        val callback = object : LocalAiNativeBridge.Callback {
-                            override fun onToken(text: String) {
-                                trySend(AiStreamEvent.Content(text))
-                            }
+                        if (useMnn) {
+                            val config = resolveMnnConfigFile(modelPath)
+                            ensureMnnLoaded(config)
+                            val callback = object : MnnLlmNativeBridge.Callback {
+                                override fun onToken(text: String) {
+                                    trySend(AiStreamEvent.Content(text))
+                                }
 
-                            override fun isCancelled(): Boolean = cancellationRequested.get()
+                                override fun isCancelled(): Boolean = cancellationRequested.get()
+                            }
+                            MnnLlmNativeBridge.nativeGenerate(
+                                handle = mnnNativeHandle,
+                                roles = request.messages.map { it.role }.toTypedArray(),
+                                contents = request.messages.map { it.content }.toTypedArray(),
+                                maxOutputTokens = request.params.maxOutputTokens ?: 1_024,
+                                temperature = request.params.temperature ?: 0.25f,
+                                topP = request.params.topP ?: 0.85f,
+                                topK = request.params.topK ?: 40,
+                                repetitionPenalty = request.params.repetitionPenalty ?: 1.15f,
+                                callback = callback,
+                            )
+                            if (cancellationRequested.get()) releaseLoadedModel()
+                        } else {
+                            val (file, _) = requireGguf(modelPath)
+                            val profile = runtimeProfile(
+                                request.model.contextWindow.takeIf { it > 0 } ?: DEFAULT_CONTEXT_WINDOW
+                            )
+                            ensureLoaded(file, profile)
+                            val callback = object : LocalAiNativeBridge.Callback {
+                                override fun onToken(text: String) {
+                                    trySend(AiStreamEvent.Content(text))
+                                }
+
+                                override fun isCancelled(): Boolean = cancellationRequested.get()
+                            }
+                            LocalAiNativeBridge.generate(
+                                handle = nativeHandle,
+                                roles = request.messages.map { it.role }.toTypedArray(),
+                                contents = request.messages.map { it.content }.toTypedArray(),
+                                maxOutputTokens = request.params.maxOutputTokens ?: 1_024,
+                                temperature = request.params.temperature ?: 0.7f,
+                                topP = request.params.topP ?: 0.6f,
+                                topK = request.params.topK ?: 20,
+                                repetitionPenalty = request.params.repetitionPenalty ?: 1.05f,
+                                callback = callback,
+                            )
+                            if (cancellationRequested.get()) releaseLoadedModel()
                         }
-                        LocalAiNativeBridge.generate(
-                            handle = nativeHandle,
-                            roles = request.messages.map { it.role }.toTypedArray(),
-                            contents = request.messages.map { it.content }.toTypedArray(),
-                            maxOutputTokens = request.params.maxOutputTokens ?: 1_024,
-                            temperature = request.params.temperature ?: 0.7f,
-                            topP = request.params.topP ?: 0.6f,
-                            topK = request.params.topK ?: 20,
-                            repetitionPenalty = request.params.repetitionPenalty ?: 1.05f,
-                            callback = callback,
-                        )
-                        if (cancellationRequested.get()) releaseLoadedModel()
                     }
                 }
                 scheduleIdleUnload()
@@ -268,7 +354,11 @@ class LocalAiEngineRepository(
         }
         awaitClose {
             cancellationRequested.set(true)
-            LocalAiNativeBridge.cancel()
+            if (useMnn && mnnNativeHandle != 0L) {
+                MnnLlmNativeBridge.nativeCancel(mnnNativeHandle)
+            } else {
+                LocalAiNativeBridge.cancel()
+            }
             worker.interrupt()
         }
     }.buffer(Channel.UNLIMITED).flowOn(Dispatchers.IO)
@@ -277,10 +367,26 @@ class LocalAiEngineRepository(
         modelMutex.withLock {
             idleUnloadJob?.cancel()
             idleUnloadJob = null
-            if (nativeHandle != 0L) LocalAiNativeBridge.free(nativeHandle)
-            nativeHandle = 0L
-            loadedPath = null
+            releaseLoadedModel()
         }
+    }
+
+    private fun ensureMnnLoaded(configFile: File) {
+        if (loadedPath == configFile.absolutePath && mnnNativeHandle != 0L) return
+        releaseLoadedModel()
+        val activityManager = context.getSystemService(ActivityManager::class.java)
+        val memoryInfo = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+        val availMb = memoryInfo.availMem / (1_024L * 1_024L)
+        if (availMb < 350L) {
+            throw LocalAiOutOfMemoryException(
+                "RAM khả dụng quá thấp (${availMb}MB) để nạp mô hình MNN-LLM ${configFile.parentFile?.name}."
+            )
+        }
+        mnnNativeHandle = MnnLlmNativeBridge.nativeLoad(configFile.absolutePath)
+        check(mnnNativeHandle != 0L) {
+            "MNN-LLM không thể nạp mô hình tại ${configFile.absolutePath}."
+        }
+        loadedPath = configFile.absolutePath
     }
 
     private fun ensureLoaded(file: File, profile: LocalAiRuntimeProfile) {
@@ -326,7 +432,35 @@ class LocalAiEngineRepository(
     private fun releaseLoadedModel() {
         if (nativeHandle != 0L) runCatching { LocalAiNativeBridge.free(nativeHandle) }
         nativeHandle = 0L
+        if (mnnNativeHandle != 0L) runCatching { MnnLlmNativeBridge.nativeFree(mnnNativeHandle) }
+        mnnNativeHandle = 0L
         loadedPath = null
+    }
+
+    private fun mnnMetadata(configFile: File): LocalAiModelMetadata {
+        val dir = configFile.parentFile ?: configFile
+        val totalSize = dir.listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: configFile.length()
+        val device = deviceInfo()
+        val catalogMatch = LocalAiModelCatalog.all.firstOrNull {
+            dir.name.contains(it.id, ignoreCase = true) ||
+                it.downloadUrl.endsWith(dir.name)
+        }
+        val contextWin = catalogMatch?.contextWindow ?: DEFAULT_CONTEXT_WINDOW
+        val profile = LocalAiRuntimePlanner.plan(
+            device = device,
+            requestedContextWindow = contextWin,
+        )
+        return LocalAiModelMetadata(
+            name = dir.name,
+            path = configFile.absolutePath,
+            sizeBytes = totalSize,
+            contextWindow = contextWin,
+            runtimeProfile = profile,
+            sha256 = "",
+            primaryAbi = device.primaryAbi,
+            totalMemoryMb = device.totalMemoryMb,
+            ggufVersion = 0,
+        )
     }
 
     private fun runtimeProfile(contextWindow: Int): LocalAiRuntimeProfile {

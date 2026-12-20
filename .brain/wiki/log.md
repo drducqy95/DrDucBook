@@ -167,3 +167,6 @@ _Append-only operation history._
 - `2026-12-19T06:49:22` — CREATE [decision] P205 Decision: Zero Client Secret Leak & Mandatory KtorServer Pairing/Same-Origin → .brain\wiki\decisions\p205-decision-zero-client-secret-leak-mandatory-ktorserver-pairingsame-origin.md
 - `2026-12-19T06:49:23` — CREATE [decision] P205 Decision: PrefDelegate Single Shared Scope & Zero Main-Thread Cold-Start → .brain\wiki\decisions\p205-decision-prefdelegate-single-shared-scope-zero-main-thread-cold-start.md
 - `2026-12-19T06:49:23` — CREATE [entity] Milestone P205: System-Wide Architecture Refactor → .brain\wiki\entities\milestone-p205-system-wide-architecture-refactor.md
+- `2026-12-20T15:09:01` — CREATE [decision] P206: MNN-LLM C++ JNI 16KB Runtime and Multi-Backend Local AI → .brain\wiki\decisions\p206-mnn-llm-c-jni-16kb-runtime-and-multi-backend-local-ai.md
+- `2026-12-20T15:09:03` — CREATE [decision] P206: Room v116 Persistent Multi-Slot Game Saves with Workspace Toggle → .brain\wiki\decisions\p206-room-v116-persistent-multi-slot-game-saves-with-workspace-toggle.md
+- `2026-12-20T15:09:03` — CREATE [entity] Milestone P206 Feature Completion and Zero-Violation Clean Architecture → .brain\wiki\entities\milestone-p206-feature-completion-and-zero-violation-clean-architecture.md

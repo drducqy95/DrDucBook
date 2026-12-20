@@ -8,11 +8,11 @@ import io.legado.app.domain.gateway.BookSearchGateway
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.releaseHtmlData
-import io.legado.app.ui.book.changesource.ChangeSourceConfig
+import io.legado.app.help.config.ChangeSourceConfig
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.model.webBook.WebBook
-import io.legado.app.ui.book.changesource.ObservableSourceConfig
-import io.legado.app.ui.config.otherConfig.OtherConfig
+import io.legado.app.help.config.ObservableSourceConfig
+import io.legado.app.help.config.OtherConfig
 import io.legado.app.utils.internString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +52,7 @@ class ChangeSourceSearchUseCase(
     fun search(
         name: String,
         author: String,
-        scope: io.legado.app.ui.book.search.SearchScope,
+        scope: io.legado.app.help.book.SearchScope,
         oldBook: Book,
         fromReadBookActivity: Boolean,
     ): Flow<ChangeSourceSearchEvent> = flow {

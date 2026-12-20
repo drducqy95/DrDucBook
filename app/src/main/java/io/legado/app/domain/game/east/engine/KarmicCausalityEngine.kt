@@ -1,7 +1,7 @@
 package io.legado.app.domain.game.east.engine
 
 import androidx.compose.runtime.Stable
-import io.legado.app.ui.game.CharacterUi
+import io.legado.app.domain.game.core.model.CharacterUi
 import kotlin.random.Random
 
 /**
