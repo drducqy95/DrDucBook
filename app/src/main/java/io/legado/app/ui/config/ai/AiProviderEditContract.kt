@@ -4,7 +4,9 @@ import androidx.compose.runtime.Stable
 import io.legado.app.domain.model.AiProtocol
 import io.legado.app.domain.model.AiProviderAuthType
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 
 @Stable
 data class AiProviderEditUiState(
@@ -18,12 +20,12 @@ data class AiProviderEditUiState(
     val modelsUrl: String = "",
     val apiKey: String = "",
     val authType: String = AiProviderAuthType.BEARER,
-    val headers: Map<String, String> = emptyMap(),
+    val headers: ImmutableMap<String, String> = persistentMapOf(),
     val chatPath: String = "/chat/completions",
     val responsesPath: String = "/responses",
     val messagesPath: String = "/v1/messages",
     val modelsPath: String? = null,
-    val customHeaders: Map<String, String> = emptyMap(),
+    val customHeaders: ImmutableMap<String, String> = persistentMapOf(),
     val providerModels: ImmutableList<AiProviderModelUi> = persistentListOf(),
     val fallbackModels: ImmutableList<AiProviderModelUi> = persistentListOf(),
     val translationPrompts: ImmutableList<AiProviderPromptUi> = persistentListOf(),

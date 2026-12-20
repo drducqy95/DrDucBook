@@ -49,6 +49,7 @@ import io.legado.app.help.book.upKind
 import io.legado.app.help.book.updateTo
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.coroutine.Coroutine
+import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.lib.webdav.ObjectNotFoundException
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.BookCover
@@ -1409,7 +1410,7 @@ class BookInfoViewModel(
                 _uiState.update {
                     it.copy(
                         readRecordTotalTime = currentReadRecordTotalTime,
-                        readRecordTimelineDays = currentReadRecordTimelineDays
+                        readRecordTimelineDays = currentReadRecordTimelineDays.toImmutableList()
                     )
                 }
             }
@@ -1498,14 +1499,14 @@ class BookInfoViewModel(
                 book = displayBook,
                 hasChapters = currentChapterList.isNotEmpty(),
                 tocLoadFailed = tocLoadFailed,
-                webFiles = currentWebFiles,
+                webFiles = currentWebFiles.toImmutableList(),
                 relatedBooks = (translatedRelatedBooks ?: currentRelatedBooks).toImmutableList(),
-                highlightedTags = translatedHighlightedTags ?: currentHighlightedTags,
-                kindLabels = translatedKindLabels ?: currentKindLabels,
+                highlightedTags = (translatedHighlightedTags ?: currentHighlightedTags).toImmutableList(),
+                kindLabels = (translatedKindLabels ?: currentKindLabels).toImmutableList(),
                 groupNames = currentGroupNames,
                 hasCustomGroup = currentHasCustomGroup,
                 readRecordTotalTime = currentReadRecordTotalTime,
-                readRecordTimelineDays = currentReadRecordTimelineDays,
+                readRecordTimelineDays = currentReadRecordTimelineDays.toImmutableList(),
                 inBookshelf = inBookshelf,
                 bookSource = bookSource?.toBookInfoSourceUi(),
                 isTocLoading = isTocLoading,
@@ -1690,8 +1691,8 @@ class BookInfoViewModel(
             translatedHighlightedTags = translatedHighlights
             _uiState.update {
                 it.copy(
-                    kindLabels = translatedKinds,
-                    highlightedTags = translatedHighlights,
+                    kindLabels = translatedKinds.toImmutableList(),
+                    highlightedTags = translatedHighlights.toImmutableList(),
                 )
             }
 

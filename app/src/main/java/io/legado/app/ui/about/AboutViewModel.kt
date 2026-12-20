@@ -1,11 +1,10 @@
 package io.legado.app.ui.about
 
-import android.app.Application
 import android.net.Uri
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
-import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
 import io.legado.app.help.CrashHandler
 import io.legado.app.help.config.AppConfig
@@ -22,17 +21,25 @@ import io.legado.app.utils.getFile
 import io.legado.app.utils.list
 import io.legado.app.utils.openInputStream
 import io.legado.app.utils.openOutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import splitties.init.appCtx
 import java.io.File
 import java.io.FileFilter
 
-class AboutViewModel(application: Application) : BaseViewModel(application) {
+class AboutViewModel : ViewModel() {
+
+    private val context get() = appCtx
 
     private val _uiState = MutableStateFlow(AboutUiState())
     val uiState: StateFlow<AboutUiState> = _uiState.asStateFlow()
@@ -86,55 +93,77 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
     }
 
     private fun showMdFile(title: String, fileName: String) {
-        execute {
-            String(context.assets.open(fileName).readBytes())
-        }.onSuccess { content ->
-            _uiState.update { it.copy(sheet = AboutSheet.Markdown(title, content)) }
+        viewModelScope.launch {
+            try {
+                val content = withContext(Dispatchers.IO) {
+                    String(context.assets.open(fileName).readBytes())
+                }
+                _uiState.update { it.copy(sheet = AboutSheet.Markdown(title, content)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.put("读取说明文件失败\n${e.localizedMessage}", e)
+            }
         }
     }
 
     private fun showCrashLogs() {
-        execute {
-            loadCrashLogFiles()
-        }.onSuccess { files ->
-            _uiState.update {
-                it.copy(
-                    crashLogFiles = files,
-                    sheet = AboutSheet.CrashLogs
-                )
+        viewModelScope.launch {
+            try {
+                val files = withContext(Dispatchers.IO) { loadCrashLogFiles() }
+                _uiState.update {
+                    it.copy(
+                        crashLogFiles = files.toImmutableList(),
+                        sheet = AboutSheet.CrashLogs
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _effects.tryEmit(AboutEffect.ShowToast(e.localizedMessage ?: ""))
             }
         }
     }
 
     private fun readCrashFile(fileDoc: FileDoc) {
-        execute {
-            String(fileDoc.readBytes())
-        }.onSuccess { content ->
-            _uiState.update { it.copy(sheet = AboutSheet.Markdown(fileDoc.name, content)) }
-        }.onError {
-            _effects.tryEmit(AboutEffect.ShowToast(it.localizedMessage ?: ""))
+        viewModelScope.launch {
+            try {
+                val content = withContext(Dispatchers.IO) { String(fileDoc.readBytes()) }
+                _uiState.update { it.copy(sheet = AboutSheet.Markdown(fileDoc.name, content)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _effects.tryEmit(AboutEffect.ShowToast(e.localizedMessage ?: ""))
+            }
         }
     }
 
     private fun clearCrashLogs() {
-        execute {
-            context.externalCacheDir
-                ?.getFile("crash")
-                ?.let { FileUtils.delete(it, false) }
-            val backupPath = AppConfig.backupPath
-            if (!backupPath.isNullOrEmpty()) {
-                val uri = Uri.parse(backupPath)
-                FileDoc.fromUri(uri, true)
-                    .find("crash")
-                    ?.delete()
-            }
-        }.onError {
-            _effects.tryEmit(AboutEffect.ShowToast(it.localizedMessage ?: ""))
-        }.onFinally {
-            execute {
-                loadCrashLogFiles()
-            }.onSuccess { files ->
-                _uiState.update { it.copy(crashLogFiles = files) }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.externalCacheDir
+                        ?.getFile("crash")
+                        ?.let { FileUtils.delete(it, false) }
+                    val backupPath = AppConfig.backupPath
+                    if (!backupPath.isNullOrEmpty()) {
+                        val uri = Uri.parse(backupPath)
+                        FileDoc.fromUri(uri, true)
+                            .find("crash")
+                            ?.delete()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _effects.tryEmit(AboutEffect.ShowToast(e.localizedMessage ?: ""))
+            } finally {
+                val files = runCatching {
+                    withContext(Dispatchers.IO) { loadCrashLogFiles() }
+                }.getOrNull()
+                if (files != null) {
+                    _uiState.update { it.copy(crashLogFiles = files.toImmutableList()) }
+                }
             }
         }
     }
@@ -157,45 +186,57 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
     }
 
     private fun saveLog() {
-        execute {
-            val backupPath = AppConfig.backupPath ?: run {
-                _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_backup_dir_not_set)))
-                return@execute
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val backupPath = AppConfig.backupPath ?: run {
+                        _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_backup_dir_not_set)))
+                        return@withContext
+                    }
+                    if (!AppConfig.recordLog) {
+                        _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_log_recording_disabled)))
+                        delay(3000)
+                    }
+                    val doc = FileDoc.fromUri(backupPath.toUri(), true)
+                    copyLogs(doc)
+                    copyHeapDump(doc)
+                    _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_saved_to_backup_dir)))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.put("保存日志出错\n${e.localizedMessage}", e, true)
             }
-            if (!AppConfig.recordLog) {
-                _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_log_recording_disabled)))
-                delay(3000)
-            }
-            val doc = FileDoc.fromUri(backupPath.toUri(), true)
-            copyLogs(doc)
-            copyHeapDump(doc)
-            _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_saved_to_backup_dir)))
-        }.onError {
-            AppLog.put("保存日志出错\n${it.localizedMessage}", it, true)
         }
     }
 
     private fun createHeapDump() {
-        execute {
-            val backupPath = AppConfig.backupPath ?: run {
-                _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_backup_dir_not_set)))
-                return@execute
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val backupPath = AppConfig.backupPath ?: run {
+                        _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_backup_dir_not_set)))
+                        return@withContext
+                    }
+                    if (!AppConfig.recordHeapDump) {
+                        _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_heap_dump_recording_disabled)))
+                        delay(3000)
+                    }
+                    _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_heap_dump_creating)))
+                    System.gc()
+                    CrashHandler.doHeapDump(true)
+                    val doc = FileDoc.fromUri(backupPath.toUri(), true)
+                    if (!copyHeapDump(doc)) {
+                        _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_heap_dump_not_found)))
+                    } else {
+                        _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_saved_to_backup_dir)))
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.put("保存堆转储失败\n${e.localizedMessage}", e)
             }
-            if (!AppConfig.recordHeapDump) {
-                _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_heap_dump_recording_disabled)))
-                delay(3000)
-            }
-            _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_heap_dump_creating)))
-            System.gc()
-            CrashHandler.doHeapDump(true)
-            val doc = FileDoc.fromUri(backupPath.toUri(), true)
-            if (!copyHeapDump(doc)) {
-                _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_heap_dump_not_found)))
-            } else {
-                _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_saved_to_backup_dir)))
-            }
-        }.onError {
-            AppLog.put("保存堆转储失败\n${it.localizedMessage}", it)
         }
     }
 

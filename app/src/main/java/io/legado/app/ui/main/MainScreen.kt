@@ -165,6 +165,10 @@ fun MainScreen(
     onNavigateToReadRecord: () -> Unit,
     onNavigateToReadRecordOverview: () -> Unit,
     onNavigateToHighlightTagRule: () -> Unit,
+    onNavigateToReplaceRule: () -> Unit = {},
+    onNavigateToTxtTocRule: () -> Unit = {},
+    onNavigateToDictRule: () -> Unit = {},
+    onNavigateToAllBookmark: () -> Unit = {},
     onNavigateToAbout: () -> Unit,
     onNavigateToQuickDictionary: (projectKey: String, initialText: String) -> Unit,
     onNavigateToTranslation: () -> Unit,
@@ -208,6 +212,10 @@ fun MainScreen(
                 MainEffect.ExitApp -> (context as? ComponentActivity)?.finish()
                 MainEffect.NavigateToReadRecord -> onNavigateToReadRecord()
                 MainEffect.NavigateToHighlightTagRule -> onNavigateToHighlightTagRule()
+                MainEffect.NavigateToReplaceRule -> onNavigateToReplaceRule()
+                MainEffect.NavigateToTxtTocRule -> onNavigateToTxtTocRule()
+                MainEffect.NavigateToDictRule -> onNavigateToDictRule()
+                MainEffect.NavigateToAllBookmark -> onNavigateToAllBookmark()
                 MainEffect.NavigateToAbout -> onNavigateToAbout()
             }
         }

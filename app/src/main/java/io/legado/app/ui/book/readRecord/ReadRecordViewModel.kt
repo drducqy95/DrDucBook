@@ -26,6 +26,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Date
@@ -34,14 +40,14 @@ import java.util.Date
 data class ReadRecordUiState(
     val isLoading: Boolean = true,
     val totalReadTime: Long = 0,
-    val groupedRecords: Map<String, List<ReadRecordDetail>> = emptyMap(),
-    val timelineRecords: Map<String, List<ReadRecordSession>> = emptyMap(),
-    val latestRecords: List<ReadRecord> = emptyList(),
+    val groupedRecords: ImmutableMap<String, List<ReadRecordDetail>> = persistentMapOf(),
+    val timelineRecords: ImmutableMap<String, List<ReadRecordSession>> = persistentMapOf(),
+    val latestRecords: ImmutableList<ReadRecord> = persistentListOf(),
     val selectedDate: LocalDate? = null,
     val searchKey: String? = null,
-    val dailyReadCounts: Map<LocalDate, Int> = emptyMap(),
-    val dailyReadTimes: Map<LocalDate, Long> = emptyMap(),
-    val displayBookLabels: Map<String, ReadRecordBookLabel> = emptyMap(),
+    val dailyReadCounts: ImmutableMap<LocalDate, Int> = persistentMapOf(),
+    val dailyReadTimes: ImmutableMap<LocalDate, Long> = persistentMapOf(),
+    val displayBookLabels: ImmutableMap<String, ReadRecordBookLabel> = persistentMapOf(),
 )
 
 data class ReadRecordBookLabel(
@@ -158,14 +164,14 @@ class ReadRecordViewModel(
         ReadRecordUiState(
             isLoading = false,
             totalReadTime = data.totalReadTime,
-            groupedRecords = filteredDetails.groupBy { it.date },
-            timelineRecords = timelineMap,
-            latestRecords = data.latestRecords,
+            groupedRecords = filteredDetails.groupBy { it.date }.toImmutableMap(),
+            timelineRecords = timelineMap.toImmutableMap(),
+            latestRecords = data.latestRecords.toImmutableList(),
             selectedDate = selectedDate,
             searchKey = searchKey,
-            dailyReadCounts = dailyCounts,
-            dailyReadTimes = dailyTimes,
-            displayBookLabels = displayBookLabels,
+            dailyReadCounts = dailyCounts.toImmutableMap(),
+            dailyReadTimes = dailyTimes.toImmutableMap(),
+            displayBookLabels = displayBookLabels.toImmutableMap(),
         )
     }.stateIn(
         scope = viewModelScope,

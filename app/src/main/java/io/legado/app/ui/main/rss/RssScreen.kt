@@ -87,6 +87,7 @@ fun RssScreen(
     ) -> Unit,
     onOpenRuleSub: () -> Unit,
     onOpenFavorites: () -> Unit,
+    onOpenSourceManage: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,6 +100,7 @@ fun RssScreen(
     val currentOnOpenRead by rememberUpdatedState(onOpenRead)
     val currentOnOpenRuleSub by rememberUpdatedState(onOpenRuleSub)
     val currentOnOpenFavorites by rememberUpdatedState(onOpenFavorites)
+    val currentOnOpenSourceManage by rememberUpdatedState(onOpenSourceManage)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collectLatest { effect ->
@@ -143,7 +145,7 @@ fun RssScreen(
                 }
 
                 RssEffect.OpenSourceManage -> {
-                    currentContext.startActivity<RssSourceActivity>()
+                    currentOnOpenSourceManage?.invoke() ?: currentContext.startActivity<RssSourceActivity>()
                 }
             }
         }

@@ -260,6 +260,23 @@ data object MainRouteHighlightTagRule : MainRoute
 @Serializable
 data object MainRouteAbout : MainRoute
 
+@Serializable
+data object MainRouteAllBookmark : MainRoute
+
+@Serializable
+data object MainRouteTxtTocRule : MainRoute
+
+@Serializable
+data object MainRouteDictRule : MainRoute
+
+@Serializable
+data object MainRouteRssSource : MainRoute
+
+@Serializable
+data class MainRouteBookStoryMemory(
+    val bookUrl: String,
+) : MainRoute
+
 object MainRouteConst {
     const val ROUTE_MAIN = "main"
     const val ROUTE_DOWNLOADS = "downloads"
@@ -316,4 +333,9 @@ object MainRouteConst {
     const val ROUTE_READ_RECORD_OVERVIEW = "read_record_overview"
     const val ROUTE_ABOUT = "about"
     const val ROUTE_BOOK_SOURCE_HUB = "book_source_hub"
+    const val ROUTE_ALL_BOOKMARK = "book/bookmark/all"
+    const val ROUTE_TXT_TOC_RULE = "book/toc/rule"
+    const val ROUTE_DICT_RULE = "dict/rule"
+    const val ROUTE_RSS_SOURCE = "rss/source"
+    const val ROUTE_BOOK_STORY_MEMORY = "translation/story_memory"
 }

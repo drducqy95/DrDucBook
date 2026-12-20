@@ -15,6 +15,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
+data class RssSourceContextRow(
+    val sourceUrl: String,
+    val sourceName: String,
+    val sourceGroup: String?,
+    val sourceIcon: String,
+    val loginUrl: String?,
+    val sortUrl: String?,
+    val searchUrl: String?,
+    val enabled: Boolean,
+    val customOrder: Int,
+)
+
 @Dao
 interface RssSourceDao {
 
@@ -32,6 +44,13 @@ interface RssSourceDao {
 
     @Query("SELECT * FROM rssSources order by customOrder")
     fun flowAll(): Flow<List<RssSource>>
+
+    @Query(
+        """SELECT sourceUrl, sourceName, sourceGroup, sourceIcon, loginUrl, sortUrl, searchUrl, enabled, customOrder
+        FROM rssSources
+        ORDER BY customOrder"""
+    )
+    fun flowSourceContextCandidates(): Flow<List<RssSourceContextRow>>
 
     @Query(
         """SELECT * FROM rssSources

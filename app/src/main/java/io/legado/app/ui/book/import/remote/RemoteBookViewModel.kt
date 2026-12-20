@@ -23,6 +23,12 @@ import io.legado.app.model.remote.RemoteBookWebDav
 import io.legado.app.ui.config.importBookConfig.ImportBookConfig
 import io.legado.app.ui.widget.components.list.InteractionState
 import io.legado.app.ui.widget.components.list.ListUiState
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import io.legado.app.ui.widget.components.list.SelectableItem
 import io.legado.app.utils.AlphanumComparator
 import io.legado.app.utils.ArchiveUtils
@@ -62,14 +68,14 @@ data class RemoteBookItemUi(
 
 @Immutable
 data class RemoteBookUiState(
-    override val items: List<RemoteBookItemUi> = emptyList(),
-    override val selectedIds: Set<Any> = emptySet(),
+    override val items: ImmutableList<RemoteBookItemUi> = persistentListOf(),
+    override val selectedIds: ImmutableSet<Any> = persistentSetOf(),
     override val searchKey: String = "",
     val interaction: InteractionState = InteractionState(isLoading = true),
     val navigation: NavigationState = NavigationState(),
     val sortKey: RemoteBookSort = RemoteBookSort.Default,
     val sortAscending: Boolean = false,
-    val servers: List<Server> = emptyList(),
+    val servers: ImmutableList<Server> = persistentListOf(),
     val selectedServerId: Long = ImportBookConfig.remoteServerId
 ) : ListUiState<RemoteBookItemUi> {
     override val isSearch: Boolean get() = interaction.isSearchMode
@@ -191,8 +197,8 @@ class RemoteBookViewModel(
                     formattedSize = ConvertUtils.formatFileSize(book.size),
                     formattedDate = AppConst.dateFormat.format(book.lastModify)
                 )
-            },
-            selectedIds = state.selectedIds,
+            }.toImmutableList(),
+            selectedIds = state.selectedIds.toImmutableSet(),
             searchKey = state.searchKey,
             interaction = state.interaction,
             navigation = NavigationState(
@@ -201,7 +207,7 @@ class RemoteBookViewModel(
             ),
             sortKey = state.sortKey,
             sortAscending = state.sortAscending,
-            servers = servers,
+            servers = servers.toImmutableList(),
             selectedServerId = state.selectedServerId
         )
     }.flowOn(Dispatchers.Default)

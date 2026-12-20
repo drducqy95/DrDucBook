@@ -117,6 +117,14 @@ class MainViewModel(
 
             PrefClickEvent.OpenHighlightTagRule -> _effects.tryEmit(MainEffect.NavigateToHighlightTagRule)
 
+            PrefClickEvent.OpenReplaceRule -> _effects.tryEmit(MainEffect.NavigateToReplaceRule)
+
+            PrefClickEvent.OpenTxtTocRule -> _effects.tryEmit(MainEffect.NavigateToTxtTocRule)
+
+            PrefClickEvent.OpenDictRule -> _effects.tryEmit(MainEffect.NavigateToDictRule)
+
+            PrefClickEvent.OpenAllBookmark -> _effects.tryEmit(MainEffect.NavigateToAllBookmark)
+
             PrefClickEvent.OpenAbout -> _effects.tryEmit(MainEffect.NavigateToAbout)
 
             else -> Unit
@@ -137,6 +145,10 @@ sealed interface MainEffect {
     data object ExitApp : MainEffect
     data object NavigateToReadRecord : MainEffect
     data object NavigateToHighlightTagRule : MainEffect
+    data object NavigateToReplaceRule : MainEffect
+    data object NavigateToTxtTocRule : MainEffect
+    data object NavigateToDictRule : MainEffect
+    data object NavigateToAllBookmark : MainEffect
     data object NavigateToAbout : MainEffect
 }
 

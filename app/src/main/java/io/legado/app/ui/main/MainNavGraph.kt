@@ -50,7 +50,17 @@ import io.legado.app.ui.authoring.ebook.EbookPreviewRouteScreen
 import io.legado.app.ui.authoring.writing.WritingRouteScreen
 import io.legado.app.ui.translation.batch.BatchTranslationRouteScreen
 import io.legado.app.ui.game.GameHubScreen
+import io.legado.app.ui.book.toc.rule.TxtRuleRouteScreen
+import io.legado.app.ui.dict.rule.DictRuleRouteScreen
+import io.legado.app.ui.replace.ReplaceEditRoute
+import io.legado.app.ui.replace.ReplaceRuleRoute
+import io.legado.app.ui.replace.ReplaceRuleRouteScreen
+import io.legado.app.ui.replace.edit.ReplaceEditRouteScreen
+import io.legado.app.ui.replace.edit.ReplaceEditViewModel
+import io.legado.app.ui.rss.source.manage.RssSourceScreen
+import io.legado.app.ui.translation.memory.BookStoryMemoryRouteScreen
 import io.legado.app.ui.translation.memory.StoryWikiRouteScreen
+import io.legado.app.ui.book.bookmark.AllBookmarkScreen
 import io.legado.app.ui.book.cache.manage.BookCacheManageRouteScreen
 import io.legado.app.ui.book.entity.EntityAnalyzerRouteScreen
 import io.legado.app.ui.book.explore.ExploreShowIntent
@@ -280,6 +290,18 @@ fun MainActivity.mainEntryProvider(
             },
             onNavigateToHighlightTagRule = {
                 onNavigateToRoute(MainRouteHighlightTagRule)
+            },
+            onNavigateToReplaceRule = {
+                onNavigateToRoute(ReplaceRuleRoute)
+            },
+            onNavigateToTxtTocRule = {
+                onNavigateToRoute(MainRouteTxtTocRule)
+            },
+            onNavigateToDictRule = {
+                onNavigateToRoute(MainRouteDictRule)
+            },
+            onNavigateToAllBookmark = {
+                onNavigateToRoute(MainRouteAllBookmark)
             },
             onNavigateToAbout = {
                 onNavigateToRoute(MainRouteAbout)
@@ -906,6 +928,7 @@ fun MainActivity.mainEntryProvider(
             },
             onOpenFavorites = { onNavigateToRoute(MainRouteRssFavorites) },
             onOpenRuleSub = { onNavigateToRoute(MainRouteRuleSub) },
+            onOpenSourceManage = { onNavigateToRoute(MainRouteRssSource) },
         )
     }
 
@@ -1094,6 +1117,9 @@ fun MainActivity.mainEntryProvider(
             onNavigateToExploreShow = { title, sourceUrl, exploreUrl ->
                 onNavigateToRoute(MainRouteExploreShow(title, sourceUrl, exploreUrl))
             },
+            onOpenStoryMemory = { bookUrl ->
+                onNavigateToRoute(MainRouteBookStoryMemory(bookUrl))
+            },
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = LocalNavAnimatedContentScope.current,
             sharedCoverKey = route.sharedCoverKey ?: bookCoverSharedElementKey(route.bookUrl),
@@ -1266,6 +1292,58 @@ fun MainActivity.mainEntryProvider(
         AboutScreen(
             state = viewModel.uiState.collectAsStateWithLifecycle().value,
             onIntent = viewModel::onIntent,
+            onBack = { onNavigateBack() },
+        )
+    }
+
+    entry<MainRouteAllBookmark> {
+        AllBookmarkScreen(onBack = { onNavigateBack() })
+    }
+
+    entry<MainRouteTxtTocRule> {
+        TxtRuleRouteScreen(onBackClick = { onNavigateBack() })
+    }
+
+    entry<MainRouteDictRule> {
+        DictRuleRouteScreen(onBackClick = { onNavigateBack() })
+    }
+
+    entry<ReplaceRuleRoute> {
+        ReplaceRuleRouteScreen(
+            onBackClick = { onNavigateBack() },
+            onNavigateToEdit = { editRoute -> onNavigateToRoute(editRoute) },
+        )
+    }
+
+    entry<ReplaceEditRoute> { route ->
+        val viewModel: ReplaceEditViewModel = koinViewModel(
+            key = "replace_edit_${route.sessionId}"
+        ) { parametersOf(route) }
+        ReplaceEditRouteScreen(
+            viewModel = viewModel,
+            onBack = { onNavigateBack() },
+            onSaveSuccess = { onNavigateBack() },
+        )
+    }
+
+    entry<MainRouteRssSource> {
+        val context = LocalContext.current
+        RssSourceScreen(
+            onBackClick = { onNavigateBack() },
+            onEditSource = { source ->
+                context.startActivity<RssSourceEditActivity> {
+                    putExtra("sourceUrl", source.sourceUrl)
+                }
+            },
+            onAddSource = {
+                context.startActivity<RssSourceEditActivity>()
+            },
+        )
+    }
+
+    entry<MainRouteBookStoryMemory> { route ->
+        BookStoryMemoryRouteScreen(
+            bookUrl = route.bookUrl,
             onBack = { onNavigateBack() },
         )
     }

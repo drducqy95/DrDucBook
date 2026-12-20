@@ -68,12 +68,8 @@ import io.legado.app.ui.account.AccountAuthSheetMode
 import io.legado.app.ui.account.AccountEffect
 import io.legado.app.ui.account.AccountIntent
 import io.legado.app.ui.account.AccountViewModel
-import io.legado.app.ui.book.bookmark.AllBookmarkActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
-import io.legado.app.ui.book.toc.rule.TxtTocRuleActivity
-import io.legado.app.ui.dict.rule.DictRuleActivity
 import io.legado.app.ui.file.FileManageActivity
-import io.legado.app.ui.replace.ReplaceRuleActivity
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.AppTextField
@@ -223,29 +219,17 @@ fun MyScreen(
                 ClickableSettingItem(
                     title = stringResource(R.string.replace_purify),
                     imageVector = Icons.Default.FindReplace,
-                    onClick = {
-                        onNavigate(
-                            PrefClickEvent.StartActivity(ReplaceRuleActivity::class.java)
-                        )
-                    }
+                    onClick = { onNavigate(PrefClickEvent.OpenReplaceRule) }
                 )
                 ClickableSettingItem(
                     title = stringResource(R.string.txt_toc_rule),
                     imageVector = Icons.AutoMirrored.Filled.Rule,
-                    onClick = {
-                        onNavigate(
-                            PrefClickEvent.StartActivity(TxtTocRuleActivity::class.java)
-                        )
-                    }
+                    onClick = { onNavigate(PrefClickEvent.OpenTxtTocRule) }
                 )
                 ClickableSettingItem(
                     title = stringResource(R.string.dict_rule),
                     imageVector = Icons.AutoMirrored.Filled.LibraryBooks,
-                    onClick = {
-                        onNavigate(
-                            PrefClickEvent.StartActivity(DictRuleActivity::class.java)
-                        )
-                    }
+                    onClick = { onNavigate(PrefClickEvent.OpenDictRule) }
                 )
                 ClickableSettingItem(
                     title = stringResource(R.string.highlight_tag_config),
@@ -260,9 +244,7 @@ fun MyScreen(
                 ClickableSettingItem(
                     title = stringResource(R.string.bookmark),
                     imageVector = Icons.Default.Bookmark,
-                    onClick = {
-                        onNavigate(PrefClickEvent.StartActivity(AllBookmarkActivity::class.java))
-                    }
+                    onClick = { onNavigate(PrefClickEvent.OpenAllBookmark) }
                 )
                 ClickableSettingItem(
                     title = stringResource(R.string.read_record),

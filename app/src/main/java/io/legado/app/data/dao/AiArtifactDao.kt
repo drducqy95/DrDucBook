@@ -7,11 +7,54 @@ import androidx.room.Query
 import io.legado.app.data.entities.AiArtifact
 import kotlinx.coroutines.flow.Flow
 
+data class AiArtifactSummary(
+    val id: String,
+    val taskType: String,
+    val bookUrl: String,
+    val chapterIndex: Int?,
+    val contentHash: String,
+    val promptHash: String,
+    val modelProfileId: String,
+    val status: Int,
+    val errorMessage: String?,
+    val schemaVersion: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
 @Dao
 interface AiArtifactDao {
 
     @Query("select * from ai_artifacts where bookUrl = :bookUrl and taskType = :taskType order by chapterIndex, updatedAt desc")
     fun observeBookArtifacts(bookUrl: String, taskType: String): Flow<List<AiArtifact>>
+
+    @Query(
+        """
+        select id, taskType, bookUrl, chapterIndex, contentHash, promptHash, modelProfileId, status, errorMessage, schemaVersion, createdAt, updatedAt
+        from ai_artifacts
+        where bookUrl = :bookUrl and taskType = :taskType
+        order by chapterIndex, updatedAt desc
+        """
+    )
+    fun observeBookArtifactSummaries(bookUrl: String, taskType: String): Flow<List<AiArtifactSummary>>
+
+    @Query(
+        """
+        select id, taskType, bookUrl, chapterIndex, contentHash, promptHash, modelProfileId, status, errorMessage, schemaVersion, createdAt, updatedAt
+        from ai_artifacts
+        where (:bookUrl is null or bookUrl = :bookUrl)
+          and (:taskType is null or taskType = :taskType)
+          and (:chapterIndex is null or chapterIndex = :chapterIndex)
+        order by updatedAt desc
+        limit :limit
+        """
+    )
+    suspend fun queryArtifactSummaries(
+        bookUrl: String?,
+        taskType: String?,
+        chapterIndex: Int?,
+        limit: Int
+    ): List<AiArtifactSummary>
 
     @Query(
         """

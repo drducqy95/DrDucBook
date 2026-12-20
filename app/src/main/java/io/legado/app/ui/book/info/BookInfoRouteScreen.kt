@@ -66,6 +66,7 @@ fun BookInfoRouteScreen(
     onOpenMediaPlayer: (bookUrl: String, chapterIndex: Int?) -> Unit = { _, _ -> },
     onNavigateToBookInfo: (name: String?, author: String?, bookUrl: String, origin: String?, coverPath: String?) -> Unit = { _, _, _, _, _ -> },
     onNavigateToExploreShow: (title: String?, sourceUrl: String, exploreUrl: String?) -> Unit = { _, _, _ -> },
+    onOpenStoryMemory: ((String) -> Unit)? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     sharedCoverKey: String? = null,
@@ -181,7 +182,7 @@ fun BookInfoRouteScreen(
                 }
 
                 is BookInfoEffect.OpenStoryMemory -> {
-                    activity.startActivity(
+                    onOpenStoryMemory?.invoke(effect.bookUrl) ?: activity.startActivity(
                         BookStoryMemoryActivity.createIntent(activity, effect.bookUrl)
                     )
                 }

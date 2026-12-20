@@ -13,6 +13,7 @@ import io.legado.app.domain.usecase.GetChapterContentUseCase
 import io.legado.app.ui.book.search.SearchScope
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,8 +57,8 @@ class ChangeChapterSourceViewModel(
                 scopeState = ScopeUiState(
                     isAll = searchScope.isAll(),
                     isSource = searchScope.isSource(),
-                    displayNames = searchScope.displayNames,
-                    sourceUrls = searchScope.sourceUrls
+                    displayNames = searchScope.displayNames.toImmutableList(),
+                    sourceUrls = searchScope.sourceUrls.toImmutableList()
                 )
             )
         }
@@ -375,7 +376,7 @@ class ChangeChapterSourceViewModel(
         _uiState.update {
             it.copy(
                 searchResults = filtered.sortedWith(comparator).toImmutableList(),
-                bookMap = bookMap.toMap()
+                bookMap = bookMap.toImmutableMap()
             )
         }
     }
@@ -463,8 +464,8 @@ class ChangeChapterSourceViewModel(
                 scopeState = ScopeUiState(
                     isAll = searchScope.isAll(),
                     isSource = searchScope.isSource(),
-                    displayNames = searchScope.displayNames,
-                    sourceUrls = searchScope.sourceUrls
+                    displayNames = searchScope.displayNames.toImmutableList(),
+                    sourceUrls = searchScope.sourceUrls.toImmutableList()
                 )
             )
         }

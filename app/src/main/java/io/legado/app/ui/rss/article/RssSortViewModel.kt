@@ -1,9 +1,9 @@
 package io.legado.app.ui.rss.article
 
 import com.drducbook.app.R
-import android.app.Application
 import androidx.lifecycle.MutableLiveData
-import io.legado.app.base.BaseViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.entities.RssReadRecord
@@ -14,9 +14,13 @@ import io.legado.app.utils.GSONStrict
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.isJsonObject
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
-class RssSortViewModel(application: Application) : BaseViewModel(application) {
+class RssSortViewModel : ViewModel() {
     var url: String? = null
     var rssSource: RssSource? = null
     val titleLiveData = MutableLiveData<String>()
@@ -71,14 +75,14 @@ class RssSortViewModel(application: Application) : BaseViewModel(application) {
             } else {
                 it.articleStyle = 0
             }
-            execute {
+            viewModelScope.launch(IO) {
                 appDb.rssSourceDao.update(it)
             }
         }
     }
 
     fun read(rssArticle: RssArticle) {
-        execute {
+        viewModelScope.launch(IO) {
             val rssReadRecord = RssReadRecord(
                 record = rssArticle.link,
                 title = rssArticle.title,
@@ -89,7 +93,7 @@ class RssSortViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun clearArticles() {
-        execute {
+        viewModelScope.launch(IO) {
             url?.let {
                 appDb.rssArticleDao.delete(it)
             }
@@ -114,19 +118,25 @@ class RssSortViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun deleteAllRecord() {
-        execute {
+        viewModelScope.launch(IO) {
             appDb.rssReadRecordDao.deleteAllRecord()
         }
     }
 
     fun updateRssSourceRedirectPolicy(sourceUrl: String, redirectPolicy: String) {
-        execute {
-            appDb.rssSourceDao.updateRedirectPolicy(sourceUrl, redirectPolicy)
-            rssSource?.redirectPolicy = redirectPolicy
-        }.onError {
-            appCtx.toastOnUi(
-                appCtx.getString(R.string.save_failed_with_error, it.localizedMessage)
-            )
+        viewModelScope.launch {
+            try {
+                withContext(IO) {
+                    appDb.rssSourceDao.updateRedirectPolicy(sourceUrl, redirectPolicy)
+                    rssSource?.redirectPolicy = redirectPolicy
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                appCtx.toastOnUi(
+                    appCtx.getString(R.string.save_failed_with_error, e.localizedMessage)
+                )
+            }
         }
     }
 }

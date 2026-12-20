@@ -13,14 +13,44 @@ data class BranchCount(
     val cnt: Int
 )
 
+data class AiChatConversationSummary(
+    val id: String,
+    val title: String,
+    val updatedAt: Long,
+)
+
+data class AiChatMessageSummary(
+    val id: String,
+    val conversationId: String,
+    val role: String,
+    val createdAt: Long,
+    val branchIndex: Int,
+    val isSelected: Boolean,
+    val parentMessageId: String?,
+    val thinkingDuration: Int,
+)
+
 @Dao
 interface AiChatDao {
 
     @Query("SELECT * FROM ai_chat_conversations ORDER BY updatedAt DESC")
     fun observeConversations(): Flow<List<AiChatConversation>>
 
+    @Query("SELECT id, title, updatedAt FROM ai_chat_conversations ORDER BY updatedAt DESC")
+    fun observeConversationSummaries(): Flow<List<AiChatConversationSummary>>
+
     @Query("SELECT * FROM ai_chat_messages WHERE conversationId = :conversationId ORDER BY createdAt ASC")
     fun observeMessages(conversationId: String): Flow<List<AiChatMessage>>
+
+    @Query(
+        """
+        SELECT id, conversationId, role, createdAt, branchIndex, isSelected, parentMessageId, thinkingDuration
+        FROM ai_chat_messages
+        WHERE conversationId = :conversationId
+        ORDER BY createdAt ASC
+        """
+    )
+    fun observeMessageSummaries(conversationId: String): Flow<List<AiChatMessageSummary>>
 
     /** Observe only the selected branch path for display */
     @Query("SELECT * FROM ai_chat_messages WHERE conversationId = :conversationId AND isSelected = 1 ORDER BY createdAt ASC")

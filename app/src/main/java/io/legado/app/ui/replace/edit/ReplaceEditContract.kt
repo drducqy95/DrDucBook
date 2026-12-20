@@ -1,6 +1,8 @@
 package io.legado.app.ui.replace.edit
 
 import androidx.compose.runtime.Stable
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Stable
 data class ReplaceEditUiState(
@@ -15,7 +17,7 @@ data class ReplaceEditUiState(
     val scopeContent: Boolean = false,
     val excludeScope: String = "",
     val timeout: String = "3000",
-    val allGroups: List<String> = emptyList(),
+    val allGroups: ImmutableList<String> = persistentListOf(),
     val showGroupDialog: Boolean = false,
     val activeField: ActiveField = ActiveField.None
 )

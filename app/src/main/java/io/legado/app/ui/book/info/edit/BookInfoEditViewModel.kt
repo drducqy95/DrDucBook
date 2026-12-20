@@ -6,6 +6,9 @@ import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.BookType
@@ -54,9 +57,9 @@ data class BookInfoEditUiState(
     val coverUrl: String? = null,
     val intro: String? = null,
     val remark: String? = null,
-    val sourceKindList: List<String> = emptyList(),
-    val kindList: List<String> = emptyList(),
-    val originalKindList: List<String> = emptyList(),
+    val sourceKindList: ImmutableList<String> = persistentListOf(),
+    val kindList: ImmutableList<String> = persistentListOf(),
+    val originalKindList: ImmutableList<String> = persistentListOf(),
     val selectedType: BookInfoEditType = BookInfoEditType.TEXT,
     val fixedType: Boolean = false,
     val book: Book? = null,
@@ -90,9 +93,9 @@ class BookInfoEditViewModel(
                     coverUrl = it.getDisplayCover(),
                     intro = it.getDisplayIntro(),
                     remark = it.remark,
-                    sourceKindList = sourceKinds,
-                    kindList = customTags,
-                    originalKindList = customTags,
+                    sourceKindList = sourceKinds.toImmutableList(),
+                    kindList = customTags.toImmutableList(),
+                    originalKindList = customTags.toImmutableList(),
                     selectedType = selectedType,
                     fixedType = it.config.fixedType,
                     book = it
@@ -143,7 +146,7 @@ class BookInfoEditViewModel(
     }
 
     fun resetKinds() {
-        _uiState.value = _uiState.value.copy(kindList = _uiState.value.originalKindList.toList())
+        _uiState.value = _uiState.value.copy(kindList = _uiState.value.originalKindList.toImmutableList())
     }
 
     fun onNameChange(name: String) {
@@ -167,7 +170,7 @@ class BookInfoEditViewModel(
     }
 
     fun onKindListChange(kindList: List<String>) {
-        _uiState.value = _uiState.value.copy(kindList = kindList.distinct())
+        _uiState.value = _uiState.value.copy(kindList = kindList.distinct().toImmutableList())
     }
 
     fun onBookTypeChange(bookType: BookInfoEditType) {

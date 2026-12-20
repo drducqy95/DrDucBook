@@ -9,6 +9,18 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.model.BookChapterCacheInfo
 import kotlinx.coroutines.flow.Flow
 
+data class BookChapterSummary(
+    val url: String,
+    val title: String,
+    val isVolume: Boolean,
+    val bookUrl: String,
+    val index: Int,
+    val isVip: Boolean,
+    val isPay: Boolean,
+    val wordCount: String?,
+    val tag: String?,
+)
+
 @Dao
 interface BookChapterDao {
 
@@ -26,6 +38,12 @@ interface BookChapterDao {
 
     @Query("select url, title, isVolume, `index` from chapters where bookUrl = :bookUrl order by `index`")
     fun getChapterCacheInfoList(bookUrl: String): List<BookChapterCacheInfo>
+
+    @Query("select url, title, isVolume, bookUrl, `index`, isVip, isPay, wordCount, tag from chapters where bookUrl = :bookUrl order by `index`")
+    fun getChapterSummaries(bookUrl: String): List<BookChapterSummary>
+
+    @Query("select `index` from chapters where bookUrl = :bookUrl and isVolume = 1 order by `index`")
+    fun getVolumeIndices(bookUrl: String): List<Int>
 
     @Query("select * from chapters where bookUrl = :bookUrl order by `index`")
     fun getChapterListFlow(bookUrl: String): Flow<List<BookChapter>>

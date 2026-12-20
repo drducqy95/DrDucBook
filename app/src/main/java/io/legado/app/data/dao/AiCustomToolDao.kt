@@ -10,6 +10,24 @@ import io.legado.app.data.entities.AiCustomTool
 import io.legado.app.data.entities.AiCustomToolVersion
 import kotlinx.coroutines.flow.Flow
 
+data class AiCustomToolVersionSummary(
+    val id: String,
+    val toolId: String,
+    val toolName: String,
+    val version: String,
+    val name: String,
+    val description: String,
+    val checksum: String,
+    val capabilitiesCsv: String,
+    val lifecycleState: String,
+    val validationStatus: String,
+    val testStatus: String,
+    val createdAt: Long,
+    val validatedAt: Long?,
+    val approvedAt: Long?,
+    val testedAt: Long?,
+)
+
 @Dao
 interface AiCustomToolDao {
 
@@ -18,6 +36,30 @@ interface AiCustomToolDao {
 
     @Query("SELECT * FROM ai_custom_tool_versions ORDER BY createdAt DESC")
     fun observeVersions(): Flow<List<AiCustomToolVersion>>
+
+    @Query(
+        """
+        SELECT id, toolId, toolName, version, name, description, checksum, capabilitiesCsv,
+            lifecycleState, validationStatus, testStatus, createdAt, validatedAt, approvedAt, testedAt
+        FROM ai_custom_tool_versions
+        ORDER BY createdAt DESC
+        """
+    )
+    fun observeVersionSummaries(): Flow<List<AiCustomToolVersionSummary>>
+
+    @Query(
+        """
+        SELECT id, toolId, toolName, version, name, description, checksum, capabilitiesCsv,
+            lifecycleState, validationStatus, testStatus, createdAt, validatedAt, approvedAt, testedAt
+        FROM ai_custom_tool_versions
+        WHERE toolId = :toolId
+        ORDER BY createdAt DESC
+        """
+    )
+    suspend fun getVersionSummaries(toolId: String): List<AiCustomToolVersionSummary>
+
+    @Query("SELECT MAX(createdAt) FROM ai_custom_tool_versions WHERE toolId = :toolId")
+    suspend fun getLatestVersionCreatedAt(toolId: String): Long?
 
     @Query("SELECT * FROM ai_custom_tools WHERE enabled = 1 ORDER BY updatedAt DESC")
     suspend fun getEnabledTools(): List<AiCustomTool>

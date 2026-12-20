@@ -7,7 +7,9 @@ import io.legado.app.domain.model.BookShelfState
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.domain.model.ModuleDef
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 
 @Stable
 data class HomepageBookItemUi(
@@ -28,7 +30,7 @@ data class HomepageManageUiState(
     val sets: ImmutableList<HomepageSourceManageUi> = persistentListOf(),
     val browseSources: ImmutableList<HomepageSourceManageUi> = persistentListOf(),
     val allJoinedModules: ImmutableList<HomepageModuleManageUi> = persistentListOf(),
-    val sourceNames: Map<String, String> = emptyMap()
+    val sourceNames: ImmutableMap<String, String> = persistentMapOf()
 )
 
 @Stable

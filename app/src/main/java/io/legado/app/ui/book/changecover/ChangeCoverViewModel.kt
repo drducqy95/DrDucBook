@@ -1,11 +1,10 @@
 package io.legado.app.ui.book.changecover
 
-import android.app.Application
 import android.os.Bundle
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
-import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.appDb
@@ -30,11 +29,14 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import splitties.init.appCtx
 import java.util.Collections
 import java.util.concurrent.Executors
 
-class ChangeCoverViewModel(application: Application) : BaseViewModel(application) {
+class ChangeCoverViewModel : ViewModel() {
+    private val context get() = appCtx
     private val threadCount = OtherConfig.threadCount
     private var searchPool: ExecutorCoroutineDispatcher? = null
     private var searchSuccess: ((SearchBook) -> Unit)? = null
@@ -108,14 +110,16 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
     }
 
     private fun startSearch() {
-        execute {
-            stopSearch()
-            searchBooks.clear()
-            upAdapter?.invoke()
-            bookSourceParts.clear()
-            bookSourceParts.addAll(appDb.bookSourceDao.allEnabledPart)
-            initSearchPool()
-            search()
+        viewModelScope.launch {
+            withContext(IO) {
+                stopSearch()
+                searchBooks.clear()
+                upAdapter?.invoke()
+                bookSourceParts.clear()
+                bookSourceParts.addAll(appDb.bookSourceDao.allEnabledPart)
+                initSearchPool()
+                search()
+            }
         }
     }
 

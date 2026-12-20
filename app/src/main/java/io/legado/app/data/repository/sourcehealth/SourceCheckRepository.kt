@@ -2,6 +2,7 @@ package io.legado.app.data.repository.sourcehealth
 
 import io.legado.app.data.dao.BookSourceHealthDao
 import io.legado.app.data.dao.SourceCheckDao
+import io.legado.app.data.dao.SourceCheckRunCleanupRow
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourceHealth
 import io.legado.app.data.entities.sourcehealth.SourceCheckRunEntity
@@ -207,7 +208,7 @@ class SourceCheckRepository(
         policy: SourceCheckRetentionPolicy = SourceCheckRetentionPolicy(),
         now: Long = System.currentTimeMillis(),
     ): SourceCheckCleanupResult {
-        val runs = sourceCheckDao.getRunsForCleanup()
+        val runs = sourceCheckDao.getRunSummariesForCleanup()
         if (runs.isEmpty()) {
             return SourceCheckCleanupResult(
                 inspectedRunCount = 0,
@@ -309,7 +310,7 @@ class SourceCheckRepository(
     }
 }
 
-private fun List<SourceCheckRunEntity>.idsToDelete(
+private fun List<SourceCheckRunCleanupRow>.idsToDelete(
     policy: SourceCheckRetentionPolicy,
     cutoff: Long,
 ): List<String> {

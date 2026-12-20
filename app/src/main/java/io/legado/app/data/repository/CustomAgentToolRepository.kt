@@ -80,7 +80,7 @@ class CustomAgentToolRepository(
             )
             val existing = dao.getToolByName(metadata.toolName)
             val previousVersionTime = existing
-                ?.let { dao.getVersions(it.id).maxOfOrNull(AiCustomToolVersion::createdAt) }
+                ?.let { dao.getLatestVersionCreatedAt(it.id) }
                 ?: Long.MIN_VALUE
             val now = maxOf(System.currentTimeMillis(), previousVersionTime + 1L)
             val toolId = existing?.id ?: "custom_tool_${UUID.randomUUID().compact()}"

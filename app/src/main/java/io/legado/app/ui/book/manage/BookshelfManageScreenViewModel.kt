@@ -33,6 +33,9 @@ import io.legado.app.service.export.EbookExportContentSource
 import io.legado.app.ui.config.bookshelfConfig.BookshelfConfig
 import io.legado.app.ui.config.bookshelfConfig.BookshelfManageScreenConfig
 import io.legado.app.ui.config.otherConfig.OtherConfig
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.ui.main.bookshelf.toLightBook
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.move
@@ -74,8 +77,8 @@ data class BookshelfManageScreenExportConfig(
 data class BookshelfManageScreenUiState(
     val groupId: Long = -1,
     val groupName: String? = null,
-    val groupList: List<BookGroup> = emptyList(),
-    val books: List<Book> = emptyList(),
+    val groupList: ImmutableList<BookGroup> = persistentListOf(),
+    val books: ImmutableList<Book> = persistentListOf(),
     val bookSort: Int = BookshelfConfig.bookshelfSort,
     val bookSortOrder: Int = BookshelfConfig.bookshelfSortOrder,
     val isDownloadRunning: Boolean = false,
@@ -83,7 +86,7 @@ data class BookshelfManageScreenUiState(
     val changeSourceProgress: String? = null,
     val changeSourceMessage: String? = null,
     val changeSourceError: String? = null,
-    val batchChangePreviewItems: List<BatchChangeSourcePreviewItem> = emptyList(),
+    val batchChangePreviewItems: ImmutableList<BatchChangeSourcePreviewItem> = persistentListOf(),
     val batchChangeOptions: ChangeSourceMigrationOptions = ChangeSourceMigrationOptions(),
     val cacheVersion: Long = 0,
     val deleteBookOriginal: Boolean = LocalConfig.deleteBookOriginal,
@@ -256,7 +259,7 @@ class BookshelfManageScreenViewModel(
             }
 
             BookshelfManageScreenIntent.DismissBatchChangePreview -> {
-                _uiState.update { it.copy(batchChangePreviewItems = emptyList()) }
+                _uiState.update { it.copy(batchChangePreviewItems = persistentListOf()) }
             }
 
             is BookshelfManageScreenIntent.SetExportUseReplace -> {
@@ -361,7 +364,7 @@ class BookshelfManageScreenViewModel(
         groupsJob?.cancel()
         groupsJob = viewModelScope.launch {
             bookGroupRepository.flowAll().collect { groups ->
-                _uiState.update { it.copy(groupList = groups) }
+                _uiState.update { it.copy(groupList = groups.toImmutableList()) }
             }
         }
     }
@@ -398,7 +401,7 @@ class BookshelfManageScreenViewModel(
             }.collect { (bookSort, books) ->
                 _uiState.update {
                     it.copy(
-                        books = books,
+                        books = books.toImmutableList(),
                         bookSort = bookSort,
                         bookSortOrder = bookshelfManageScreenConfig.bookshelfSortOrder
                     )
@@ -711,7 +714,7 @@ class BookshelfManageScreenViewModel(
         }
         _uiState.update {
             it.copy(
-                books = reorderedBooks,
+                books = reorderedBooks.toImmutableList(),
                 cacheVersion = it.cacheVersion + 1
             )
         }
@@ -811,12 +814,12 @@ class BookshelfManageScreenViewModel(
                     ),
                     changeSourceError = null,
                     batchChangeOptions = options,
-                    batchChangePreviewItems = emptyList()
+                    batchChangePreviewItems = persistentListOf()
                 )
             }
             val books = bookUrls.mapNotNull { bookRepository.getBook(it) }
             changeBookSourceUseCase.prepareBatchChange(
-                books = books,
+                books = books.toImmutableList(),
                 sources = sources,
                 concurrency = concurrency,
             ) { current, total, bookName ->
@@ -827,7 +830,7 @@ class BookshelfManageScreenViewModel(
         }.onSuccess { previewItems ->
             _uiState.update {
                 it.copy(
-                    batchChangePreviewItems = previewItems,
+                    batchChangePreviewItems = previewItems.toImmutableList(),
                     isChangingSource = false,
                     changeSourceProgress = null
                 )
@@ -914,7 +917,7 @@ class BookshelfManageScreenViewModel(
                     } else {
                         item
                     }
-                }
+                }.toImmutableList()
             )
         }
     }
@@ -934,7 +937,7 @@ class BookshelfManageScreenViewModel(
                     } else {
                         item
                     }
-                }
+                }.toImmutableList()
             )
         }
     }
@@ -965,7 +968,7 @@ class BookshelfManageScreenViewModel(
                     } else {
                         item
                     }
-                }
+                }.toImmutableList()
             )
         }
     }
@@ -1015,7 +1018,7 @@ class BookshelfManageScreenViewModel(
             it.copy(
                 batchChangePreviewItems = it.batchChangePreviewItems.filterNot { item ->
                     item.oldBook.bookUrl == oldBookUrl
-                },
+                }.toImmutableList(),
                 cacheVersion = it.cacheVersion + 1
             )
         }
@@ -1047,7 +1050,7 @@ class BookshelfManageScreenViewModel(
             }
         }.onSuccess {
             cacheCounts.clear()
-            _uiState.update { it.copy(batchChangePreviewItems = emptyList()) }
+            _uiState.update { it.copy(batchChangePreviewItems = persistentListOf()) }
             _effects.tryEmit(BookshelfManageScreenEffect.ShowMessage(
                 context.getString(R.string.bookshelf_manage_batch_migration_complete)
             ))
@@ -1091,7 +1094,7 @@ class BookshelfManageScreenViewModel(
                 bookRepository.insertChapters(*chapters.toTypedArray())
             }
         }.onSuccess {
-            _uiState.update { it.copy(batchChangePreviewItems = emptyList()) }
+            _uiState.update { it.copy(batchChangePreviewItems = persistentListOf()) }
             _effects.tryEmit(BookshelfManageScreenEffect.ShowMessage(
                 context.getString(R.string.bookshelf_manage_batch_add_complete)
             ))

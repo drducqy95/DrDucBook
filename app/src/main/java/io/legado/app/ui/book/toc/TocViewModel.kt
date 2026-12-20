@@ -529,9 +529,7 @@ class TocViewModel(
 
     fun collapseAllVolumes() = execute {
         val bookUrl = bookState.value?.bookUrl ?: return@execute
-        val volumes =
-            appDb.bookChapterDao.getChapterList(bookUrl).filter { it.isVolume }.map { it.index }
-                .toSet()
+        val volumes = appDb.bookChapterDao.getVolumeIndices(bookUrl).toSet()
         _collapsedVolumes.value = volumes
     }
 

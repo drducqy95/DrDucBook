@@ -43,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.collections.immutable.toImmutableMap
 import splitties.init.appCtx
 
 class AiProviderEditViewModel(
@@ -141,12 +142,12 @@ class AiProviderEditViewModel(
                             modelsUrl = provider?.modelsUrl.orEmpty(),
                             apiKey = resolvedApiKeys.normalizeKeyInput(),
                             authType = provider?.authType ?: current.authType,
-                            headers = parseStringMap(provider?.headersJson),
+                            headers = parseStringMap(provider?.headersJson).toImmutableMap(),
                             chatPath = provider?.chatPath ?: current.chatPath,
                             responsesPath = provider?.responsesPath ?: current.responsesPath,
                             messagesPath = provider?.messagesPath ?: current.messagesPath,
                             modelsPath = provider?.modelsPath,
-                            customHeaders = parseStringMap(provider?.customHeadersJson),
+                            customHeaders = parseStringMap(provider?.customHeadersJson).toImmutableMap(),
                             providerModels = providerModels,
                             fallbackModels = fallbackModels,
                             translationPrompts = translationPrompts,

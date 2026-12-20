@@ -20,12 +20,15 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 @Stable
 data class SearchUiState(
     val isSearching: Boolean = false,
-    val searchResults: List<SearchResult> = emptyList(),
+    val searchResults: ImmutableList<SearchResult> = persistentListOf(),
     val durChapterIndex: Int = -1,
     val book: Book? = null,
     val error: Throwable? = null
@@ -100,7 +103,7 @@ class SearchContentViewModel(
                 it.copy(
                 book = book,
                     durChapterIndex = book?.durChapterIndex ?: -1,
-                    searchResults = cachedResults ?: it.searchResults
+                    searchResults = cachedResults?.toImmutableList() ?: it.searchResults
                 )
             }
 
@@ -140,7 +143,7 @@ class SearchContentViewModel(
             _uiState.update {
                 it.copy(
                     isSearching = false,
-                    searchResults = emptyList(),
+                    searchResults = persistentListOf(),
                     error = null
                 )
             }
@@ -157,7 +160,7 @@ class SearchContentViewModel(
                     .onCompletion { _uiState.update { it.copy(isSearching = false) } }
                     .catch { e -> _uiState.update { it.copy(isSearching = false, error = e) } }
                     .collect { results ->
-                        _uiState.update { it.copy(searchResults = results) }
+                        _uiState.update { it.copy(searchResults = results.toImmutableList()) }
                     }
             }
         }
@@ -201,7 +204,7 @@ class SearchContentViewModel(
         _uiState.update {
             it.copy(
                 isSearching = false,
-                searchResults = emptyList(),
+                searchResults = persistentListOf(),
                 error = null
             )
         }
@@ -221,7 +224,7 @@ class SearchContentViewModel(
         SearchContentResult.emitResult(
             SearchContentResult.Result(
                 bookUrl = bookUrl,
-                searchResults = results,
+                searchResults = results.toImmutableList(),
                 index = index,
                 query = searchResult.query
             )

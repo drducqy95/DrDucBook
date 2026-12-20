@@ -1,13 +1,12 @@
 package io.legado.app.ui.rss.read
 
-import android.app.Application
 import android.content.Intent
 import android.util.Base64
 import android.webkit.URLUtil
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.script.rhino.runScriptWithContext
 import com.drducbook.app.R
-import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.entities.RssSource
@@ -21,10 +20,13 @@ import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.rss.Rss
 import io.legado.app.utils.ImageSaveUtils
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import kotlin.coroutines.coroutineContext
 
@@ -36,7 +38,8 @@ data class ReadRssArgs(
     val startPage: Boolean = false
 )
 
-class ReadRssViewModel(application: Application) : BaseViewModel(application) {
+class ReadRssViewModel : ViewModel() {
+    private val context get() = appCtx
     var rssSource: RssSource? = null
     var rssArticle: RssArticle? = null
     var tts: TTS? = null
@@ -68,7 +71,7 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun initData(args: ReadRssArgs) {
-        execute {
+        viewModelScope.launch(IO) {
             rssSource = appDb.rssSourceDao.getByKey(args.origin)
             headerMap = runScriptWithContext {
                 rssSource?.getHeaderMap() ?: emptyMap()
@@ -76,14 +79,14 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
             isStartPage = args.startPage
             if (isStartPage) {
                 _contentState.value = resolveStartHtml()
-                return@execute
+                return@launch
             }
 
             val link = args.link
             if (!link.isNullOrBlank()) {
                 _rssStarState.value = appDb.rssStarDao.get(args.origin, link)
                 rssArticle = _rssStarState.value?.toRssArticle() ?: appDb.rssArticleDao.getByLink(args.origin, link)
-                val article = rssArticle ?: return@execute
+                val article = rssArticle ?: return@launch
                 if (!article.description.isNullOrBlank()) {
                     _contentState.value = article.description!!
                 } else {
@@ -96,13 +99,13 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
                         }
                     } ?: loadUrl(article.link, article.origin)
                 }
-                return@execute
+                return@launch
             }
 
             val openUrl = args.openUrl
             if (!openUrl.isNullOrBlank()) {
                 loadUrl(openUrl, args.origin)
-                return@execute
+                return@launch
             }
 
             val ruleContent = rssSource?.ruleContent
@@ -182,7 +185,7 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun addFavorite() {
-        execute {
+        viewModelScope.launch(IO) {
             _rssStarState.value ?: rssArticle?.toStar()?.let {
                 appDb.rssStarDao.insert(it)
                 _rssStarState.value = it
@@ -199,7 +202,7 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
                 article.group = it
             }
         }
-        execute {
+        viewModelScope.launch(IO) {
             rssArticle?.toStar()?.let {
                 appDb.rssStarDao.update(it)
                 _rssStarState.value = it
@@ -208,7 +211,7 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun delFavorite() {
-        execute {
+        viewModelScope.launch(IO) {
             _rssStarState.value?.let {
                 appDb.rssStarDao.delete(it.origin, it.link)
                 _rssStarState.value = null
@@ -218,20 +221,25 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
 
     fun saveImage(webPic: String?) {
         webPic ?: return
-        execute {
-            val byteArray = webData2bitmap(webPic) ?: throw NoStackTraceException("NULL")
-            val success = ImageSaveUtils.saveImageToGallery(
-                context,
-                byteArray,
-                folderName = "Legado"
-            )
-            if (!success) throw NoStackTraceException("保存到相册失败")
-        }.onError {
-            context.toastOnUi(
-                context.getString(R.string.save_image_failed_with_error, it.localizedMessage)
-            )
-        }.onSuccess {
-            context.toastOnUi(R.string.saved_to_gallery)
+        viewModelScope.launch {
+            try {
+                withContext(IO) {
+                    val byteArray = webData2bitmap(webPic) ?: throw NoStackTraceException("NULL")
+                    val success = ImageSaveUtils.saveImageToGallery(
+                        context,
+                        byteArray,
+                        folderName = "Legado"
+                    )
+                    if (!success) throw NoStackTraceException("保存到相册失败")
+                }
+                context.toastOnUi(R.string.saved_to_gallery)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.toastOnUi(
+                    context.getString(R.string.save_image_failed_with_error, e.localizedMessage)
+                )
+            }
         }
     }
 
@@ -335,13 +343,19 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun updateRssSourceRedirectPolicy(sourceUrl: String, redirectPolicy: String) {
-        execute {
-            appDb.rssSourceDao.updateRedirectPolicy(sourceUrl, redirectPolicy)
-            rssSource?.redirectPolicy = redirectPolicy
-        }.onError {
-            appCtx.toastOnUi(
-                appCtx.getString(R.string.save_failed_with_error, it.localizedMessage)
-            )
+        viewModelScope.launch {
+            try {
+                withContext(IO) {
+                    appDb.rssSourceDao.updateRedirectPolicy(sourceUrl, redirectPolicy)
+                    rssSource?.redirectPolicy = redirectPolicy
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                appCtx.toastOnUi(
+                    appCtx.getString(R.string.save_failed_with_error, e.localizedMessage)
+                )
+            }
         }
     }
 

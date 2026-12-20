@@ -1,9 +1,8 @@
 package io.legado.app.ui.rss.favorites
 
-import android.app.Application
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssStar
 import io.legado.app.ui.widget.components.list.ListUiState
@@ -13,13 +12,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class RssFavoritesViewModel(application: Application) : BaseViewModel(application) {
+class RssFavoritesViewModel : ViewModel() {
 
     private val _searchKey = MutableStateFlow("")
     private val _isSearch = MutableStateFlow(false)
@@ -50,8 +55,8 @@ class RssFavoritesViewModel(application: Application) : BaseViewModel(applicatio
             items
         }
         RssFavoritesUiState(
-            items = filteredItems,
-            selectedIds = selectedIds,
+            items = filteredItems.toImmutableList(),
+            selectedIds = selectedIds.toImmutableSet(),
             searchKey = searchKey,
             isSearch = isSearch,
             currentGroup = group
@@ -169,8 +174,8 @@ class RssFavoritesViewModel(application: Application) : BaseViewModel(applicatio
 
     @Stable
     data class RssFavoritesUiState(
-        override val items: List<RssStar> = emptyList(),
-        override val selectedIds: Set<String> = emptySet(),
+        override val items: ImmutableList<RssStar> = persistentListOf(),
+        override val selectedIds: ImmutableSet<String> = persistentSetOf(),
         override val searchKey: String = "",
         override val isSearch: Boolean = false,
         override val isLoading: Boolean = false,

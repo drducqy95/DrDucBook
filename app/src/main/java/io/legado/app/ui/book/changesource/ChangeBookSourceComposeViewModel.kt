@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -57,16 +59,16 @@ class ChangeBookSourceComposeViewModel(
     data class ScopeUiState(
         val isAll: Boolean,
         val isSource: Boolean,
-        val displayNames: List<String>,
-        val sourceUrls: List<String>
+        val displayNames: ImmutableList<String>,
+        val sourceUrls: ImmutableList<String>
     )
 
     private val _scopeUiState = MutableStateFlow(
         ScopeUiState(
             isAll = searchScope.isAll(),
             isSource = searchScope.isSource(),
-            displayNames = searchScope.displayNames,
-            sourceUrls = searchScope.sourceUrls
+            displayNames = searchScope.displayNames.toImmutableList(),
+            sourceUrls = searchScope.sourceUrls.toImmutableList()
         )
     )
     val scopeUiState = _scopeUiState.asStateFlow()
@@ -588,8 +590,8 @@ class ChangeBookSourceComposeViewModel(
         _scopeUiState.value = ScopeUiState(
             isAll = searchScope.isAll(),
             isSource = searchScope.isSource(),
-            displayNames = searchScope.displayNames,
-            sourceUrls = searchScope.sourceUrls
+            displayNames = searchScope.displayNames.toImmutableList(),
+            sourceUrls = searchScope.sourceUrls.toImmutableList()
         )
     }
 

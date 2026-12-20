@@ -86,4 +86,34 @@ class CleanArchitectureBoundaryTest {
 
         assertTrue("UiState classes missing @Stable/@Immutable: $missing", missing.isEmpty())
     }
+
+    @Test
+    fun composeUiStateClassesUseImmutableCollections() {
+        val root = repoRoot()
+        val uiDir = File(root, "app/src/main/java/io/legado/app/ui")
+        val uiStateDecl = Regex("^\\s*(?:private |internal |public )?data class (\\w*UiState)\\b")
+        val rawColl = Regex("\\b(?:val|var)\\s+(\\w+)\\s*:\\s*((?:Mutable)?(?:List|Set|Map)\\s*<)")
+        val violations = mutableListOf<String>()
+
+        kotlinFilesUnder(uiDir).forEach { file ->
+            val lines = file.readLines()
+            lines.forEachIndexed { i, line ->
+                val match = uiStateDecl.find(line) ?: return@forEachIndexed
+                val clsName = match.groupValues[1]
+                var depth = 0
+                var started = false
+                for (j in i until minOf(lines.size, i + 120)) {
+                    val l = lines[j]
+                    depth += l.count { it == '(' } - l.count { it == ')' }
+                    if ('(' in l) started = true
+                    rawColl.find(l)?.let { cm ->
+                        violations += "${file.relativeTo(root).path}:${j + 1} ($clsName.${cm.groupValues[1]}: ${cm.groupValues[2].trim()})"
+                    }
+                    if (started && depth <= 0) break
+                }
+            }
+        }
+
+        assertTrue("UiState classes with raw List/Set/Map properties: $violations", violations.isEmpty())
+    }
 }

@@ -1,15 +1,14 @@
 package io.legado.app.ui.book.import.local
 
-import android.app.Application
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.getTreeDocumentId
 import androidx.compose.runtime.Immutable
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
-import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppPattern
 import io.legado.app.constant.AppPattern.archiveFileRegex
@@ -32,6 +31,7 @@ import io.legado.app.utils.list
 import io.legado.app.utils.mapParallel
 import io.legado.app.utils.takePersistablePermissionSafely
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
@@ -53,15 +53,22 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
+import splitties.init.appCtx
 import java.io.File
 
 @Immutable
 data class ImportBookUiState(
-    override val items: List<ImportBook> = emptyList(),
-    override val selectedIds: Set<Any> = emptySet(),
+    override val items: ImmutableList<ImportBook> = persistentListOf(),
+    override val selectedIds: ImmutableSet<Any> = persistentSetOf(),
     override val searchKey: String = "",
     val interaction: InteractionState = InteractionState(),
-    val pathNames: List<String> = emptyList(),
+    val pathNames: ImmutableList<String> = persistentListOf(),
     val canGoBack: Boolean = false,
     val sort: Int = 0
 ) : ListUiState<ImportBook> {
@@ -107,7 +114,9 @@ sealed interface ImportBookEffect {
     data class ShowToastRes(val resId: Int) : ImportBookEffect
 }
 
-class ImportBookViewModel(application: Application) : BaseViewModel(application) {
+class ImportBookViewModel : ViewModel() {
+
+    private val context get() = appCtx
 
     private enum class SourceMode {
         CURRENT_DIR,
@@ -215,11 +224,11 @@ class ImportBookViewModel(application: Application) : BaseViewModel(application)
         } ?: emptyList()
 
         ImportBookUiState(
-            items = sortedDocs,
-            selectedIds = selectedIds,
+            items = sortedDocs.toImmutableList(),
+            selectedIds = selectedIds.toImmutableSet(),
             searchKey = state.searchKey,
             interaction = state.interaction,
-            pathNames = pathNames,
+            pathNames = pathNames.toImmutableList(),
             canGoBack = state.subDocs.isNotEmpty(),
             sort = state.sort
         )
@@ -537,43 +546,52 @@ class ImportBookViewModel(application: Application) : BaseViewModel(application)
 
         if (selectedBooks.isEmpty()) return
 
-        execute {
-            LocalBook.importFiles(selectedBooks.map { it.file.uri })
-        }.onError {
-            context.toastOnUi(R.string.add_shelf_folder_failed)
-            AppLog.put("添加书架失败\n${it.localizedMessage}", it)
-        }.onSuccess {
-            context.toastOnUi(R.string.add_shelf_success)
-        }.onFinally {
-            clearSelection()
+        viewModelScope.launch {
+            try {
+                withContext(IO) { LocalBook.importFiles(selectedBooks.map { it.file.uri }) }
+                context.toastOnUi(R.string.add_shelf_success)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.toastOnUi(R.string.add_shelf_folder_failed)
+                AppLog.put("添加书架失败\n${e.localizedMessage}", e)
+            } finally {
+                clearSelection()
+            }
         }
     }
 
     private fun importPickedBookFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return
         uris.forEach { it.takePersistablePermissionSafely(context) }
-        execute {
-            LocalBook.importFiles(uris)
-        }.onError {
-            context.toastOnUi(R.string.add_shelf_book_failed)
-            AppLog.put("添加书架失败\n${it.localizedMessage}", it)
-        }.onSuccess {
-            context.toastOnUi(R.string.add_shelf_success)
+        viewModelScope.launch {
+            try {
+                withContext(IO) { LocalBook.importFiles(uris) }
+                context.toastOnUi(R.string.add_shelf_success)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.toastOnUi(R.string.add_shelf_book_failed)
+                AppLog.put("添加书架失败\n${e.localizedMessage}", e)
+            }
         }
     }
 
     private fun addSingleToBookshelf(item: ImportBook) {
         if (item.isDir || item.isOnBookShelf) return
-        execute {
-            LocalBook.importFiles(listOf(item.file.uri))
-        }.onError {
-            context.toastOnUi(R.string.add_shelf_folder_failed)
-            AppLog.put("添加书架失败\n${it.localizedMessage}", it)
-        }.onSuccess {
-            context.toastOnUi(R.string.add_shelf_success)
-        }.onFinally {
-            _state.update { state ->
-                state.copy(selectedIds = state.selectedIds - item.selectionId)
+        viewModelScope.launch {
+            try {
+                withContext(IO) { LocalBook.importFiles(listOf(item.file.uri)) }
+                context.toastOnUi(R.string.add_shelf_success)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.toastOnUi(R.string.add_shelf_folder_failed)
+                AppLog.put("添加书架失败\n${e.localizedMessage}", e)
+            } finally {
+                _state.update { state ->
+                    state.copy(selectedIds = state.selectedIds - item.selectionId)
+                }
             }
         }
     }
@@ -618,21 +636,26 @@ class ImportBookViewModel(application: Application) : BaseViewModel(application)
     }
 
     private fun addArchiveToBookShelf(fileDoc: FileDoc, fileName: String) {
-        execute {
-            LocalBook.importArchiveFile(fileDoc.uri, fileName) { it.contains(fileName) }
-                .firstOrNull()
-        }.onSuccess { book ->
-            if (book != null) {
-                _effects.tryEmit(ImportBookEffect.OpenBook(book))
-            } else {
+        viewModelScope.launch {
+            try {
+                val book = withContext(IO) {
+                    LocalBook.importArchiveFile(fileDoc.uri, fileName) { it.contains(fileName) }
+                        .firstOrNull()
+                }
+                if (book != null) {
+                    _effects.tryEmit(ImportBookEffect.OpenBook(book))
+                } else {
+                    _effects.tryEmit(
+                        ImportBookEffect.ShowToastRes(com.drducbook.app.R.string.error)
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 _effects.tryEmit(
                     ImportBookEffect.ShowToastRes(com.drducbook.app.R.string.error)
                 )
             }
-        }.onError {
-            _effects.tryEmit(
-                ImportBookEffect.ShowToastRes(com.drducbook.app.R.string.error)
-            )
         }
     }
 
@@ -640,13 +663,17 @@ class ImportBookViewModel(application: Application) : BaseViewModel(application)
         val selectedIds = uiState.value.selectedIds.mapTo(hashSetOf()) { it.toString() }
         if (selectedIds.isEmpty()) return
 
-        execute {
-            _state.value.sourceDocs
-                .filter { it.toString() in selectedIds }
-                .forEach { it.delete() }
-        }.onFinally {
-            clearSelection()
-            refreshCurrentSource()
+        viewModelScope.launch {
+            try {
+                withContext(IO) {
+                    _state.value.sourceDocs
+                        .filter { it.toString() in selectedIds }
+                        .forEach { it.delete() }
+                }
+            } finally {
+                clearSelection()
+                refreshCurrentSource()
+            }
         }
     }
 
@@ -707,23 +734,26 @@ class ImportBookViewModel(application: Application) : BaseViewModel(application)
             )
         }
 
-        execute {
-            listCurrentDocDocs(fileDoc)
-        }.onSuccess { docs ->
-            _state.update {
-                it.copy(
-                    sourceDocs = docs,
-                    selectedIds = emptySet(),
-                    interaction = it.interaction.copy(isLoading = false)
-                )
-            }
-        }.onError {
-            context.toastOnUi(context.getString(
-                R.string.load_file_list_failed,
-                it.localizedMessage.orEmpty(),
-            ))
-            _state.update { state ->
-                state.copy(interaction = state.interaction.copy(isLoading = false))
+        viewModelScope.launch {
+            try {
+                val docs = withContext(IO) { listCurrentDocDocs(fileDoc) }
+                _state.update {
+                    it.copy(
+                        sourceDocs = docs,
+                        selectedIds = emptySet(),
+                        interaction = it.interaction.copy(isLoading = false)
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.toastOnUi(context.getString(
+                    R.string.load_file_list_failed,
+                    e.localizedMessage.orEmpty(),
+                ))
+                _state.update { state ->
+                    state.copy(interaction = state.interaction.copy(isLoading = false))
+                }
             }
         }
     }

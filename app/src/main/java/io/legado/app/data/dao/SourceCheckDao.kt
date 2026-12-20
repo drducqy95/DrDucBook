@@ -7,7 +7,19 @@ import androidx.room.Query
 import androidx.room.Transaction
 import io.legado.app.data.entities.sourcehealth.SourceCheckRunEntity
 import io.legado.app.data.entities.sourcehealth.SourceCheckStageResultEntity
+import io.legado.app.domain.sourcehealth.SourceCheckRunStatus
 import kotlinx.coroutines.flow.Flow
+
+data class SourceCheckRunCleanupRow(
+    val id: String,
+    val sourceUrl: String,
+    val startedAt: Long,
+    val status: String,
+) {
+    val statusValue: SourceCheckRunStatus
+        get() = runCatching { SourceCheckRunStatus.valueOf(status) }
+            .getOrDefault(SourceCheckRunStatus.RUNNING)
+}
 
 @Dao
 interface SourceCheckDao {
@@ -32,6 +44,9 @@ interface SourceCheckDao {
 
     @Query("SELECT * FROM source_check_runs ORDER BY sourceUrl ASC, startedAt DESC")
     suspend fun getRunsForCleanup(): List<SourceCheckRunEntity>
+
+    @Query("SELECT id, sourceUrl, startedAt, status FROM source_check_runs ORDER BY sourceUrl ASC, startedAt DESC")
+    suspend fun getRunSummariesForCleanup(): List<SourceCheckRunCleanupRow>
 
     @Query("SELECT * FROM source_check_stage_results WHERE runId = :runId ORDER BY stageOrder ASC, stageKey ASC")
     fun observeStages(runId: String): Flow<List<SourceCheckStageResultEntity>>

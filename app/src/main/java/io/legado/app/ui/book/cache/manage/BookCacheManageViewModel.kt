@@ -37,17 +37,26 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 @Stable
 data class BookCacheManageUiState(
     val isLoading: Boolean = true,
-    val shelfBooks: List<BookCacheBookItem> = emptyList(),
-    val notShelfBooks: List<BookCacheBookItem> = emptyList(),
-    val groups: List<BookGroup> = emptyList(),
-    val expandedBookUrls: Set<String> = emptySet(),
-    val chaptersByBookUrl: Map<String, List<BookCacheChapterItem>> = emptyMap(),
+    val shelfBooks: ImmutableList<BookCacheBookItem> = persistentListOf(),
+    val notShelfBooks: ImmutableList<BookCacheBookItem> = persistentListOf(),
+    val groups: ImmutableList<BookGroup> = persistentListOf(),
+    val expandedBookUrls: ImmutableSet<String> = persistentSetOf(),
+    val chaptersByBookUrl: ImmutableMap<String, List<BookCacheChapterItem>> = persistentMapOf(),
     val downloadSummary: String = "",
     val hasPausedDownloads: Boolean = false,
     val version: Long = 0,
@@ -182,7 +191,7 @@ class BookCacheManageViewModel(
             bookGroupDao.flowSelect().collect { groups ->
                 _uiState.update { state ->
                     state.copy(
-                        groups = groups.filter { it.groupId > 0L }
+                        groups = groups.filter { it.groupId > 0L }.toImmutableList()
                     )
                 }
             }
@@ -256,10 +265,10 @@ class BookCacheManageViewModel(
             _uiState.update { state ->
                 state.copy(
                     isLoading = false,
-                    shelfBooks = result.items.filterNot { item -> item.isNotShelf },
-                    notShelfBooks = result.items.filter { item -> item.isNotShelf },
-                    expandedBookUrls = result.expandedBookUrls,
-                    chaptersByBookUrl = result.chaptersByBookUrl,
+                    shelfBooks = result.items.filterNot { item -> item.isNotShelf }.toImmutableList(),
+                    notShelfBooks = result.items.filter { item -> item.isNotShelf }.toImmutableList(),
+                    expandedBookUrls = result.expandedBookUrls.toImmutableSet(),
+                    chaptersByBookUrl = result.chaptersByBookUrl.toImmutableMap(),
                     downloadSummary = buildDownloadSummary(result.items),
                     hasPausedDownloads = CacheBook.hasPausedDownloads,
                     version = state.version + 1,
@@ -355,10 +364,10 @@ class BookCacheManageViewModel(
                 else -> state.chaptersByBookUrl
             }
             state.copy(
-                shelfBooks = sortedBooks.filterNot { item -> item.isNotShelf },
-                notShelfBooks = sortedBooks.filter { item -> item.isNotShelf },
-                expandedBookUrls = expandedBookUrls,
-                chaptersByBookUrl = chaptersByBookUrl,
+                shelfBooks = sortedBooks.filterNot { item -> item.isNotShelf }.toImmutableList(),
+                notShelfBooks = sortedBooks.filter { item -> item.isNotShelf }.toImmutableList(),
+                expandedBookUrls = expandedBookUrls.toImmutableSet(),
+                chaptersByBookUrl = chaptersByBookUrl.toImmutableMap(),
                 downloadSummary = buildDownloadSummary(sortedBooks),
                 hasPausedDownloads = CacheBook.hasPausedDownloads,
                 version = state.version + 1,
@@ -501,13 +510,13 @@ class BookCacheManageViewModel(
         _uiState.update { state ->
             if (shouldExpand) {
                 state.copy(
-                    expandedBookUrls = state.expandedBookUrls + bookUrl,
+                    expandedBookUrls = (state.expandedBookUrls + bookUrl).toImmutableSet(),
                     version = state.version + 1,
                 )
             } else {
                 state.copy(
-                    expandedBookUrls = state.expandedBookUrls - bookUrl,
-                    chaptersByBookUrl = state.chaptersByBookUrl - bookUrl,
+                    expandedBookUrls = (state.expandedBookUrls - bookUrl).toImmutableSet(),
+                    chaptersByBookUrl = (state.chaptersByBookUrl - bookUrl).toImmutableMap(),
                     version = state.version + 1,
                 )
             }
@@ -527,7 +536,7 @@ class BookCacheManageViewModel(
                     state
                 } else {
                     state.copy(
-                        chaptersByBookUrl = state.chaptersByBookUrl + (bookUrl to chapters),
+                        chaptersByBookUrl = (state.chaptersByBookUrl + (bookUrl to chapters)).toImmutableMap(),
                         version = state.version + 1,
                     )
                 }
@@ -698,10 +707,10 @@ class BookCacheManageViewModel(
             val shelfBooks = state.shelfBooks.map(::updateBookItem)
             val notShelfBooks = state.notShelfBooks.map(::updateBookItem)
             state.copy(
-                shelfBooks = shelfBooks,
-                notShelfBooks = notShelfBooks,
+                shelfBooks = shelfBooks.toImmutableList(),
+                notShelfBooks = notShelfBooks.toImmutableList(),
                 chaptersByBookUrl = if (updatedChapters != null) {
-                    state.chaptersByBookUrl + (bookUrl to updatedChapters)
+                    (state.chaptersByBookUrl + (bookUrl to updatedChapters)).toImmutableMap()
                 } else {
                     state.chaptersByBookUrl
                 },

@@ -5,7 +5,9 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.SearchBook
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 
 @Immutable
 data class ChangeChapterSourceUiState(
@@ -29,21 +31,21 @@ data class ChangeChapterSourceUiState(
     val scopeState: ScopeUiState = ScopeUiState(
         isAll = true,
         isSource = false,
-        displayNames = emptyList(),
-        sourceUrls = emptyList()
+        displayNames = persistentListOf(),
+        sourceUrls = persistentListOf()
     ),
     val enabledGroups: ImmutableList<String> = persistentListOf(),
     val enabledSources: ImmutableList<BookSourcePart> = persistentListOf(),
     // Source book map (for score flow)
-    val bookMap: Map<String, SearchBook> = emptyMap(),
+    val bookMap: ImmutableMap<String, SearchBook> = persistentMapOf(),
 )
 
 @Immutable
 data class ScopeUiState(
     val isAll: Boolean,
     val isSource: Boolean,
-    val displayNames: List<String>,
-    val sourceUrls: List<String>
+    val displayNames: ImmutableList<String>,
+    val sourceUrls: ImmutableList<String>
 )
 
 sealed interface ChangeChapterSourceIntent {

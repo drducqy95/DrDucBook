@@ -12,6 +12,8 @@ import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.repository.ReplaceRuleRepository
 import io.legado.app.data.repository.UploadRepository
 import io.legado.app.help.ReplaceAnalyzer
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.list.InteractionState
 import io.legado.app.utils.GSON
@@ -157,8 +159,8 @@ class ReplaceRuleViewModel(
         importState: BaseImportUiState<ReplaceRule>
     ): ReplaceRuleUiState {
         return ReplaceRuleUiState(
-            items = items,
-            selectedIds = selectedIds,
+            items = items.toImmutableList(),
+            selectedIds = selectedIds.toImmutableSet(),
             searchKey = _searchKey.value,
             sortMode = _sortMode.value,
             selectedGroup = _group.value,

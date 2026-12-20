@@ -26,6 +26,7 @@ import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.stackTraceStr
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -185,7 +186,7 @@ class HomepageViewModel(
                     originalTitle = module.title,
                 )
             }.toImmutableList(),
-            sourceNames = sourcePartsCache.mapValues { it.value.bookSourceName }
+            sourceNames = sourcePartsCache.mapValues { it.value.bookSourceName }.toImmutableMap()
         )
     }
 

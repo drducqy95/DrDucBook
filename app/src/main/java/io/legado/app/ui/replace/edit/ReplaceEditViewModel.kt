@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 class ReplaceEditViewModel(
@@ -88,7 +89,7 @@ class ReplaceEditViewModel(
     private fun observeGroups() {
         viewModelScope.launch {
             replaceRuleDao.flowGroups().collectLatest { groups ->
-                _uiState.update { it.copy(allGroups = listOf("默认") + groups) }
+                _uiState.update { it.copy(allGroups = (listOf("默认") + groups).toImmutableList()) }
             }
         }
     }

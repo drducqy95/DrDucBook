@@ -11,6 +11,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import java.time.LocalDate
 
 @Stable
@@ -23,11 +29,11 @@ data class ReadRecordOverviewUiState(
     val finishedBooks: Int = 0,
     val readingBooks: Int = 0,
     val totalWords: Long = 0,
-    val dailyTimeData: List<Pair<LocalDate, Long>> = emptyList(),
-    val topBooks: List<ReadBookRanking> = emptyList(),
-    val dailyTopBook: Map<LocalDate, Pair<String, String>> = emptyMap(),
-    val allReadTimes: Map<LocalDate, Long> = emptyMap(),
-    val allReadCounts: Map<LocalDate, Int> = emptyMap()
+    val dailyTimeData: ImmutableList<Pair<LocalDate, Long>> = persistentListOf(),
+    val topBooks: ImmutableList<ReadBookRanking> = persistentListOf(),
+    val dailyTopBook: ImmutableMap<LocalDate, Pair<String, String>> = persistentMapOf(),
+    val allReadTimes: ImmutableMap<LocalDate, Long> = persistentMapOf(),
+    val allReadCounts: ImmutableMap<LocalDate, Int> = persistentMapOf()
 )
 
 typealias ReadBookRanking = io.legado.app.domain.model.ReadBookRanking
@@ -42,11 +48,11 @@ private fun io.legado.app.domain.model.ReadRecordOverviewData.toUiState() = Read
     finishedBooks = finishedBooks,
     readingBooks = readingBooks,
     totalWords = totalWords,
-    dailyTimeData = dailyTimeData,
-    topBooks = topBooks,
-    dailyTopBook = dailyTopBook,
-    allReadTimes = allReadTimes,
-    allReadCounts = allReadCounts,
+    dailyTimeData = dailyTimeData.toImmutableList(),
+    topBooks = topBooks.toImmutableList(),
+    dailyTopBook = dailyTopBook.toImmutableMap(),
+    allReadTimes = allReadTimes.toImmutableMap(),
+    allReadCounts = allReadCounts.toImmutableMap(),
 )
 
 class ReadRecordOverviewViewModel(

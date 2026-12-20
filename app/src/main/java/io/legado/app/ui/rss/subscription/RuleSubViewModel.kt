@@ -1,10 +1,9 @@
 package io.legado.app.ui.rss.subscription
 
-import android.app.Application
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drducbook.app.R
-import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RuleSub
 import io.legado.app.ui.widget.components.list.ListUiState
@@ -13,13 +12,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import splitties.init.appCtx
 
-class RuleSubViewModel(application: Application) : BaseViewModel(application) {
+class RuleSubViewModel : ViewModel() {
 
     private val _searchKey = MutableStateFlow("")
     private val _isSearch = MutableStateFlow(false)
@@ -42,8 +48,8 @@ class RuleSubViewModel(application: Application) : BaseViewModel(application) {
             items
         }
         RuleSubUiState(
-            items = filteredItems,
-            selectedIds = selectedIds,
+            items = filteredItems.toImmutableList(),
+            selectedIds = selectedIds.toImmutableSet(),
             searchKey = searchKey,
             isSearch = isSearch
         )
@@ -101,7 +107,7 @@ class RuleSubViewModel(application: Application) : BaseViewModel(application) {
                 appDb.ruleSubDao.findByUrl(ruleSub.url)
             }
             if (rs != null && rs.id != ruleSub.id) {
-                onError("${getApplication<Application>().getString(R.string.url_already)}(${rs.name})")
+                onError("${appCtx.getString(R.string.url_already)}(${rs.name})")
                 return@launch
             }
             withContext(IO) {
@@ -129,8 +135,8 @@ class RuleSubViewModel(application: Application) : BaseViewModel(application) {
 
     @Stable
     data class RuleSubUiState(
-        override val items: List<RuleSub> = emptyList(),
-        override val selectedIds: Set<Long> = emptySet(),
+        override val items: ImmutableList<RuleSub> = persistentListOf(),
+        override val selectedIds: ImmutableSet<Long> = persistentSetOf(),
         override val searchKey: String = "",
         override val isSearch: Boolean = false,
         override val isLoading: Boolean = false,

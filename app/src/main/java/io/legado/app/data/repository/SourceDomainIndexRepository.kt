@@ -2,8 +2,8 @@ package io.legado.app.data.repository
 
 import io.legado.app.data.dao.BookSourceContextRow
 import io.legado.app.data.dao.BookSourceDao
+import io.legado.app.data.dao.RssSourceContextRow
 import io.legado.app.data.dao.RssSourceDao
-import io.legado.app.data.entities.RssSource
 import io.legado.app.domain.gateway.SourceDomainIndexGateway
 import io.legado.app.domain.model.SourceDomainEntry
 import io.legado.app.domain.model.SourceDomainIndex
@@ -22,7 +22,7 @@ class SourceDomainIndexRepository(
 
     override val index: Flow<SourceDomainIndex> = combine(
         bookSourceDao.flowSourceContextCandidates(),
-        rssSourceDao.flowAll(),
+        rssSourceDao.flowSourceContextCandidates(),
     ) { bookSources, rssSources ->
         SourceDomainIndex(
             entries = bookSources.map(::bookEntry) + rssSources.map(::rssEntry),
@@ -54,7 +54,7 @@ class SourceDomainIndexRepository(
         )
     }
 
-    private fun rssEntry(source: RssSource): SourceDomainEntry {
+    private fun rssEntry(source: RssSourceContextRow): SourceDomainEntry {
         val matchUrls = listOfNotNull(
             source.loginUrl,
             source.sortUrl,

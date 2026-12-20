@@ -9,6 +9,7 @@ import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.readRecord.ReadRecordTimelineDay
 import io.legado.app.domain.usecase.ChangeSourceMigrationOptions
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import io.legado.app.service.export.EbookExportImageOptimization
 import kotlinx.collections.immutable.persistentListOf
 
@@ -25,13 +26,13 @@ data class BookInfoUiState(
     val book: BookInfoBookUi? = null,
     val hasChapters: Boolean = false,
     val tocLoadFailed: Boolean = false,
-    val webFiles: List<BookInfoWebFile> = emptyList(),
-    val highlightedTags: List<HighlightedTag> = emptyList(),
-    val kindLabels: List<String> = emptyList(),
+    val webFiles: ImmutableList<BookInfoWebFile> = persistentListOf(),
+    val highlightedTags: ImmutableList<HighlightedTag> = persistentListOf(),
+    val kindLabels: ImmutableList<String> = persistentListOf(),
     val groupNames: String? = null,
     val hasCustomGroup: Boolean = false,
     val readRecordTotalTime: Long = 0L,
-    val readRecordTimelineDays: List<ReadRecordTimelineDay> = emptyList(),
+    val readRecordTimelineDays: ImmutableList<ReadRecordTimelineDay> = persistentListOf(),
     val inBookshelf: Boolean = false,
     val bookSource: BookInfoSourceUi? = null,
     val relatedBooks: ImmutableList<RelatedBooksUi> = persistentListOf(),
