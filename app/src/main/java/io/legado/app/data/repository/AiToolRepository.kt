@@ -140,6 +140,11 @@ class AiToolRepository(
     private val storyIllustrationUseCase: StoryIllustrationUseCase? = null,
 ) : AiToolGateway {
 
+    private val draftStore = AiToolDraftStore(
+        filesDirProvider = { appCtx.filesDir },
+        cacheDirProvider = { appCtx.cacheDir },
+    )
+
     override fun registeredTools(): List<AiToolDefinition> =
         toolDefinitions + customAgentToolGateway.registeredCustomTools()
 
@@ -1541,15 +1546,15 @@ class AiToolRepository(
             "type" to type,
             "description" to args.string("description").orEmpty().take(1_000),
         )
-        val files = args.pluginDraftFiles().ifEmpty {
+        val files = draftStore.parsePluginDraftFiles(args).ifEmpty {
             listOf("search.js" to DEFAULT_VBOOK_PLUGIN_SCRIPT)
         }.take(MAX_PLUGIN_DRAFT_FILES).map { (fileName, content) ->
             validateAgentVbookPluginDraftFile(fileName, content, MAX_PLUGIN_SCRIPT_CHARS)
             fileName to content
         }
-        val scriptMap = args.pluginScriptMap(files.mapTo(mutableSetOf()) { it.first })
+        val scriptMap = draftStore.parsePluginScriptMap(args, files.mapTo(mutableSetOf()) { it.first })
         val draftId = "draft_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
-        val root = File(pluginDraftRoot(), draftId)
+        val root = File(draftStore.pluginDraftRoot(), draftId)
         val src = File(root, "src")
         check(src.mkdirs()) { "Cannot create plugin draft directory" }
         File(root, "plugin.json").writeText(
@@ -1579,7 +1584,7 @@ class AiToolRepository(
         return try {
             val uri = when {
                 !args.string("draftId").isNullOrBlank() -> {
-                    Uri.fromFile(zipPluginDraft(args.string("draftId").orEmpty()))
+                    Uri.fromFile(draftStore.zipPluginDraft(args.string("draftId").orEmpty()))
                 }
                 !args.string("filePath").isNullOrBlank() -> {
                     Uri.fromFile(validateAgentVbookPluginInstallFilePath(args.string("filePath").orEmpty()))
@@ -1613,9 +1618,7 @@ class AiToolRepository(
             val sourceJson = args.string("sourceJson").orEmpty()
             val source = parseAgentLegadoBookSourceJson(sourceJson)
             val draftId = "legado_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
-            val root = File(legadoSourceDraftRoot(), draftId)
-            check(root.mkdirs()) { "Cannot create Legado source draft directory" }
-            File(root, LEGADO_SOURCE_DRAFT_FILE).writeText(GSON.toJson(source))
+            val root = draftStore.writeLegadoSourceDraft(draftId, GSON.toJson(source))
             GSON.toJson(
                 mapOf(
                     "created" to true,
@@ -1635,7 +1638,7 @@ class AiToolRepository(
         return try {
             val sourceJson = when {
                 !args.string("draftId").isNullOrBlank() -> {
-                    readLegadoSourceDraft(args.string("draftId").orEmpty())
+                    draftStore.readLegadoSourceDraft(args.string("draftId").orEmpty())
                 }
                 !args.string("sourceJson").isNullOrBlank() -> args.string("sourceJson").orEmpty()
                 else -> return """{"error":"draftId or sourceJson is required"}"""
@@ -2469,102 +2472,6 @@ class AiToolRepository(
         } else {
             URLDecoder.decode(uddg, StandardCharsets.UTF_8.name())
         }
-    }
-
-    private fun pluginDraftRoot(): File =
-        File(appCtx.filesDir, "vbook_plugin_drafts").apply { mkdirs() }
-
-    private fun legadoSourceDraftRoot(): File =
-        File(appCtx.filesDir, "legado_source_drafts").apply { mkdirs() }
-
-    private fun readLegadoSourceDraft(draftId: String): String {
-        require(SAFE_LEGADO_SOURCE_DRAFT_ID.matches(draftId)) {
-            "Invalid Legado source draft id"
-        }
-        val draftsRoot = legadoSourceDraftRoot().canonicalFile
-        val draftFile = File(File(draftsRoot, draftId), LEGADO_SOURCE_DRAFT_FILE).canonicalFile
-        require(draftFile.path.startsWith(draftsRoot.path + File.separator) && draftFile.isFile) {
-            "Legado source draft not found"
-        }
-        return draftFile.readText()
-    }
-
-    private fun JsonObject.pluginDraftFiles(): List<Pair<String, String>> {
-        val files = get("files")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
-        return files.mapNotNull { element ->
-            val item = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
-            val rawPath = item.string("path")?.trim()
-            rawPath?.let {
-                require(!isUnsafeAgentVbookPluginPath(it)) {
-                    "Unsafe plugin script path: $it"
-                }
-            }
-            val name = item.string("name")?.trim()?.takeIf(String::isNotBlank)
-                ?: rawPath?.substringAfterLast('/')?.takeIf(String::isNotBlank)
-                ?: return@mapNotNull null
-            val content = item.string("content") ?: return@mapNotNull null
-            name to content
-        }
-    }
-
-    private fun JsonObject.pluginScriptMap(fileNames: Set<String>): Map<String, String> {
-        val explicit = listOfNotNull(
-            get("script")?.takeIf { it.isJsonObject }?.asJsonObject,
-            get("scripts")?.takeIf { it.isJsonObject }?.asJsonObject,
-        ).firstOrNull()
-        val mapped = linkedMapOf<String, String>()
-        explicit?.entrySet()?.forEach { (role, value) ->
-            val normalizedRole = role.trim().lowercase()
-            val scriptName = value.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
-                ?.asString
-                ?.trim()
-                ?.substringAfterLast('/')
-                .orEmpty()
-            require(SAFE_PLUGIN_SCRIPT_ROLE.matches(normalizedRole)) {
-                "Unsafe plugin script role: $role"
-            }
-            require(SAFE_PLUGIN_SCRIPT_NAME.matches(scriptName)) {
-                "Unsafe plugin script name: $scriptName"
-            }
-            require(scriptName in fileNames) {
-                "script.$normalizedRole points to a missing file: $scriptName"
-            }
-            mapped[normalizedRole] = scriptName
-        }
-        if (mapped.isNotEmpty()) return mapped
-
-        fileNames.forEach { fileName ->
-            val role = fileName.substringBeforeLast('.').lowercase()
-            if (role in VBOOK_SCRIPT_ROLES) mapped[role] = fileName
-        }
-        if ("search.js" in fileNames && "search" !in mapped) {
-            mapped["search"] = "search.js"
-        }
-        return mapped
-    }
-
-    private fun zipPluginDraft(draftId: String): File {
-        require(SAFE_PLUGIN_DRAFT_ID.matches(draftId)) { "Invalid plugin draft id" }
-        val root = File(pluginDraftRoot(), draftId).canonicalFile
-        val draftsRoot = pluginDraftRoot().canonicalFile
-        require(root.isDirectory && root.path.startsWith(draftsRoot.path + File.separator)) {
-            "Plugin draft not found"
-        }
-        require(File(root, "plugin.json").isFile) { "Plugin draft has no plugin.json" }
-        val zipFile = File(appCtx.cacheDir, "$draftId.zip")
-        ZipOutputStream(zipFile.outputStream().buffered()).use { zip ->
-            root.walkTopDown()
-                .filter { it.isFile }
-                .forEach { file ->
-                    val relative = file.relativeTo(root).invariantSeparatorsPath
-                    zip.putNextEntry(ZipEntry(relative))
-                    file.inputStream().buffered().use { input ->
-                        input.copyTo(zip)
-                    }
-                    zip.closeEntry()
-                }
-        }
-        return zipFile
     }
 
     private fun resolveBook(args: JsonObject): Book? {
@@ -3789,24 +3696,6 @@ class AiToolRepository(
         private const val MAX_MEMORY_SEARCH_LIMIT = 200
         private const val MAX_PLUGIN_DRAFT_FILES = 20
         private const val MAX_PLUGIN_SCRIPT_CHARS = 200_000
-        private val SAFE_PLUGIN_SCRIPT_NAME = Regex("""[A-Za-z0-9._-]+\.js""")
-        private val SAFE_PLUGIN_SCRIPT_ROLE = Regex("""[a-z0-9_-]+""")
-        private val SAFE_PLUGIN_DRAFT_ID = Regex("""draft_[A-Za-z0-9_-]+""")
-        private val SAFE_LEGADO_SOURCE_DRAFT_ID = Regex("""legado_[A-Za-z0-9_-]+""")
-        private const val LEGADO_SOURCE_DRAFT_FILE = "bookSource.json"
-        private val VBOOK_SCRIPT_ROLES = setOf(
-            "home",
-            "gen",
-            "genre",
-            "search",
-            "detail",
-            "toc",
-            "page",
-            "chap",
-            "track",
-            "voice",
-            "tts",
-        )
         private const val DEFAULT_VBOOK_PLUGIN_SCRIPT =
             """// VBook plugin draft generated by AI Agent.
 // Replace this scaffold with source-specific VBook logic before installing.

@@ -345,14 +345,70 @@ class ReadBookViewModel(
     private var dynamicSourceNameJob: Job? = null
     private var dynamicSourceNameKey: String? = null
     private var dynamicSourceDisplayName: String? = null
-    private var autoTranslationJob: Job? = null
-    private var autoTranslationTaskKey: TranslationChapterKey? = null
-    private var autoTranslationGeneration: Long = 0L
-    private var lastAutoTranslationRequest: AutoTranslationRequest? = null
-    private var autoRewriteJob: Job? = null
-    private var autoRewriteTaskKey: TranslationChapterKey? = null
-    private var autoRewriteGeneration: Long = 0L
-    private var lastAutoRewriteRequest: AutoTranslationRequest? = null
+    private val autoQueueCoordinator by lazy {
+        ReadBookAutoQueueCoordinator(
+            scope = viewModelScope,
+            getChapter = { bookUrl, index -> appDb.bookChapterDao.getChapter(bookUrl, index) },
+            hasCache = { book, chapter, provider, targetLanguage ->
+                TranslationManager.hasTranslatedCache(book, chapter, provider, targetLanguage)
+            },
+            ensureSourceCached = ::ensureOriginalChapterCached,
+            startTranslationTask = { book, chapter, provider, targetLanguage ->
+                TranslationManager.startTranslation(
+                    book = book,
+                    chapter = chapter,
+                    provider = provider,
+                    targetLanguage = targetLanguage,
+                )
+            },
+            startRewriteTask = { book, chapter ->
+                TranslationManager.startRewrite(book = book, chapter = chapter)
+            },
+            cancelTask = { key ->
+                TranslationManager.cancelTranslation(
+                    bookUrl = key.bookUrl,
+                    chapterIndex = key.chapterIndex,
+                    provider = key.provider,
+                    targetLanguage = key.targetLanguage,
+                )
+            },
+            isWifiConnected = { context.isWifiConnect },
+            messages = AutoQueueMessages(
+                waitingWifi = context.getString(R.string.translation_auto_waiting_wifi),
+                sourceFailed = { title -> context.getString(R.string.translation_auto_source_failed, title) },
+                chapterTimeout = { title -> context.getString(R.string.translation_auto_chapter_timeout, title) },
+                chapterFailed = { title, error ->
+                    context.getString(R.string.translation_auto_chapter_failed, title, error)
+                },
+            ),
+            onTranslationQueueChanged = { snapshot ->
+                _uiState.update {
+                    it.copy(
+                        translationProgress = it.translationProgress.copy(
+                            autoTranslateQueueRunning = snapshot.running,
+                            autoTranslateCompletedChapters = snapshot.completedChapters,
+                            autoTranslateTotalChapters = snapshot.totalChapters,
+                            autoTranslateCurrentChapter = snapshot.currentChapter,
+                            autoTranslateMessage = snapshot.message,
+                        )
+                    )
+                }
+            },
+            onRewriteQueueChanged = { snapshot ->
+                _uiState.update {
+                    it.copy(
+                        aiTextRewrite = it.aiTextRewrite.copy(
+                            autoRewriteQueueRunning = snapshot.running,
+                            autoRewriteCompletedChapters = snapshot.completedChapters,
+                            autoRewriteTotalChapters = snapshot.totalChapters,
+                            autoRewriteCurrentChapter = snapshot.currentChapter,
+                            autoRewriteMessage = snapshot.message,
+                        )
+                    )
+                }
+            },
+        )
+    }
     private var pendingAiTextCleanRequest: PendingAiTextCleanRequest? = null
     private var pendingAiTextRewriteRequest: PendingAiTextRewriteRequest? = null
 
@@ -8247,194 +8303,38 @@ class ReadBookViewModel(
     }
 
     private fun maybeStartAutoTranslationQueue() {
-        if (!TranslationConfig.autoTranslateEnabled) return
-        if (_uiState.value.translationProgress.status == TranslationUiStatus.TRANSLATING) return
         val book = ReadBook.book ?: return
-        if (TranslationManager.getChapterTaskStateFlow(
+        autoQueueCoordinator.maybeStartTranslationQueue(
+            enabled = TranslationConfig.autoTranslateEnabled,
+            isCurrentTranslating = _uiState.value.translationProgress.status == TranslationUiStatus.TRANSLATING,
+            hasActiveTaskForCurrentChapter = TranslationManager.getChapterTaskStateFlow(
                 bookUrl = book.bookUrl,
                 chapterIndex = ReadBook.durChapterIndex,
-            ) != null
-        ) {
-            return
-        }
-        val request = AutoTranslationRequest(
-            bookUrl = book.bookUrl,
+            ) != null,
+            book = book,
             currentChapterIndex = ReadBook.durChapterIndex,
+            chapterSize = ReadBook.chapterSize,
             provider = TranslationConfig.llmProvider,
             targetLanguage = TranslationConfig.llmTargetLanguage,
             nextChapterCount = TranslationConfig.autoTranslateNextChapters,
+            requiresNetwork = TranslationConfig.autoTranslateWifiOnly &&
+                TranslationConstants.requiresNetworkTranslation(TranslationConfig.llmProvider),
         )
-        if (_uiState.value.translationProgress.autoTranslateQueueRunning ||
-            lastAutoTranslationRequest == request
-        ) {
-            return
-        }
-        startFollowingChapterTranslations(book, ReadBook.durChapterIndex)
     }
 
     private fun startFollowingChapterTranslations(book: Book, currentChapterIndex: Int) {
-        if (!TranslationConfig.autoTranslateEnabled) return
         val provider = TranslationConfig.llmProvider
-        val targetLanguage = TranslationConfig.llmTargetLanguage
-        if (TranslationConfig.autoTranslateWifiOnly &&
-            TranslationConstants.requiresNetworkTranslation(provider) &&
-            !context.isWifiConnect
-        ) {
-            stopAutoTranslationQueue(
-                message = context.getString(R.string.translation_auto_waiting_wifi)
-            )
-            return
-        }
-        val count = TranslationConfig.autoTranslateNextChapters
-        val lastChapterIndex = (currentChapterIndex + count)
-            .coerceAtMost((ReadBook.chapterSize - 1).coerceAtLeast(currentChapterIndex))
-        if (count <= 0 || lastChapterIndex <= currentChapterIndex) {
-            stopAutoTranslationQueue()
-            return
-        }
-
-        stopAutoTranslationQueue(resetProgress = false, clearLastRequest = false)
-        lastAutoTranslationRequest = AutoTranslationRequest(
-            bookUrl = book.bookUrl,
+        autoQueueCoordinator.startFollowingTranslations(
+            enabled = TranslationConfig.autoTranslateEnabled,
+            book = book,
             currentChapterIndex = currentChapterIndex,
+            chapterSize = ReadBook.chapterSize,
             provider = provider,
-            targetLanguage = targetLanguage,
-            nextChapterCount = count,
+            targetLanguage = TranslationConfig.llmTargetLanguage,
+            nextChapterCount = TranslationConfig.autoTranslateNextChapters,
+            wifiOnly = TranslationConfig.autoTranslateWifiOnly &&
+                TranslationConstants.requiresNetworkTranslation(provider),
         )
-        val generation = ++autoTranslationGeneration
-        val total = lastChapterIndex - currentChapterIndex
-        updateAutoTranslationQueue(generation) {
-            copy(
-                autoTranslateQueueRunning = true,
-                autoTranslateCompletedChapters = 0,
-                autoTranslateTotalChapters = total,
-                autoTranslateCurrentChapter = "",
-                autoTranslateMessage = null,
-            )
-        }
-        autoTranslationJob = viewModelScope.launch {
-            try {
-                var completed = 0
-                for (index in (currentChapterIndex + 1)..lastChapterIndex) {
-                    val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, index) ?: break
-                    updateAutoTranslationQueue(generation) {
-                        copy(
-                            autoTranslateCurrentChapter = chapter.title,
-                        )
-                    }
-
-                    if (TranslationManager.hasTranslatedCache(
-                            book,
-                            chapter,
-                            provider,
-                            targetLanguage,
-                        )
-                    ) {
-                        completed += 1
-                        updateAutoTranslationQueue(generation) {
-                            copy(autoTranslateCompletedChapters = completed)
-                        }
-                        continue
-                    }
-
-                    if (!ensureOriginalChapterCached(book, chapter)) {
-                        completed += 1
-                        updateAutoTranslationQueue(generation) {
-                            copy(
-                                autoTranslateCompletedChapters = completed,
-                                autoTranslateMessage = context.getString(
-                                    R.string.translation_auto_source_failed,
-                                    chapter.title,
-                                ),
-                            )
-                        }
-                        continue
-                    }
-
-                    val flow = TranslationManager.startTranslation(
-                        book = book,
-                        chapter = chapter,
-                        provider = provider,
-                        targetLanguage = targetLanguage,
-                    )
-                    if (flow == null) {
-                        completed += 1
-                        updateAutoTranslationQueue(generation) {
-                            copy(autoTranslateCompletedChapters = completed)
-                        }
-                        continue
-                    }
-                    autoTranslationTaskKey = flow.value.key
-                    val terminalState = withTimeoutOrNull(
-                        AUTO_TRANSLATION_CHAPTER_TIMEOUT_MILLIS
-                    ) {
-                        flow.first { state ->
-                            state.status == TranslationChapterStatus.Translated ||
-                                state.status == TranslationChapterStatus.Failed ||
-                                state.status == TranslationChapterStatus.Cancelled
-                        }
-                    }
-                    if (terminalState == null) {
-                        val key = autoTranslationTaskKey
-                        if (key != null) {
-                            TranslationManager.cancelTranslation(
-                                bookUrl = key.bookUrl,
-                                chapterIndex = key.chapterIndex,
-                                provider = key.provider,
-                                targetLanguage = key.targetLanguage,
-                            )
-                        }
-                        autoTranslationTaskKey = null
-                        updateAutoTranslationQueue(generation) {
-                            copy(
-                                autoTranslateMessage = context.getString(
-                                    R.string.translation_auto_chapter_timeout,
-                                    chapter.title,
-                                ),
-                            )
-                        }
-                        break
-                    }
-                    autoTranslationTaskKey = null
-                    val pauseQueue = terminalState.failure?.kind in setOf(
-                        AiFailureKind.ROUTE_UNAVAILABLE,
-                        AiFailureKind.AUTHENTICATION,
-                        AiFailureKind.QUOTA,
-                        AiFailureKind.CONFIGURATION,
-                    )
-                    if (pauseQueue) {
-                        updateAutoTranslationQueue(generation) {
-                            copy(
-                                autoTranslateMessage = terminalState.errorMessage
-                                    ?: terminalState.failure?.userMessage,
-                            )
-                        }
-                        break
-                    }
-                    completed += 1
-                    updateAutoTranslationQueue(generation) {
-                        copy(
-                            autoTranslateCompletedChapters = completed,
-                            autoTranslateMessage = terminalState.errorMessage?.let { error ->
-                                context.getString(
-                                    R.string.translation_auto_chapter_failed,
-                                    chapter.title,
-                                    error,
-                                )
-                            } ?: autoTranslateMessage,
-                        )
-                    }
-                }
-            } finally {
-                autoTranslationTaskKey = null
-                updateAutoTranslationQueue(generation) {
-                    copy(
-                        autoTranslateQueueRunning = false,
-                        autoTranslateCurrentChapter = "",
-                    )
-                }
-            }
-        }
     }
 
     private suspend fun ensureOriginalChapterCached(
@@ -8451,283 +8351,51 @@ class ReadBookViewModel(
         resetProgress: Boolean = true,
         message: String? = null,
         clearLastRequest: Boolean = true,
-    ) {
-        autoTranslationGeneration += 1
-        autoTranslationJob?.cancel()
-        autoTranslationJob = null
-        autoTranslationTaskKey?.let { key ->
-            TranslationManager.cancelTranslation(
-                bookUrl = key.bookUrl,
-                chapterIndex = key.chapterIndex,
-                provider = key.provider,
-                targetLanguage = key.targetLanguage,
-            )
-        }
-        autoTranslationTaskKey = null
-        if (clearLastRequest) {
-            lastAutoTranslationRequest = null
-        }
-        _uiState.update {
-            it.copy(
-                translationProgress = it.translationProgress.copy(
-                    autoTranslateQueueRunning = false,
-                    autoTranslateCompletedChapters = if (resetProgress) {
-                        0
-                    } else {
-                        it.translationProgress.autoTranslateCompletedChapters
-                    },
-                    autoTranslateTotalChapters = if (resetProgress) {
-                        0
-                    } else {
-                        it.translationProgress.autoTranslateTotalChapters
-                    },
-                    autoTranslateCurrentChapter = "",
-                    autoTranslateMessage = message,
-                )
-            )
-        }
-    }
-
-    private inline fun updateAutoTranslationQueue(
-        generation: Long,
-        transform: TranslationProgressUiState.() -> TranslationProgressUiState,
-    ) {
-        if (generation != autoTranslationGeneration) return
-        _uiState.update {
-            it.copy(translationProgress = transform(it.translationProgress))
-        }
-    }
+    ) = autoQueueCoordinator.stopTranslationQueue(
+        resetProgress = resetProgress,
+        message = message,
+        clearLastRequest = clearLastRequest,
+    )
 
     private fun maybeStartAutoRewriteQueue() {
-        if (!TranslationConfig.autoRewriteEnabled) return
         val book = ReadBook.book ?: return
-        if (!book.isVietnameseSource()) return
-        if (TranslationManager.getChapterTaskStateFlow(
+        autoQueueCoordinator.maybeStartRewriteQueue(
+            enabled = TranslationConfig.autoRewriteEnabled,
+            isVietnameseSource = book.isVietnameseSource(),
+            hasActiveTaskForCurrentChapter = TranslationManager.getChapterTaskStateFlow(
                 bookUrl = book.bookUrl,
                 chapterIndex = ReadBook.durChapterIndex,
-            ) != null
-        ) {
-            return
-        }
-        val request = AutoTranslationRequest(
-            bookUrl = book.bookUrl,
+            ) != null,
+            book = book,
             currentChapterIndex = ReadBook.durChapterIndex,
+            chapterSize = ReadBook.chapterSize,
             provider = TranslationConstants.PROVIDER_REWRITE,
             targetLanguage = TranslationConstants.TARGET_VIETNAMESE,
             nextChapterCount = TranslationConfig.autoRewriteNextChapters,
         )
-        if (_uiState.value.aiTextRewrite.autoRewriteQueueRunning ||
-            lastAutoRewriteRequest == request
-        ) {
-            return
-        }
-        startFollowingChapterRewrites(book, ReadBook.durChapterIndex)
     }
 
     private fun startFollowingChapterRewrites(book: Book, currentChapterIndex: Int) {
-        if (!TranslationConfig.autoRewriteEnabled) return
-        val provider = TranslationConstants.PROVIDER_REWRITE
-        val targetLanguage = TranslationConstants.TARGET_VIETNAMESE
-        val count = TranslationConfig.autoRewriteNextChapters
-        val lastChapterIndex = (currentChapterIndex + count)
-            .coerceAtMost((ReadBook.chapterSize - 1).coerceAtLeast(currentChapterIndex))
-        if (count <= 0 || lastChapterIndex <= currentChapterIndex) {
-            stopAutoRewriteQueue()
-            return
-        }
-
-        stopAutoRewriteQueue(resetProgress = false, clearLastRequest = false)
-        lastAutoRewriteRequest = AutoTranslationRequest(
-            bookUrl = book.bookUrl,
+        autoQueueCoordinator.startFollowingRewrites(
+            enabled = TranslationConfig.autoRewriteEnabled,
+            book = book,
             currentChapterIndex = currentChapterIndex,
-            provider = provider,
-            targetLanguage = targetLanguage,
-            nextChapterCount = count,
+            chapterSize = ReadBook.chapterSize,
+            provider = TranslationConstants.PROVIDER_REWRITE,
+            targetLanguage = TranslationConstants.TARGET_VIETNAMESE,
+            nextChapterCount = TranslationConfig.autoRewriteNextChapters,
         )
-        val generation = ++autoRewriteGeneration
-        val total = lastChapterIndex - currentChapterIndex
-        updateAutoRewriteQueue(generation) {
-            copy(
-                autoRewriteQueueRunning = true,
-                autoRewriteCompletedChapters = 0,
-                autoRewriteTotalChapters = total,
-                autoRewriteCurrentChapter = "",
-                autoRewriteMessage = null,
-            )
-        }
-        autoRewriteJob = viewModelScope.launch {
-            try {
-                var completed = 0
-                for (index in (currentChapterIndex + 1)..lastChapterIndex) {
-                    val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, index) ?: break
-                    updateAutoRewriteQueue(generation) {
-                        copy(
-                            autoRewriteCurrentChapter = chapter.title,
-                        )
-                    }
-
-                    if (TranslationManager.hasTranslatedCache(
-                            book,
-                            chapter,
-                            provider,
-                            targetLanguage,
-                        )
-                    ) {
-                        completed += 1
-                        updateAutoRewriteQueue(generation) {
-                            copy(autoRewriteCompletedChapters = completed)
-                        }
-                        continue
-                    }
-
-                    if (!ensureOriginalChapterCached(book, chapter)) {
-                        completed += 1
-                        updateAutoRewriteQueue(generation) {
-                            copy(
-                                autoRewriteCompletedChapters = completed,
-                                autoRewriteMessage = context.getString(
-                                    R.string.translation_auto_source_failed,
-                                    chapter.title,
-                                ),
-                            )
-                        }
-                        continue
-                    }
-
-                    val flow = TranslationManager.startRewrite(
-                        book = book,
-                        chapter = chapter,
-                    )
-                    if (flow == null) {
-                        completed += 1
-                        updateAutoRewriteQueue(generation) {
-                            copy(autoRewriteCompletedChapters = completed)
-                        }
-                        continue
-                    }
-                    autoRewriteTaskKey = flow.value.key
-                    val terminalState = withTimeoutOrNull(
-                        AUTO_TRANSLATION_CHAPTER_TIMEOUT_MILLIS
-                    ) {
-                        flow.first { state ->
-                            state.status == TranslationChapterStatus.Translated ||
-                                state.status == TranslationChapterStatus.Failed ||
-                                state.status == TranslationChapterStatus.Cancelled
-                        }
-                    }
-                    if (terminalState == null) {
-                        val key = autoRewriteTaskKey
-                        if (key != null) {
-                            TranslationManager.cancelTranslation(
-                                bookUrl = key.bookUrl,
-                                chapterIndex = key.chapterIndex,
-                                provider = key.provider,
-                                targetLanguage = key.targetLanguage,
-                            )
-                        }
-                        autoRewriteTaskKey = null
-                        updateAutoRewriteQueue(generation) {
-                            copy(
-                                autoRewriteMessage = context.getString(
-                                    R.string.translation_auto_chapter_timeout,
-                                    chapter.title,
-                                ),
-                            )
-                        }
-                        break
-                    }
-                    autoRewriteTaskKey = null
-                    val pauseQueue = terminalState.failure?.kind in setOf(
-                        AiFailureKind.ROUTE_UNAVAILABLE,
-                        AiFailureKind.AUTHENTICATION,
-                        AiFailureKind.QUOTA,
-                        AiFailureKind.CONFIGURATION,
-                    )
-                    if (pauseQueue) {
-                        updateAutoRewriteQueue(generation) {
-                            copy(
-                                autoRewriteMessage = terminalState.errorMessage
-                                    ?: terminalState.failure?.userMessage,
-                            )
-                        }
-                        break
-                    }
-                    completed += 1
-                    updateAutoRewriteQueue(generation) {
-                        copy(
-                            autoRewriteCompletedChapters = completed,
-                            autoRewriteMessage = terminalState.errorMessage?.let { error ->
-                                context.getString(
-                                    R.string.translation_auto_chapter_failed,
-                                    chapter.title,
-                                    error,
-                                )
-                            } ?: autoRewriteMessage,
-                        )
-                    }
-                }
-            } finally {
-                autoRewriteTaskKey = null
-                updateAutoRewriteQueue(generation) {
-                    copy(
-                        autoRewriteQueueRunning = false,
-                        autoRewriteCurrentChapter = "",
-                    )
-                }
-            }
-        }
     }
 
     private fun stopAutoRewriteQueue(
         resetProgress: Boolean = true,
         message: String? = null,
         clearLastRequest: Boolean = true,
-    ) {
-        autoRewriteGeneration += 1
-        autoRewriteJob?.cancel()
-        autoRewriteJob = null
-        autoRewriteTaskKey?.let { key ->
-            TranslationManager.cancelTranslation(
-                bookUrl = key.bookUrl,
-                chapterIndex = key.chapterIndex,
-                provider = key.provider,
-                targetLanguage = key.targetLanguage,
-            )
-        }
-        autoRewriteTaskKey = null
-        if (clearLastRequest) {
-            lastAutoRewriteRequest = null
-        }
-        _uiState.update {
-            it.copy(
-                aiTextRewrite = it.aiTextRewrite.copy(
-                    autoRewriteQueueRunning = false,
-                    autoRewriteCompletedChapters = if (resetProgress) {
-                        0
-                    } else {
-                        it.aiTextRewrite.autoRewriteCompletedChapters
-                    },
-                    autoRewriteTotalChapters = if (resetProgress) {
-                        0
-                    } else {
-                        it.aiTextRewrite.autoRewriteTotalChapters
-                    },
-                    autoRewriteCurrentChapter = "",
-                    autoRewriteMessage = message,
-                )
-            )
-        }
-    }
-
-    private inline fun updateAutoRewriteQueue(
-        generation: Long,
-        transform: AiTextRewriteUiState.() -> AiTextRewriteUiState,
-    ) {
-        if (generation != autoRewriteGeneration) return
-        _uiState.update {
-            it.copy(aiTextRewrite = transform(it.aiTextRewrite))
-        }
-    }
+    ) = autoQueueCoordinator.stopRewriteQueue(
+        resetProgress = resetProgress,
+        message = message,
+        clearLastRequest = clearLastRequest,
+    )
 
     private fun retranslateCurrentChapter() {
         startCurrentChapterTranslation(forceRetranslate = true)
@@ -8916,7 +8584,7 @@ class ReadBookViewModel(
             ReadAloud.stop(context)
         }
         translationUiJob?.cancel()
-        stopAutoTranslationQueue()
+        autoQueueCoordinator.cancelAll()
         ReadBook.unregister(this)
     }
 
@@ -9045,14 +8713,6 @@ internal fun isProviderTranslationDisplayed(
     currentMode: ReaderContentMode,
     providerMode: ReaderContentMode,
 ): Boolean = currentMode == providerMode || currentMode == ReaderContentMode.TRANSLATION
-
-private data class AutoTranslationRequest(
-    val bookUrl: String,
-    val currentChapterIndex: Int,
-    val provider: String,
-    val targetLanguage: String,
-    val nextChapterCount: Int,
-)
 
 private const val TITLE_BAR_ICON_PREFS = "title_bar_icons"
 private const val TITLE_BAR_ICON_KEY = "icons"
