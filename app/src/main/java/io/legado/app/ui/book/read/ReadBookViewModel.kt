@@ -7318,40 +7318,18 @@ class ReadBookViewModel(
         }
     }
 
-    private fun providerReaderContentMode(): ReaderContentMode = when (TranslationConfig.llmProvider) {
-        TranslationConstants.PROVIDER_GOOGLE -> ReaderContentMode.GOOGLE
-        TranslationConstants.PROVIDER_ML_KIT -> ReaderContentMode.ML_KIT
-        TranslationConstants.PROVIDER_QUICK_TRANSLATOR -> ReaderContentMode.QUICK_TRANSLATOR
-        TranslationConstants.PROVIDER_LOCAL_AI -> ReaderContentMode.LOCAL_AI
-        TranslationConstants.PROVIDER_NMT -> ReaderContentMode.NMT
-        TranslationConstants.PROVIDER_VBOOK_TRANSLATOR -> ReaderContentMode.VBOOK_TRANSLATOR
-        else -> ReaderContentMode.AI
-    }
+    private fun providerReaderContentMode(): ReaderContentMode =
+        resolveProviderReaderContentMode(TranslationConfig.llmProvider)
 
     private fun availableReaderContentModes(): List<ReaderContentMode> {
         val book = ReadBook.book ?: return listOf(ReaderContentMode.RAW)
-        val isVietnamese = book.isVietnameseSource()
-        return buildList {
-            add(ReaderContentMode.RAW)
-            if (isVietnamese) {
-                add(ReaderContentMode.REWRITE)
-            } else {
-                add(ReaderContentMode.TRANSLATION)
-                add(ReaderContentMode.HAN_VIET)
-                add(ReaderContentMode.QUICK_TRANSLATOR)
-                val providerMode = providerReaderContentMode()
-                if (providerMode != ReaderContentMode.QUICK_TRANSLATOR &&
-                    providerMode != ReaderContentMode.HAN_VIET
-                ) {
-                    add(providerMode)
-                }
-                if (providerMode != ReaderContentMode.VBOOK_TRANSLATOR &&
-                    io.legado.app.help.vbook.VbookTranslatorEngine.listInstalled(splitties.init.appCtx).isNotEmpty()
-                ) {
-                    add(ReaderContentMode.VBOOK_TRANSLATOR)
-                }
-            }
-        }.distinct()
+        return resolveAvailableReaderContentModes(
+            isVietnamese = book.isVietnameseSource(),
+            llmProvider = TranslationConfig.llmProvider,
+            hasInstalledVbookTranslator = io.legado.app.help.vbook.VbookTranslatorEngine
+                .listInstalled(splitties.init.appCtx)
+                .isNotEmpty(),
+        )
     }
 
     private fun openTranslationRevision() {
@@ -8975,11 +8953,7 @@ class ReadBookViewModel(
         }
     }
 
-    private fun isReadBgLight(colorInt: Int): Boolean {
-        // io.legado.app.utils.ColorUtils.isColorLight 判断条件是 >= 0.5
-        // 实际很多肉眼觉得亮的颜色会被判断为false，例如 0xFFC5B098
-        return AndroidColorUtils.calculateLuminance(colorInt) >= LIGHT_LUMINANCE_THRESHOLD
-    }
+    private fun isReadBgLight(colorInt: Int): Boolean = isReadBgLightColor(colorInt)
 
     private fun checkSwitchDayNight(lux: Float) {
         if (!ReadConfig.autoSuggestDayNight || isDayNightSwitchCoolingDown()) return
@@ -9101,7 +9075,6 @@ private val DEFAULT_AI_TOOL_BUTTON_IDS = setOf(
 
 private const val DARK_LUX_THRESHOLD = 8f
 private const val BRIGHT_LUX_THRESHOLD = 100f
-private const val LIGHT_LUMINANCE_THRESHOLD = 0.35
 private const val REMINDER_COOLDOWN_MS = 10 * 60 * 1000L
 
 private data class SearchTextPoint(
@@ -9193,14 +9166,3 @@ private data class DynamicChapterTitleKey(
     val rawTitle: String,
     val dictionaryRevision: Long,
 )
-
-private fun Int.coerceSearchResultIndex(resultSize: Int): Int {
-    return if (resultSize <= 0) 0 else coerceIn(0, resultSize - 1)
-}
-
-private fun String.isHttpTtsImportUri(): Boolean {
-    val uri = runCatching { Uri.parse(this) }.getOrNull() ?: return false
-    return uri.scheme in setOf("legado", "yuedu")
-            && uri.host == "import"
-            && uri.path.equals("/httpTTS", ignoreCase = true)
-}

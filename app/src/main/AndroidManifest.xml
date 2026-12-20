@@ -334,11 +334,6 @@
             android:name="io.legado.app.ui.rss.source.debug.RssSourceDebugActivity"
             android:enableOnBackInvokedCallback="true"
             android:launchMode="singleTop" />
-        <!-- 书签 -->
-        <activity
-            android:name="io.legado.app.ui.book.bookmark.AllBookmarkActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:launchMode="singleTop" />
         <!-- WebView界面 -->
         <activity
             android:name="io.legado.app.ui.browser.WebViewActivity"
@@ -353,11 +348,6 @@
             android:hardwareAccelerated="true"
             android:theme="@style/AppTheme.Transparent" />
         <!-- 字典管理 -->
-        <activity
-            android:name="io.legado.app.ui.dict.rule.DictRuleActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:configChanges="orientation|screenSize"
-            android:hardwareAccelerated="true" />
         <activity
             android:name="io.legado.app.ui.dict.DictActivity"
             android:enableOnBackInvokedCallback="true"
