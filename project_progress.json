@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-20T17:40:00+07:00",
+    "last_updated": "2026-12-20T19:05:00+07:00",
     "overall_progress_percent": 99,
     "current_phase": "PHASE 3: REFLECTION (/finish)",
-    "status": "RELEASED_V1_0_59",
+    "status": "RELEASED_V1_0_62",
     "database_version": 116,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "Milestone P206 DONE & published as DrDucBook v1.0.59 (CI #50609638931 green)"
+    "current_task": "Milestone P207 DONE & published as DrDucBook v1.0.62 (CI #50618354389 green)"
   },
   "milestones": [
     {
@@ -5753,11 +5753,48 @@
       "release": "https://github.com/drducqy95/DrDucBook/releases/tag/v1.0.59",
       "ci_run": "https://github.com/drducqy95/DrDucBook/actions/runs/50609638931",
       "notes": "Phases 01-05 & Clean Arch zero-violation (domain->ui=0, data->ui=0) shipped in v1.0.59. Deferred to P207: 55 raw List/Set/Map properties in @Stable *UiState, 8 Compose BaseViewModel migrations, 11 remaining BaseComposeActivity folds into MainNavGraph, additional Room SELECT * summary projections, and god-class delegate splits."
+    },
+    {
+      "id": "P207",
+      "name": "Immutable *UiState Ratchet, Room Summary Projections, Compose ViewModel() Migration, Nav3 Route Folding & CI Host Native Cache Fix",
+      "status": "DONE",
+      "progress": 100,
+      "plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p207-completion-report.md",
+      "tasks": [
+        {
+          "id": "T207.1",
+          "name": "Convert 55 raw List/Set/Map properties across 21 @Stable *UiState classes to kotlinx.collections.immutable + add 0-raw ratchet in CleanArchitectureBoundaryTest",
+          "status": "DONE"
+        },
+        {
+          "id": "T207.2",
+          "name": "Add zero-schema-change Room summary projections for RssSourceDao, SourceCheckDao, BookChapterDao, AiArtifactDao, AiChatDao, AiCustomToolDao and wire list/cleanup callers",
+          "status": "DONE"
+        },
+        {
+          "id": "T207.3",
+          "name": "Migrate 8 Compose ViewModels from BaseViewModel(Application) to ViewModel() (About, ImportBook, ChangeCover, RssArticles, RssSort, RssFavorites, ReadRss, RuleSub)",
+          "status": "DONE"
+        },
+        {
+          "id": "T207.4",
+          "name": "Fold 6 in-app BaseComposeActivity screens into MainNavGraph Navigation 3 while preserving thin Activity compatibility shims",
+          "status": "DONE"
+        },
+        {
+          "id": "T207.5",
+          "name": "Fix CI drduc-rust-core-v2 cache to also store host native/drduc-rust/target/release/libdrduc_native.so for -PrequireNativeParity=true",
+          "status": "DONE"
+        }
+      ],
+      "release": "https://github.com/drducqy95/DrDucBook/releases/tag/v1.0.62",
+      "ci_run": "https://github.com/drducqy95/DrDucBook/actions/runs/50618354389",
+      "notes": "Local targeted tests 36/36 passed; full Linux CI #50618354389 passed (prepare 13s, build release 42m46s, create_release 55s); Secret scan 5 allow-listed / 0 unapproved; 16 KB ELF checked=106 warnings=10 failures=0. Deferred to P208: god-class delegate extraction (ReadBookViewModel, QuickTranslationRepository, AiToolRepository) and optional legacy Activity shim retirement."
     }
   ],
-  "current_milestone": "P206",
-  "active_milestone": "P206",
-  "current_phase": "PHASE 1: PLANNING (/plan)",
-  "last_updated": "2026-12-20T07:15:00+07:00",
-  "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/plan.md"
+  "current_milestone": "P207",
+  "active_milestone": "P207",
+  "current_phase": "PHASE 3: REFLECTION (/finish)",
+  "last_updated": "2026-12-20T19:05:00+07:00",
+  "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p207-completion-report.md"
 }

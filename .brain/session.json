@@ -1,25 +1,29 @@
 {
   "session_info": {
     "started_at": "2026-07-19T20:52:14.907682",
-    "last_active": "2026-12-20T17:40:00+07:00",
-    "saved_at": "2026-12-20T17:40:00+07:00",
+    "last_active": "2026-12-20T19:05:00+07:00",
+    "saved_at": "2026-12-20T19:05:00+07:00",
     "resumed_at": "2026-12-20T06:59:42+07:00"
   },
   "working_on": {
-    "milestone": "P206",
-    "feature": "Hoàn Thiện Tính Năng Lõi, MNN-LLM JNI, VBook Translator, Lưu Trữ Game & Khép Kín Clean Architecture (Zero-Violation)",
-    "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/plan.md",
+    "milestone": "P207",
+    "feature": "Immutable *UiState Ratchet, Room Summary Projections, Compose ViewModel() Migration, Nav3 Route Folding & CI Host Native Cache Fix",
+    "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p207-completion-report.md",
     "current_phase": "done",
     "status": "completed"
   },
   "pending_tasks": [
-    "P207 (optional follow-up): Convert remaining 55 raw List/Set/Map properties in @Stable *UiState classes to kotlinx.collections.immutable",
-    "P207 (optional follow-up): Migrate 8 Compose ViewModels from BaseViewModel(Application) to ViewModel()",
-    "P207 (optional follow-up): Fold remaining 11 BaseComposeActivity screens into MainNavGraph Navigation 3",
-    "P207 (optional follow-up): Add Room summary projections for RssSourceDao, AiChatDao, AiArtifactDao, BookChapterDao, AiCustomToolDao, SourceCheckDao",
-    "P207 (optional follow-up): Extract delegate classes from ReadBookViewModel, QuickTranslationRepository, AiToolRepository"
+    "P208 (optional follow-up): Extract cohesive delegates from ReadBookViewModel (9,206 lines), QuickTranslationRepository (5,656 lines), and AiToolRepository (4,174 lines) with characterization tests",
+    "P208 (optional follow-up): Retire redundant BaseComposeActivity shims once remaining View-based callers migrate to Compose/Nav3"
   ],
   "recent_changes": [
+    {
+      "type": "milestone_completed",
+      "description": "Milestone P207 DONE & published as DrDucBook v1.0.62 (CI #50618354389): converted 55 raw List/Set/Map properties across 21 @Stable *UiState classes to immutable collections + ratchet test, added zero-schema Room summary projections for 6 DAOs (4 callers switched), migrated 8 Compose ViewModels to ViewModel(), folded 6 in-app screens into MainNavGraph Nav3, and fixed CI drduc-rust-core-v2 cache to include host libdrduc_native.so.",
+      "files": [
+        "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p207-completion-report.md"
+      ]
+    },
     {
       "type": "milestone_completed",
       "description": "Milestone P206 DONE & published as DrDucBook v1.0.59 (CI #50609638931): Rust text-rules hot-path & DictZip LRU, alibaba/MNN 3.6.2 C++ JNI libmnn_llm_jni.so (16 KB aligned), VBook TRANSLATOR end-to-end, Reader/Theme/Replace/Cronet/Web 429 & WS session UX, Cultivation Game Room v116 multi-slot + auto-save + Workspace toggle, and zero-violation Clean Arch (domain->ui == 0, data->ui == 0).",
