@@ -1,21 +1,28 @@
 {
   "session_info": {
     "started_at": "2026-07-19T20:52:14.907682",
-    "last_active": "2026-12-20T22:25:00+07:00",
-    "saved_at": "2026-12-20T22:25:00+07:00",
+    "last_active": "2026-12-21T01:23:00+07:00",
+    "saved_at": "2026-12-21T01:23:00+07:00",
     "resumed_at": "2026-12-20T06:59:42+07:00"
   },
   "working_on": {
-    "milestone": "P208",
-    "feature": "Pure Delegate Extraction (AiToolNetworkGuard, QuickTranslationTextPostProcessor, ReadBookModeHelper), Characterization Tests & Dead Shim Retirement",
-    "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p208-completion-report.md",
-    "current_phase": "done",
-    "status": "completed"
+    "milestone": "P209",
+    "feature": "Stateful Coordinator Extractions (ReadBookAutoQueueCoordinator, AiToolDraftStore), AudiobookEncoder NaN-Poison Fix & Galaxy A51 Verification",
+    "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p209-completion-report.md",
+    "current_phase": "waiting_device_reboot",
+    "status": "released_v1_0_67"
   },
   "pending_tasks": [
-    "Optional future wave: extract stateful sub-coordinators from ReadBookViewModel, QuickTranslationRepository, and AiToolRepository; retire remaining Activity shims once View-based callers migrate to Compose/Nav3"
+    "After user reboots Galaxy A51 (SM_A515F, 192.168.46.102:43999), install drducbook-1.0.67-arm64-v8a.apk, launch app, test tabs/Nav3/Game Hub, capture screenshots and inspect logcat"
   ],
   "recent_changes": [
+    {
+      "type": "milestone_completed",
+      "description": "Milestone P209 code & release DONE as DrDucBook v1.0.67 (CI #50659011701, 32m21s): extracted ReadBookAutoQueueCoordinator & AiToolDraftStore with unit tests, fixed real Float.NaN poisoning bug in AudiobookEncoder Kotlin peak normalization + Mel f32/f64 tol; Galaxy A51 runtime check blocked pending phone reboot for /dev/urandom SELinux node.",
+      "files": [
+        "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p209-completion-report.md"
+      ]
+    },
     {
       "type": "milestone_completed",
       "description": "Milestone P208 DONE & published as DrDucBook v1.0.64 (CI #50639751002, 33m15s dual native cache hit): extracted AiToolNetworkGuard.kt, QuickTranslationTextPostProcessor.kt, and ReadBookModeHelper.kt with unit tests, and retired dead AllBookmarkActivity & DictRuleActivity shims.",

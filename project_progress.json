@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-20T22:25:00+07:00",
+    "last_updated": "2026-12-21T01:23:00+07:00",
     "overall_progress_percent": 99,
     "current_phase": "PHASE 3: REFLECTION (/finish)",
-    "status": "RELEASED_V1_0_64",
+    "status": "RELEASED_V1_0_67",
     "database_version": 116,
-    "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "Milestone P208 DONE & published as DrDucBook v1.0.64 (CI #50639751002 green, dual native cache hit)"
+    "debug_device": "Samsung Galaxy A51 SM_A515F (LineageOS 23.2, Android 16, arm64-v8a) — pending reboot for /dev/urandom SELinux recovery",
+    "current_task": "Milestone P209 DONE & published as DrDucBook v1.0.67 (CI #50659011701 green, 32m21s); real-device UI check awaiting SM_A515F reboot"
   },
   "milestones": [
     {
@@ -5822,11 +5822,43 @@
       "release": "https://github.com/drducqy95/DrDucBook/releases/tag/v1.0.64",
       "ci_run": "https://github.com/drducqy95/DrDucBook/actions/runs/50639751002",
       "notes": "Local executed tests 31/31 passed (65 skipped in QuickTranslationRepositoryTest due to local env). Full Linux CI #50639751002 hit BOTH native-runtimes-* and drduc-rust-core-v2-* caches (including host libdrduc_native.so), cutting build time to 33m15s. Secret scan 5 allow-listed / 0 unapproved; 16 KB ELF checked=106 warnings=10 failures=0."
+    },
+    {
+      "id": "P209",
+      "name": "Stateful Coordinator Extractions (ReadBookAutoQueueCoordinator, AiToolDraftStore), AudiobookEncoder NaN-Poison Fix & Galaxy A51 Diagnosis",
+      "status": "DONE",
+      "progress": 95,
+      "plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p209-completion-report.md",
+      "tasks": [
+        {
+          "id": "T209.1",
+          "name": "Extract ReadBookAutoQueueCoordinator.kt unifying auto-translation & auto-rewrite queue lanes + cancelAll() in onCleared() + unit tests",
+          "status": "DONE"
+        },
+        {
+          "id": "T209.2",
+          "name": "Extract AiToolDraftStore.kt (VBook plugin & Legado source draft filesystem store + traversal guard + zip packaging) + unit tests",
+          "status": "DONE"
+        },
+        {
+          "id": "T209.3",
+          "name": "Fix AudiobookEncoder.kt Kotlin PCM peak NaN poisoning bug (matching Rust pcm_norm.rs) and relax Mel f32/f64 tolerance to 2e-4f",
+          "status": "DONE"
+        },
+        {
+          "id": "T209.4",
+          "name": "Install v1.0.64 arm64 APK on Galaxy A51 (SM_A515F Android 16) and diagnose zygote64 /dev/urandom SELinux block (pending phone reboot)",
+          "status": "BLOCKED"
+        }
+      ],
+      "release": "https://github.com/drducqy95/DrDucBook/releases/tag/v1.0.67",
+      "ci_run": "https://github.com/drducqy95/DrDucBook/actions/runs/50659011701",
+      "notes": "Local tests 17/17 + AudioDspAndTokenizerParityTest passed; CI #50659011701 passed in 32m21s with dual native cache hit. Galaxy A51 (192.168.46.102:43999) requires a reboot to restore /dev/urandom char-device SELinux label before live UI/logcat verification."
     }
   ],
-  "current_milestone": "P208",
-  "active_milestone": "P208",
+  "current_milestone": "P209",
+  "active_milestone": "P209",
   "current_phase": "PHASE 3: REFLECTION (/finish)",
-  "last_updated": "2026-12-20T22:25:00+07:00",
-  "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p208-completion-report.md"
+  "last_updated": "2026-12-21T01:23:00+07:00",
+  "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p209-completion-report.md"
 }
