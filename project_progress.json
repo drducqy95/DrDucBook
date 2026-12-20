@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-20T19:05:00+07:00",
+    "last_updated": "2026-12-20T22:25:00+07:00",
     "overall_progress_percent": 99,
     "current_phase": "PHASE 3: REFLECTION (/finish)",
-    "status": "RELEASED_V1_0_62",
+    "status": "RELEASED_V1_0_64",
     "database_version": 116,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "Milestone P207 DONE & published as DrDucBook v1.0.62 (CI #50618354389 green)"
+    "current_task": "Milestone P208 DONE & published as DrDucBook v1.0.64 (CI #50639751002 green, dual native cache hit)"
   },
   "milestones": [
     {
@@ -5790,11 +5790,43 @@
       "release": "https://github.com/drducqy95/DrDucBook/releases/tag/v1.0.62",
       "ci_run": "https://github.com/drducqy95/DrDucBook/actions/runs/50618354389",
       "notes": "Local targeted tests 36/36 passed; full Linux CI #50618354389 passed (prepare 13s, build release 42m46s, create_release 55s); Secret scan 5 allow-listed / 0 unapproved; 16 KB ELF checked=106 warnings=10 failures=0. Deferred to P208: god-class delegate extraction (ReadBookViewModel, QuickTranslationRepository, AiToolRepository) and optional legacy Activity shim retirement."
+    },
+    {
+      "id": "P208",
+      "name": "Pure Delegate Extraction (AiToolNetworkGuard, QuickTranslationTextPostProcessor, ReadBookModeHelper), Characterization Tests & Dead Shim Retirement",
+      "status": "DONE",
+      "progress": 100,
+      "plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p208-completion-report.md",
+      "tasks": [
+        {
+          "id": "T208.1",
+          "name": "Extract AiToolNetworkGuard.kt (SSRF host/IP guards, URL/path validators, bounded body preview, HTML text cleaning, excerptAround) from AiToolRepository.kt + add AiToolNetworkGuardTest",
+          "status": "DONE"
+        },
+        {
+          "id": "T208.2",
+          "name": "Extract QuickTranslationTextPostProcessor.kt (QuickTranslationGrammarPolish + QuickTranslationTextPostProcessor) from QuickTranslationRepository.kt",
+          "status": "DONE"
+        },
+        {
+          "id": "T208.3",
+          "name": "Extract ReadBookModeHelper.kt (provider-to-mode mapping, luminance threshold, search result index clamping, httpTTS URI check) from ReadBookViewModel.kt + add ReadBookModeHelperTest",
+          "status": "DONE"
+        },
+        {
+          "id": "T208.4",
+          "name": "Retire 2 zero-caller non-exported BaseComposeActivity shims (AllBookmarkActivity, DictRuleActivity) from source and AndroidManifest.xml",
+          "status": "DONE"
+        }
+      ],
+      "release": "https://github.com/drducqy95/DrDucBook/releases/tag/v1.0.64",
+      "ci_run": "https://github.com/drducqy95/DrDucBook/actions/runs/50639751002",
+      "notes": "Local executed tests 31/31 passed (65 skipped in QuickTranslationRepositoryTest due to local env). Full Linux CI #50639751002 hit BOTH native-runtimes-* and drduc-rust-core-v2-* caches (including host libdrduc_native.so), cutting build time to 33m15s. Secret scan 5 allow-listed / 0 unapproved; 16 KB ELF checked=106 warnings=10 failures=0."
     }
   ],
-  "current_milestone": "P207",
-  "active_milestone": "P207",
+  "current_milestone": "P208",
+  "active_milestone": "P208",
   "current_phase": "PHASE 3: REFLECTION (/finish)",
-  "last_updated": "2026-12-20T19:05:00+07:00",
-  "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p207-completion-report.md"
+  "last_updated": "2026-12-20T22:25:00+07:00",
+  "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p208-completion-report.md"
 }
