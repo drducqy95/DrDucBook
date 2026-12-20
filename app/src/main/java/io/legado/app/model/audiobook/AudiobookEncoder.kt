@@ -183,19 +183,32 @@ object AudiobookEncoder {
 
     internal fun normalizePcmToShortsKotlin(samples: FloatArray): ShortArray {
         val pcmShorts = ShortArray(samples.size)
-        val peak = samples.maxOfOrNull { it.absoluteValue }?.coerceAtLeast(1f) ?: 1f
+        val invPeak = 1f / computeNormalizationPeak(samples)
         for (i in samples.indices) {
-            pcmShorts[i] = ((samples[i] / peak).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
+            val sample = samples[i]
+            val normalized = if (sample.isNaN()) 0f else (sample * invPeak).coerceIn(-1f, 1f)
+            pcmShorts[i] = (normalized * Short.MAX_VALUE).toInt().toShort()
         }
         return pcmShorts
     }
 
     internal fun normalizePcmToLeBytesKotlin(samples: FloatArray): ByteArray {
-        val peak = samples.maxOfOrNull { it.absoluteValue }?.coerceAtLeast(1f) ?: 1f
+        val invPeak = 1f / computeNormalizationPeak(samples)
         val pcm = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (sample in samples) {
-            pcm.putShort(((sample / peak).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort())
+            val normalized = if (sample.isNaN()) 0f else (sample * invPeak).coerceIn(-1f, 1f)
+            pcm.putShort((normalized * Short.MAX_VALUE).toInt().toShort())
         }
         return pcm.array()
+    }
+
+    private fun computeNormalizationPeak(samples: FloatArray): Float {
+        var peak = 1f
+        for (sample in samples) {
+            val mag = sample.absoluteValue
+            // Matches Rust pcm_norm.rs: NaN > peak is false, so NaN samples never poison peak.
+            if (mag > peak) peak = mag
+        }
+        return peak
     }
 }
