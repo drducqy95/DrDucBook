@@ -234,7 +234,7 @@ jobs:
             app/src/main/cpp/local-ai/third_party/MNN
             modules/vieneu-tts/src/main/cpp/third_party/audio.cpp
             modules/vieneu-tts/src/main/jniLibs
-          key: native-runtimes-781aadf8-498882a2-0097d365-dae5ca83
+          key: native-runtimes-781aadf8-498882a2v2-0097d365-dae5ca83
 
       - name: Prepare native C++/Rust runtimes (llama.cpp, audio.cpp, SEA-G2P)
         if: steps.native-cache.outputs.cache-hit != 'true'

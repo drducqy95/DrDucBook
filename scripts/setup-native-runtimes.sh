@@ -91,6 +91,8 @@ download_and_extract \
   "CMakeLists.txt" \
   "transformers/llm/engine/CMakeLists.txt" \
   "transformers/llm/engine/include/llm/llm.hpp"
+# Remove upstream sample Android Gradle wrapper jar (unused by CMake, triggers setup-gradle validation)
+rm -rf "$MNN_DEST/3rd_party/flatbuffers/samples/android"
 
 download_and_extract \
   "https://codeload.github.com/0xShug0/audio.cpp/zip/$AUDIOCPP_COMMIT" \
