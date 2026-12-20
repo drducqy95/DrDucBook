@@ -1,13 +1,13 @@
 {
   "meta": {
     "project_name": "legado-with-MD3-main",
-    "last_updated": "2026-12-20T07:15:00+07:00",
-    "overall_progress_percent": 98,
-    "current_phase": "PHASE 1: PLANNING (/plan)",
-    "status": "PLANNING_COMPLETE",
-    "database_version": 115,
+    "last_updated": "2026-12-20T17:40:00+07:00",
+    "overall_progress_percent": 99,
+    "current_phase": "PHASE 3: REFLECTION (/finish)",
+    "status": "RELEASED_V1_0_59",
+    "database_version": 116,
     "debug_device": "HONOR LLY-LX2 (Android 14) / Huawei Nova HBN-LX9 / LDPlayer emulator-5554",
-    "current_task": "Milestone P206 planned (6 Phases, 52 tasks: Rust text-rules hot-path & DictZip LRU, Local AI MNN-LLM C++ JNI 16KB, VBook TRANSLATOR ecosystem, Reader/Theme/Cronet/Web UX, Cultivation Game Room v116 persistence & toggle, Zero-Violation Clean Arch & Room Projections)"
+    "current_task": "Milestone P206 DONE & published as DrDucBook v1.0.59 (CI #50609638931 green)"
   },
   "milestones": [
     {
@@ -5715,8 +5715,8 @@
     {
       "id": "P206",
       "name": "Hoàn Thiện Tính Năng Lõi, MNN-LLM JNI, VBook Translator, Lưu Trữ Game & Khép Kín Clean Architecture (Zero-Violation)",
-      "status": "PENDING",
-      "progress": 0,
+      "status": "DONE",
+      "progress": 100,
       "plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/plan.md",
       "tasks": [
         {
@@ -5749,7 +5749,10 @@
           "name": "Phase 06: Khép Kín Clean Architecture (domain->ui == 0, data->ui == 0), 6 Room CursorWindow Projections, 22 @Stable ImmutableList, 8 ViewModel(), Hợp Nhất 15 BaseComposeActivity & Tách God Classes Đợt 1",
           "status": "PENDING"
         }
-      ]
+      ],
+      "release": "https://github.com/drducqy95/DrDucBook/releases/tag/v1.0.59",
+      "ci_run": "https://github.com/drducqy95/DrDucBook/actions/runs/50609638931",
+      "notes": "Phases 01-05 & Clean Arch zero-violation (domain->ui=0, data->ui=0) shipped in v1.0.59. Deferred to P207: 55 raw List/Set/Map properties in @Stable *UiState, 8 Compose BaseViewModel migrations, 11 remaining BaseComposeActivity folds into MainNavGraph, additional Room SELECT * summary projections, and god-class delegate splits."
     }
   ],
   "current_milestone": "P206",

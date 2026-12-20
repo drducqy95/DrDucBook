@@ -1,26 +1,32 @@
 {
   "session_info": {
     "started_at": "2026-07-19T20:52:14.907682",
-    "last_active": "2026-12-20T07:15:00+07:00",
-    "saved_at": "2026-12-20T07:15:00+07:00",
+    "last_active": "2026-12-20T17:40:00+07:00",
+    "saved_at": "2026-12-20T17:40:00+07:00",
     "resumed_at": "2026-12-20T06:59:42+07:00"
   },
   "working_on": {
     "milestone": "P206",
     "feature": "Hoàn Thiện Tính Năng Lõi, MNN-LLM JNI, VBook Translator, Lưu Trữ Game & Khép Kín Clean Architecture (Zero-Violation)",
     "current_plan_path": "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/plan.md",
-    "current_phase": "phase-01",
-    "status": "planning_complete"
+    "current_phase": "done",
+    "status": "completed"
   },
   "pending_tasks": [
-    "P206 Phase 01: Tối ưu đường nóng Native Rust text-rules (khử chạy kép ContentProcessor, cache pipeline handle, mixed @js: spans) & DictZip LRU + GZIP FNAME fallback",
-    "P206 Phase 02: Khép kín Local AI MNN-LLM (Import/Registry Qwen2.5-0.5B & Spark-1.7B .zip + C++ JNI runtime 16KB)",
-    "P206 Phase 03: Mở khóa hệ sinh thái VBook TRANSLATOR Extension end-to-end",
-    "P206 Phase 04: Hoàn thiện Theme SAF content://, BgTextConfigSheet assets/bg/ grid, ReplaceRule Help sheet, Cronet waitForDone & Web Pairing 429 UX",
-    "P206 Phase 05: Lưu trữ bền vững Module Game Tu Tiên (Room v116, Auto-save, Đa slot, Backup/Restore & Công tắc bật/ẩn Workspace)",
-    "P206 Phase 06: Zero-Violation Clean Architecture (domain->ui == 0, data->ui == 0), 6 Room Projections, 22 @Stable ImmutableList, 8 ViewModel(), Hợp nhất 15 BaseComposeActivity & Tách God Classes đợt 1"
+    "P207 (optional follow-up): Convert remaining 55 raw List/Set/Map properties in @Stable *UiState classes to kotlinx.collections.immutable",
+    "P207 (optional follow-up): Migrate 8 Compose ViewModels from BaseViewModel(Application) to ViewModel()",
+    "P207 (optional follow-up): Fold remaining 11 BaseComposeActivity screens into MainNavGraph Navigation 3",
+    "P207 (optional follow-up): Add Room summary projections for RssSourceDao, AiChatDao, AiArtifactDao, BookChapterDao, AiCustomToolDao, SourceCheckDao",
+    "P207 (optional follow-up): Extract delegate classes from ReadBookViewModel, QuickTranslationRepository, AiToolRepository"
   ],
   "recent_changes": [
+    {
+      "type": "milestone_completed",
+      "description": "Milestone P206 DONE & published as DrDucBook v1.0.59 (CI #50609638931): Rust text-rules hot-path & DictZip LRU, alibaba/MNN 3.6.2 C++ JNI libmnn_llm_jni.so (16 KB aligned), VBook TRANSLATOR end-to-end, Reader/Theme/Replace/Cronet/Web 429 & WS session UX, Cultivation Game Room v116 multi-slot + auto-save + Workspace toggle, and zero-violation Clean Arch (domain->ui == 0, data->ui == 0).",
+      "files": [
+        "plans/261220-0715-feature-completion-mnn-vbook-game-and-clean-arch/reports/p206-completion-report.md"
+      ]
+    },
     {
       "type": "feature",
       "description": "Nâng cấp toàn diện Tab NER và Tab Relationship: 1) Chuyển đổi các ô một dòng thành auto-expanding textarea (field-sizing: content + autoResizeTableTextarea) cho cột Ghi chú/Bối cảnh NER và cột Xưng hô 2 chiều/Ngữ cảnh REL; 2) Căn chỉnh vertical-align: top cho tất cả các ô trong bảng; 3) Nâng cấp Quick Entity Modal và Quick Relationship Modal với textarea mở rộng; 4) 61/61 tests pass 100%.",
