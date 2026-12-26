@@ -104,7 +104,7 @@ jobs:
           bash scripts/setup-drduc-rust-core.sh "$GITHUB_WORKSPACE"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Remove Aliyun mirrors (unreliable in CI)
         run: sed -i '/maven.aliyun.com/d' settings.gradle
